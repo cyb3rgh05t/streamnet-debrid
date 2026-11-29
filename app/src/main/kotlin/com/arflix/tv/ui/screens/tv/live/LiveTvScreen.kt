@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -553,6 +554,7 @@ private data class LiveTvPreferences(
     val netflixDescriptionSize: String = "Normal",
     val classicTitleSize: String = "Normal",
     val classicDescriptionSize: String = "Normal",
+    val showChannelNumbers: Boolean = false,
 )
 
 @Composable
@@ -566,6 +568,7 @@ private fun rememberLiveTvPreferences(profileId: String?): LiveTvPreferences {
         val netflixDescriptionSize = stringPreferencesKey("${prefix}live_tv_netflix_description_size")
         val classicTitleSize = stringPreferencesKey("${prefix}live_tv_classic_title_size")
         val classicDescriptionSize = stringPreferencesKey("${prefix}live_tv_classic_description_size")
+        val showChannelNumbers = androidx.datastore.preferences.core.booleanPreferencesKey("${prefix}live_tv_show_channel_numbers")
         val defaultLayoutMode = com.arflix.tv.util.LiveTvLayoutDefault.get(context)
         context.settingsDataStore.data.map { preferences ->
             LiveTvPreferences(
@@ -575,6 +578,7 @@ private fun rememberLiveTvPreferences(profileId: String?): LiveTvPreferences {
                 netflixDescriptionSize = preferences[netflixDescriptionSize] ?: "Normal",
                 classicTitleSize = preferences[classicTitleSize] ?: "Normal",
                 classicDescriptionSize = preferences[classicDescriptionSize] ?: "Normal",
+                showChannelNumbers = preferences[showChannelNumbers] ?: false,
             )
         }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = LiveTvPreferences(layoutMode = com.arflix.tv.util.LiveTvLayoutDefault.get(context)))
@@ -1259,7 +1263,8 @@ fun LiveTvScreen(
         filteredChannelsCategoryKey = selectedCategoryId
         val preferred = withContext(Dispatchers.Default) {
             applyIptvChannelPreferences(
-                channels = sortChannelsByConfiguredOrder(result, state.snapshot.sortOrder),
+                // "Recently watched" is ordered by time; only the other categories follow the sort setting.
+                channels = if (selectedCategoryId == "recent") result else sortChannelsByConfiguredOrder(result, state.snapshot.sortOrder),
                 hiddenIds = hiddenChannelSet,
                 savedOrder = channelOrder,
                 applyOrder = isChannelOrderCategory(selectedCategoryId),
@@ -2294,8 +2299,21 @@ fun LiveTvScreen(
         }
     }
 
+    // Fullscreen up/down follows the same order the lists use: sort setting, custom order, hidden channels left out.
+    val zapChannels by remember(visibleChannels, hiddenChannelSet, state.snapshot.sortOrder, channelOrder) {
+        derivedStateOf {
+            applyIptvChannelPreferences(
+                channels = sortChannelsByConfiguredOrder(visibleChannels, state.snapshot.sortOrder),
+                hiddenIds = hiddenChannelSet,
+                savedOrder = channelOrder,
+                applyOrder = true,
+                idOf = { it.id },
+            )
+        }
+    }
+
     fun zapFullscreenChannel(direction: Int) {
-        val channels = visibleChannels
+        val channels = zapChannels
         if (channels.isEmpty()) return
         val currentIndex = channels.indexOfFirst { it.id == playingChannelId }
             .takeIf { it >= 0 } ?: 0
@@ -2391,13 +2409,18 @@ fun LiveTvScreen(
         hudPokeSignal++
     }
 
+    // Number entry matches what the lists show when channel numbers are enabled, otherwise the list position.
+    val typedNumberOf: (EnrichedChannel) -> String = { channel ->
+        if (preferences.showChannelNumbers) channel.displayNumber() else channel.number.toString()
+    }
+
     fun handleChannelNumberDigit(digit: Int): Boolean {
         val now = System.currentTimeMillis()
         val prefix = if (now - lastChannelDigitAt > 1_500L) "" else channelNumberBuffer
         channelNumberBuffer = (prefix + digit.toString()).takeLast(4)
         lastChannelDigitAt = now
         visibleEnrichedState.value.all
-            .firstOrNull { it.number.toString() == channelNumberBuffer }
+            .firstOrNull { typedNumberOf(it) == channelNumberBuffer }
             ?.let {
                 tuneChannelNumber(it)
                 channelNumberBuffer = ""
@@ -2411,7 +2434,7 @@ fun LiveTvScreen(
         delay(1_200L)
         if (channelNumberBuffer != query) return@LaunchedEffect
         val target = visibleEnrichedState.value.all
-            .filter { it.number.toString().startsWith(query) }
+            .filter { typedNumberOf(it).startsWith(query) }
             .take(2)
             .singleOrNull()
         if (target != null) {
@@ -3280,14 +3303,14 @@ fun LiveTvScreen(
         },
     )
 
-    val channelNumberExactName = remember(channelNumberBuffer, visibleChannels) {
-        visibleChannels.firstOrNull { it.number.toString() == channelNumberBuffer }?.name
+    val channelNumberExactName = remember(channelNumberBuffer, visibleChannels, preferences.showChannelNumbers) {
+        visibleChannels.firstOrNull { typedNumberOf(it) == channelNumberBuffer }?.name
     }
-    val channelNumberMatchCount = remember(channelNumberBuffer, visibleChannels) {
+    val channelNumberMatchCount = remember(channelNumberBuffer, visibleChannels, preferences.showChannelNumbers) {
         if (channelNumberBuffer.isBlank()) {
             0
         } else {
-            visibleChannels.count { it.number.toString().startsWith(channelNumberBuffer) }
+            visibleChannels.count { typedNumberOf(it).startsWith(channelNumberBuffer) }
         }
     }
 
@@ -3500,6 +3523,18 @@ fun LiveTvScreen(
                             selectedCategoryId = id
                         },
                         onOpenSearch = { searchOpen = true },
+                        onHideCategory = { playlistId, groupName ->
+                            noteGuideUserNavigation()
+                            selectedCategoryId = "all"
+                            viewModel.toggleHiddenGroup(playlistId, groupName)
+                        },
+                        onUnhideCategory = { playlistId, groupName ->
+                            noteGuideUserNavigation()
+                            viewModel.toggleHiddenGroup(playlistId, groupName)
+                        },
+                        onMoveCategoryUp = { playlistId, groupName -> viewModel.moveGroupUp(playlistId, groupName) },
+                        onMoveCategoryToTop = { playlistId, groupName -> viewModel.moveGroupToTop(playlistId, groupName) },
+                        onMoveCategoryDown = { playlistId, groupName -> viewModel.moveGroupDown(playlistId, groupName) },
                         modifier = Modifier.fillMaxWidth(),
                     )
                     EpgGrid(
@@ -4246,7 +4281,9 @@ fun LiveTvScreen(
     }
     liveTvInteractionContent()
     }
-    liveTvGuideContent()
+    CompositionLocalProvider(LocalShowChannelNumbers provides preferences.showChannelNumbers) {
+        liveTvGuideContent()
+    }
 }
 
 /** State bundle of the enriched channel list + category tree. */

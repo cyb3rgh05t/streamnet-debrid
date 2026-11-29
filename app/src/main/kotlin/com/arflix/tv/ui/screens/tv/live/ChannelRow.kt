@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,6 +66,13 @@ import com.arflix.tv.data.model.IptvNowNext
  * Active channel: 3dp cyan left indicator, accent bg tint, CH number cyan.
  * Focused: full row sits on PanelRaised so the selection is obvious.
  */
+/** Whether channel numbers are shown in the Live TV lists and cards (Settings > TV). */
+val LocalShowChannelNumbers = compositionLocalOf { false }
+
+/** The number shown for a channel: its provider number when it has one, otherwise the list position used for number entry. */
+internal fun EnrichedChannel.displayNumber(): String =
+    source.providerChannelNumber?.trim()?.takeIf { it.isNotBlank() } ?: number.toString()
+
 @OptIn(ExperimentalTvMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun ChannelRow(
@@ -195,6 +203,20 @@ fun ChannelRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Spacer(Modifier.width(10.dp))
+
+        if (LocalShowChannelNumbers.current) {
+            Text(
+                text = channel.displayNumber(),
+                style = LiveType.NumberMono.copy(
+                    color = if (isActive || visuallyFocused || isPlaying) accent else LiveColors.FgMute,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                maxLines = 1,
+                textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                modifier = Modifier.width(30.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+        }
 
         ChannelLogo(channel = channel, size = 34.dp, cornerRadius = 10.dp, showBackground = false)
 

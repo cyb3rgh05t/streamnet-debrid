@@ -204,6 +204,8 @@
     <string name="live_tv_netflix_description_size">Netflix Guide-Beschreibungsgröße</string>
     <string name="live_tv_classic_title_size">Klassik Guide-Titelgröße</string>
     <string name="live_tv_classic_description_size">Klassik Guide-Beschreibungsgröße</string>
+    <string name="live_tv_show_channel_numbers">Sendernummern anzeigen</string>
+    <string name="live_tv_show_channel_numbers_desc">Zeigt die Sendernummer des Anbieters (sonst die Listenposition) vor jedem Sender</string>
     <string name="live_tv_info_title_size_desc">Titelgröße der laufenden Sendung anpassen</string>
     <string name="live_tv_info_description_size_desc">Beschreibung vergrößern, ohne das EPG-Raster zu ändern</string>
     <string name="live_tv_text_size_small">Klein</string>

@@ -614,7 +614,7 @@ fun SettingsScreen(
                     groupOrder = uiState.iptvGroupOrder
                 ).size // Reset row + category rows
             } else {
-                11 + uiState.iptvPlaylists.size // Add + rows + order + IPTV-only + VOD search + refresh + special categories + 5 Live TV layout rows + clear
+                12 + uiState.iptvPlaylists.size // Add + rows + order + IPTV-only + VOD search + refresh + special categories + 5 Live TV layout rows + channel numbers + clear
             }
             "home_server" -> if (uiState.homeServerConnections.isEmpty()) 1 else homeServerSettingsEntries.size + 3
             "catalogs" -> uiState.catalogs.size + 1 // Add + Import + catalogs
@@ -1324,7 +1324,8 @@ fun SettingsScreen(
                                                 contentFocusIndex == uiState.iptvPlaylists.size + 8 -> viewModel.cycleLiveTvNetflixDescriptionSize()
                                                 contentFocusIndex == uiState.iptvPlaylists.size + 9 -> viewModel.cycleLiveTvClassicTitleSize()
                                                 contentFocusIndex == uiState.iptvPlaylists.size + 10 -> viewModel.cycleLiveTvClassicDescriptionSize()
-                                                contentFocusIndex == uiState.iptvPlaylists.size + 11 -> {
+                                                contentFocusIndex == uiState.iptvPlaylists.size + 11 -> viewModel.toggleLiveTvShowChannelNumbers()
+                                                contentFocusIndex == uiState.iptvPlaylists.size + 12 -> {
                                                     viewModel.clearIptvConfig()
                                                 }
                                             }
@@ -6278,6 +6279,8 @@ private fun TvIptvSettingsSection(
         liveTvNetflixDescriptionSize = uiState.liveTvNetflixDescriptionSize,
         liveTvClassicTitleSize = uiState.liveTvClassicTitleSize,
         liveTvClassicDescriptionSize = uiState.liveTvClassicDescriptionSize,
+        liveTvShowChannelNumbers = uiState.liveTvShowChannelNumbers,
+        onLiveTvShowChannelNumbersToggle = { viewModel.toggleLiveTvShowChannelNumbers() },
         onLiveTvLayoutToggle = { viewModel.toggleLiveTvLayoutMode() },
         onLiveTvNetflixTitleSizeClick = { viewModel.cycleLiveTvNetflixTitleSize() },
         onLiveTvNetflixDescriptionSizeClick = { viewModel.cycleLiveTvNetflixDescriptionSize() },
@@ -8549,6 +8552,8 @@ private fun IptvSettings(
     liveTvNetflixDescriptionSize: String = "Normal",
     liveTvClassicTitleSize: String = "Normal",
     liveTvClassicDescriptionSize: String = "Normal",
+    liveTvShowChannelNumbers: Boolean = false,
+    onLiveTvShowChannelNumbersToggle: () -> Unit = {},
     onLiveTvLayoutToggle: () -> Unit = {},
     onLiveTvNetflixTitleSizeClick: () -> Unit = {},
     onLiveTvNetflixDescriptionSizeClick: () -> Unit = {},
@@ -8882,8 +8887,10 @@ private fun IptvSettings(
             SettingsRow(Icons.Default.Subtitles, stringResource(R.string.live_tv_classic_title_size), stringResource(R.string.live_tv_info_title_size_desc), liveTvInfoTextSizeLabel(liveTvClassicTitleSize), focusedIndex == playlists.size + 9, onLiveTvClassicTitleSizeClick, Modifier.settingsFocusSlot(playlists.size + 9))
             Spacer(modifier = Modifier.height(10.dp))
             SettingsRow(Icons.Default.Subtitles, stringResource(R.string.live_tv_classic_description_size), stringResource(R.string.live_tv_info_description_size_desc), liveTvInfoTextSizeLabel(liveTvClassicDescriptionSize), focusedIndex == playlists.size + 10, onLiveTvClassicDescriptionSizeClick, Modifier.settingsFocusSlot(playlists.size + 10))
+            Spacer(modifier = Modifier.height(10.dp))
+            SettingsRow(Icons.Default.LiveTv, stringResource(R.string.live_tv_show_channel_numbers), stringResource(R.string.live_tv_show_channel_numbers_desc), if (liveTvShowChannelNumbers) stringResource(R.string.on) else stringResource(R.string.off), focusedIndex == playlists.size + 11, onLiveTvShowChannelNumbersToggle, Modifier.settingsFocusSlot(playlists.size + 11))
             Spacer(modifier = Modifier.height(16.dp))
-            SettingsRow(icon = Icons.Default.Delete, title = stringResource(R.string.delete_iptv), subtitle = if (playlists.isEmpty()) stringResource(R.string.settings_no_playlists_configured) else stringResource(R.string.settings_remove_playlists_epg), value = if (playlists.isEmpty()) stringResource(R.string.settings_badge_empty) else stringResource(R.string.settings_badge_delete), isFocused = focusedIndex == playlists.size + 11, onClick = onDelete, modifier = Modifier.settingsFocusSlot(playlists.size + 11))
+            SettingsRow(icon = Icons.Default.Delete, title = stringResource(R.string.delete_iptv), subtitle = if (playlists.isEmpty()) stringResource(R.string.settings_no_playlists_configured) else stringResource(R.string.settings_remove_playlists_epg), value = if (playlists.isEmpty()) stringResource(R.string.settings_badge_empty) else stringResource(R.string.settings_badge_delete), isFocused = focusedIndex == playlists.size + 12, onClick = onDelete, modifier = Modifier.settingsFocusSlot(playlists.size + 12))
             if (isLoading && !progressText.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(stringResource(R.string.settings_progress_format, progressText, progressPercent.coerceIn(0, 100)), style = ArflixTypography.caption, color = TextSecondary)

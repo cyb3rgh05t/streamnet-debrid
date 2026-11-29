@@ -885,6 +885,7 @@ class CloudSyncRepository @Inject constructor(
         val liveTvNetflixDescriptionSize: String = "Normal",
         val liveTvClassicTitleSize: String = "Normal",
         val liveTvClassicDescriptionSize: String = "Normal",
+        val liveTvShowChannelNumbers: Boolean = false,
         val frameRateMatchingMode: String = "Off",
         val autoPlayNext: Boolean = true,
         val autoPlaySingleSource: Boolean = true,
@@ -999,6 +1000,8 @@ class CloudSyncRepository @Inject constructor(
         profileManager.profileStringKeyFor(profileId, "live_tv_classic_title_size")
     private fun liveTvClassicDescriptionSizeKeyFor(profileId: String) =
         profileManager.profileStringKeyFor(profileId, "live_tv_classic_description_size")
+    private fun liveTvShowChannelNumbersKeyFor(profileId: String) =
+        profileManager.profileBooleanKeyFor(profileId, "live_tv_show_channel_numbers")
     private fun frameRateMatchingModeKeyFor(profileId: String) =
         profileManager.profileStringKeyFor(profileId, "frame_rate_matching_mode")
     private fun autoPlayNextKeyFor(profileId: String) =
@@ -1032,6 +1035,7 @@ class CloudSyncRepository @Inject constructor(
     private fun liveTvNetflixDescriptionSizeKey() = profileManager.profileStringKey("live_tv_netflix_description_size")
     private fun liveTvClassicTitleSizeKey() = profileManager.profileStringKey("live_tv_classic_title_size")
     private fun liveTvClassicDescriptionSizeKey() = profileManager.profileStringKey("live_tv_classic_description_size")
+    private fun liveTvShowChannelNumbersKey() = profileManager.profileBooleanKey("live_tv_show_channel_numbers")
     private fun frameRateMatchingModeKey() = profileManager.profileStringKey("frame_rate_matching_mode")
     private fun autoPlayNextKey() = profileManager.profileBooleanKey("auto_play_next")
     private fun autoPlaySingleSourceKey() = profileManager.profileBooleanKey("auto_play_single_source")
@@ -1351,6 +1355,7 @@ class CloudSyncRepository @Inject constructor(
                         liveTvNetflixDescriptionSize = normalizeLiveTvInfoTextSize(prefs[liveTvNetflixDescriptionSizeKeyFor(profile.id)]),
                         liveTvClassicTitleSize = normalizeLiveTvInfoTextSize(prefs[liveTvClassicTitleSizeKeyFor(profile.id)]),
                         liveTvClassicDescriptionSize = normalizeLiveTvInfoTextSize(prefs[liveTvClassicDescriptionSizeKeyFor(profile.id)]),
+                        liveTvShowChannelNumbers = prefs[liveTvShowChannelNumbersKeyFor(profile.id)] ?: false,
                         frameRateMatchingMode = normalizeFrameRateMode(
                             prefs[frameRateMatchingModeKeyFor(profile.id)] ?: "Off"
                         ),
@@ -1384,6 +1389,7 @@ class CloudSyncRepository @Inject constructor(
         root.put("liveTvNetflixDescriptionSize", normalizeLiveTvInfoTextSize(prefs[liveTvNetflixDescriptionSizeKey()]))
         root.put("liveTvClassicTitleSize", normalizeLiveTvInfoTextSize(prefs[liveTvClassicTitleSizeKey()]))
         root.put("liveTvClassicDescriptionSize", normalizeLiveTvInfoTextSize(prefs[liveTvClassicDescriptionSizeKey()]))
+        root.put("liveTvShowChannelNumbers", prefs[liveTvShowChannelNumbersKey()] ?: false)
         root.put("frameRateMatchingMode", prefs[frameRateMatchingModeKey()] ?: "Off")
         root.put("autoPlayNext", prefs[autoPlayNextKey()] ?: true)
         root.put("autoPlaySingleSource", prefs[autoPlaySingleSourceKey()] ?: true)
@@ -2226,6 +2232,7 @@ class CloudSyncRepository @Inject constructor(
         val fallbackLiveTvNetflixDescriptionSize = normalizeLiveTvInfoTextSize(root.optString("liveTvNetflixDescriptionSize", "Normal"))
         val fallbackLiveTvClassicTitleSize = normalizeLiveTvInfoTextSize(root.optString("liveTvClassicTitleSize", "Normal"))
         val fallbackLiveTvClassicDescriptionSize = normalizeLiveTvInfoTextSize(root.optString("liveTvClassicDescriptionSize", "Normal"))
+        val fallbackLiveTvShowChannelNumbers = root.optBoolean("liveTvShowChannelNumbers", false)
         val fallbackFrameRateMatchingMode = normalizeFrameRateMode(root.optString("frameRateMatchingMode", "Off"))
         val fallbackAutoPlayNext = root.optBoolean("autoPlayNext", true)
         val fallbackAutoPlaySingleSource = root.optBoolean("autoPlaySingleSource", true)
@@ -2321,6 +2328,7 @@ class CloudSyncRepository @Inject constructor(
                         prefs[liveTvNetflixDescriptionSizeKeyFor(profileId)] = normalizeLiveTvInfoTextSize(state.liveTvNetflixDescriptionSize)
                         prefs[liveTvClassicTitleSizeKeyFor(profileId)] = normalizeLiveTvInfoTextSize(state.liveTvClassicTitleSize)
                         prefs[liveTvClassicDescriptionSizeKeyFor(profileId)] = normalizeLiveTvInfoTextSize(state.liveTvClassicDescriptionSize)
+                        prefs[liveTvShowChannelNumbersKeyFor(profileId)] = state.liveTvShowChannelNumbers
                         state.catalogueRowLayoutModes.forEach { (rowKey, mode) ->
                             prefs[profileCatalogueRowLayoutModeKey(profileId, rowKey)] = normalizeCardLayoutMode(mode)
                         }
@@ -2373,6 +2381,7 @@ class CloudSyncRepository @Inject constructor(
                 prefs[liveTvNetflixDescriptionSizeKeyFor(activeProfileId)] = fallbackLiveTvNetflixDescriptionSize
                 prefs[liveTvClassicTitleSizeKeyFor(activeProfileId)] = fallbackLiveTvClassicTitleSize
                 prefs[liveTvClassicDescriptionSizeKeyFor(activeProfileId)] = fallbackLiveTvClassicDescriptionSize
+                prefs[liveTvShowChannelNumbersKeyFor(activeProfileId)] = fallbackLiveTvShowChannelNumbers
                 prefs[frameRateMatchingModeKeyFor(activeProfileId)] = fallbackFrameRateMatchingMode
                 prefs[autoPlayNextKeyFor(activeProfileId)] = fallbackAutoPlayNext
                 prefs[autoPlaySingleSourceKeyFor(activeProfileId)] = fallbackAutoPlaySingleSource

@@ -158,6 +158,11 @@ internal fun LiveTvClassicLayout(
                 selectedId = selectedCategoryId,
                 onSelect = onSelectCategory,
                 onOpenSearch = onOpenSearch,
+                onHideCategory = onHideCategory,
+                onUnhideCategory = onUnhideCategory,
+                onMoveCategoryUp = onMoveCategoryUp,
+                onMoveCategoryToTop = onMoveCategoryToTop,
+                onMoveCategoryDown = onMoveCategoryDown,
                 modifier = Modifier.fillMaxWidth(),
             )
             EpgGrid(

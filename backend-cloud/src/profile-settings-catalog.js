@@ -147,6 +147,10 @@ export const profileSettingGroups = [
         field: "liveTvLayoutMode", type: "select", default: "streamnet", label: "Layout",
         options: [choice("streamnet", "StreamNet (Netflix-Stil)"), choice("classic", "Klassisch")],
       },
+      {
+        field: "liveTvShowChannelNumbers", type: "boolean", default: false, label: "Sendernummern anzeigen",
+        hint: "Zeigt die Sendernummer des Anbieters (sonst die Listenposition) vor jedem Sender.",
+      },
       ...[
         ["liveTvNetflixTitleSize", "Netflix-Layout: Titelgröße"],
         ["liveTvNetflixDescriptionSize", "Netflix-Layout: Beschreibungsgröße"],

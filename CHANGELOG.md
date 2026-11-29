@@ -4,6 +4,18 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 1.0.076] - 2026-11-29
+
+- Admin-Panel, Profil-Einstellungen: Neue Einstellung „Sendernummern anzeigen“ unter Live TV (passend zu Android 2.6.039).
+
+## [2.6.039] - 2026-11-29
+
+- Android Handy/Tablet, Live TV: Die Kategorie-Pillen haben jetzt das Langdruck-Menü wie im Netflix-Layout (an den Anfang, nach links, nach rechts, ausblenden). Ausgeblendete Kategorien erscheinen am Ende der Leiste mit durchgestrichenem Auge; ein Tipp darauf blendet sie wieder ein. Zuvor ließ sich auf Touch-Geräten keine Kategorie verschieben, ausblenden oder wieder einblenden. Kompiliert; nicht auf einem Gerät geprüft.
+
+- Android TV, Live TV: Neue Einstellung „Sendernummern anzeigen“ (Einstellungen > TV, pro Profil, wird mit der Cloud synchronisiert und steht im Admin-Panel unter Live TV). Ist sie an, steht vor jedem Sender in der klassischen Liste und auf den Netflix-Karten die Sendernummer des Anbieters, sonst die Listenposition. Das Eintippen von Ziffern auf der Fernbedienung nutzt dann dieselbe Nummer. Standard ist aus.
+- Android TV, Live TV: „Zuletzt gesehen“ bleibt jetzt zeitlich sortiert, auch wenn die Senderreihenfolge auf „Sendernummer“ oder „Alphabetisch“ steht (vorher wurde sie dort mitsortiert).
+- Android TV, Live TV: Das Umschalten im Vollbild (hoch/runter) überspringt jetzt ausgeblendete Sender und folgt der eingestellten Senderreihenfolge sowie deinen verschobenen Sendern (vorher lief es in Anbieterreihenfolge über alle Sender). Kompiliert; nicht auf einem Gerät geprüft. Bei sehr großen Playlists (über 10.000 Sender) wird weiterhin nur der geladene Ausschnitt sortiert.
+
 ## [2.6.038] - 2026-11-28
 
 - Android, Merkliste: „Meine Merkliste“ ist jetzt wie im Web aufgebaut: ein gemeinsames Grid aus Filmen und Serien statt zwei getrennter Reihen, mit Titelbereich (Überschrift und Anzahl der Titel; bei Mediatheken mit kleiner Zeile darüber), den Tabs oben und Filter-Pillen „Alle / Filme / Serien“ sowie Suche und Aktualisieren. Die Tastensteuerung entspricht der der Heimserver-/Trakt-Mediathek (Pfeiltasten durch das Grid, OK öffnet, langes OK entfernt den Titel). Der Titelbereich erscheint auch bei Heimserver-, Trakt- und Simkl-Mediatheken. Ist „Meine Merkliste“ die einzige Quelle, wird der gleichnamige Tab ausgeblendet (die Überschrift zeigt es schon) und die Navigation springt direkt zu den Filtern. Kompiliert; nicht auf einem Gerät geprüft.

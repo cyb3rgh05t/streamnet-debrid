@@ -798,37 +798,16 @@ private fun NetflixCategoryChipRow(
     menuItem?.let { target ->
         val groupName = target.groupName
         if (groupName != null) {
-            val playlistId = target.playlistId
-            val entries = if (target.hidden) {
-                listOf(
-                    ArvioMenuEntry(stringResource(R.string.live_menu_unhide_category), Icons.Filled.Visibility) {
-                        menuItem = null
-                        onUnhideCategory(playlistId, groupName)
-                    },
-                )
-            } else {
-                listOf(
-                    ArvioMenuEntry(stringResource(R.string.live_menu_move_start), Icons.Filled.KeyboardArrowLeft) {
-                        menuItem = null
-                        onMoveCategoryToTop(playlistId, groupName)
-                    },
-                    ArvioMenuEntry(stringResource(R.string.live_menu_move_left), Icons.Filled.KeyboardArrowLeft) {
-                        menuItem = null
-                        onMoveCategoryUp(playlistId, groupName)
-                    },
-                    ArvioMenuEntry(stringResource(R.string.live_menu_move_right), Icons.Filled.KeyboardArrowRight) {
-                        menuItem = null
-                        onMoveCategoryDown(playlistId, groupName)
-                    },
-                    ArvioMenuEntry(stringResource(R.string.live_menu_hide_category), Icons.Filled.VisibilityOff) {
-                        menuItem = null
-                        onHideCategory(playlistId, groupName)
-                    },
-                )
-            }
-            ArvioMenuDialog(
-                title = target.label,
-                entries = entries,
+            GroupCategoryMenuDialog(
+                label = target.label,
+                playlistId = target.playlistId,
+                groupName = groupName,
+                hidden = target.hidden,
+                onHide = onHideCategory,
+                onUnhide = onUnhideCategory,
+                onMoveUp = onMoveCategoryUp,
+                onMoveToTop = onMoveCategoryToTop,
+                onMoveDown = onMoveCategoryDown,
                 onDismiss = { menuItem = null },
             )
         }
@@ -1505,16 +1484,26 @@ private fun NetflixChannelCard(
                 .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Text(
-                text = channel.name,
-                style = LiveType.ChannelName.copy(
-                    color = LiveColors.Accent,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Black,
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                if (LocalShowChannelNumbers.current) {
+                    Text(
+                        text = channel.displayNumber(),
+                        style = LiveType.NumberMono.copy(color = Color.White.copy(alpha = 0.7f), fontSize = 9.sp),
+                        maxLines = 1,
+                    )
+                }
+                Text(
+                    text = channel.name,
+                    style = LiveType.ChannelName.copy(
+                        color = LiveColors.Accent,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Black,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+            }
             Text(
                 text = now?.title ?: stringResource(R.string.live_status_guide_pending),
                 style = LiveType.ProgramTitle.copy(color = Color.White, fontSize = 9.sp),

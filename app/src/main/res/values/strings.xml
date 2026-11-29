@@ -182,6 +182,8 @@
     <string name="live_tv_netflix_description_size">Netflix EPG description size</string>
     <string name="live_tv_classic_title_size">Classic EPG title size</string>
     <string name="live_tv_classic_description_size">Classic EPG description size</string>
+    <string name="live_tv_show_channel_numbers">Show channel numbers</string>
+    <string name="live_tv_show_channel_numbers_desc">Shows the provider channel number (or the list position) in front of each channel</string>
     <string name="live_tv_info_title_size_desc">Adjust current programme title size</string>
     <string name="live_tv_info_description_size_desc">Adjust synopsis size without changing the EPG grid</string>
     <string name="live_tv_text_size_small">Small</string>

@@ -131,6 +131,7 @@ data class SettingsUiState(
     val liveTvNetflixDescriptionSize: String = "Normal",
     val liveTvClassicTitleSize: String = "Normal",
     val liveTvClassicDescriptionSize: String = "Normal",
+    val liveTvShowChannelNumbers: Boolean = false,
     val frameRateMatchingMode: String = "Off",
     val autoPlayNext: Boolean = true,
     val autoPlaySingleSource: Boolean = true,
@@ -373,6 +374,7 @@ class SettingsViewModel @Inject constructor(
     private fun liveTvNetflixDescriptionSizeKey() = profileManager.profileStringKey("live_tv_netflix_description_size")
     private fun liveTvClassicTitleSizeKey() = profileManager.profileStringKey("live_tv_classic_title_size")
     private fun liveTvClassicDescriptionSizeKey() = profileManager.profileStringKey("live_tv_classic_description_size")
+    private fun liveTvShowChannelNumbersKey() = profileManager.profileBooleanKey("live_tv_show_channel_numbers")
     private fun frameRateMatchingModeKey() = profileManager.profileStringKey("frame_rate_matching_mode")
     private fun frameRateMatchingModeKeyFor(profileId: String) = profileManager.profileStringKeyFor(profileId, "frame_rate_matching_mode")
     private fun autoPlayNextKey() = profileManager.profileBooleanKey("auto_play_next")
@@ -672,6 +674,7 @@ class SettingsViewModel @Inject constructor(
             val liveTvNetflixDescriptionSize = normalizeLiveTvInfoTextSize(prefs[liveTvNetflixDescriptionSizeKey()])
             val liveTvClassicTitleSize = normalizeLiveTvInfoTextSize(prefs[liveTvClassicTitleSizeKey()])
             val liveTvClassicDescriptionSize = normalizeLiveTvInfoTextSize(prefs[liveTvClassicDescriptionSizeKey()])
+            val liveTvShowChannelNumbers = prefs[liveTvShowChannelNumbersKey()] ?: false
             val frameRateMode = normalizeFrameRateMode(prefs[frameRateMatchingModeKey()])
             val deviceModeOverride = prefs[com.arflix.tv.util.DEVICE_MODE_OVERRIDE_KEY] ?: "auto"
             val skipProfileSelection = prefs[com.arflix.tv.util.SKIP_PROFILE_SELECTION_KEY] ?: false
@@ -828,6 +831,7 @@ class SettingsViewModel @Inject constructor(
                 liveTvNetflixDescriptionSize = liveTvNetflixDescriptionSize,
                 liveTvClassicTitleSize = liveTvClassicTitleSize,
                 liveTvClassicDescriptionSize = liveTvClassicDescriptionSize,
+                liveTvShowChannelNumbers = liveTvShowChannelNumbers,
                 frameRateMatchingMode = frameRateMode,
                 autoPlayNext = autoPlay,
                 autoPlaySingleSource = autoPlaySingleSource,
@@ -1560,6 +1564,16 @@ class SettingsViewModel @Inject constructor(
 
     fun cycleLiveTvClassicDescriptionSize() = cycleLiveTvInfoTextSize(liveTvClassicDescriptionSizeKey()) {
         _uiState.value.copy(liveTvClassicDescriptionSize = it)
+    }
+
+    fun toggleLiveTvShowChannelNumbers() {
+        val next = !_uiState.value.liveTvShowChannelNumbers
+        viewModelScope.launch {
+            context.settingsDataStore.edit { prefs -> prefs[liveTvShowChannelNumbersKey()] = next }
+            cloudSyncRepository.markProfileSettingDirty("live_tv_show_channel_numbers")
+            _uiState.value = _uiState.value.copy(liveTvShowChannelNumbers = next)
+            syncLocalStateToCloud(silent = true)
+        }
     }
 
     private fun cycleLiveTvInfoTextSize(
