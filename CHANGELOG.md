@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [2.6.040] - 2026-11-29
+
+- Android, Cloud-Sync (Live TV): Der Live-TV-Stand (zuletzt gesehener Sender und Verlauf der Sender) wird bei laufender Nutzung höchstens alle 5 Minuten hochgeladen, nach 5 Sekunden Ruhe; vorher bei jedem Senderwechsel nach 5 Sekunden Ruhe. Grund: Die Messung zeigt einen TV-Account mit 651 Cloud-Pushes in knapp 4 Stunden (etwa alle 21 Sekunden, ein einziges Gerät, App 2.6.031); der zuletzt gestempelte Teil des Snapshots war genau dieser Live-TV-Stand. Jeder Push lädt den ganzen Snapshot (im Median 208 KB) hoch und weckt alle anderen Geräte zu einem Download. Beim Verlassen von Live TV geht der Stand weiterhin sofort (nach 5 Sekunden) hoch. Folge: Ein anderes Gerät sieht den zuletzt gesehenen Sender bei laufender Nutzung bis zu 5 Minuten später. Der lokale Stand ist davon nicht betroffen und wird beim nächsten Push mitgeschickt. Unit-Test `IptvVodAvailabilityTest` grün; nicht auf einem Gerät geprüft.
+
 ## [Backend 1.0.076] - 2026-11-29
 
 - Admin-Panel, Profil-Einstellungen: Neue Einstellung „Sendernummern anzeigen“ unter Live TV (passend zu Android 2.6.039).

@@ -2163,7 +2163,7 @@ class TvViewModel @Inject constructor(
         )
         if (next == current) {
             if (flushImmediately) {
-                iptvRepository.saveTvSessionStateInRepositoryScope(next)
+                iptvRepository.saveTvSessionStateInRepositoryScope(next, expedite = true)
             }
             return
         }
@@ -2173,7 +2173,7 @@ class TvViewModel @Inject constructor(
         maybeWarmStartupGuide()
         tvSessionSaveJob?.cancel()
         if (flushImmediately) {
-            iptvRepository.saveTvSessionStateInRepositoryScope(next)
+            iptvRepository.saveTvSessionStateInRepositoryScope(next, expedite = true)
             return
         }
         tvSessionSaveJob = viewModelScope.launch(Dispatchers.IO) {

@@ -166,6 +166,7 @@ private const val LoadLockMemoryWaitMs = 10_000L
 private val AVAILABILITY_IMDB_ID_REGEX = Regex("tt\\d+")
 private val AVAILABILITY_YEAR_REGEX = Regex("(?:19|20)\\d{2}")
 private const val TV_SESSION_CLOUD_SYNC_DELAY_MS = 5_000L
+private const val TV_SESSION_CLOUD_SYNC_MIN_INTERVAL_MS = 5 * 60_000L
 internal const val IPTV_GROUP_ORDER_SCHEMA = 3
 
 internal enum class IptvGroupOrderMove { UP, DOWN, TOP }
@@ -778,6 +779,18 @@ internal fun tvSessionNeedsCloudSync(previous: IptvTvSessionState, next: IptvTvS
         previous.lastOpenedAt != next.lastOpenedAt ||
         previous.recentChannelIds != next.recentChannelIds
 
+/**
+ * How long to wait before uploading a changed Live TV session. Every channel change is a full snapshot upload
+ * plus a pull on every other device, and someone browsing the guide changes channel every few seconds for hours
+ * (one account pushed about every 21 s). So uploads are at most one per [TV_SESSION_CLOUD_SYNC_MIN_INTERVAL_MS],
+ * after a short quiet period; leaving Live TV ([expedite]) uploads without waiting for that interval.
+ */
+internal fun tvSessionCloudSyncDelayMs(nowMs: Long, lastUploadAtMs: Long, expedite: Boolean): Long {
+    if (expedite) return TV_SESSION_CLOUD_SYNC_DELAY_MS
+    val untilNextUploadAllowed = lastUploadAtMs + TV_SESSION_CLOUD_SYNC_MIN_INTERVAL_MS - nowMs
+    return maxOf(TV_SESSION_CLOUD_SYNC_DELAY_MS, untilNextUploadAllowed)
+}
+
 @Singleton
 class IptvRepository @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -1159,7 +1172,7 @@ class IptvRepository @Inject constructor(
             decodeTvSessionState(prefs)
         }
 
-    suspend fun saveTvSessionState(state: IptvTvSessionState) {
+    suspend fun saveTvSessionState(state: IptvTvSessionState, expedite: Boolean = false) {
         val normalizedState = state.copy(
             lastChannelId = state.lastChannelId.trim(),
             lastGroupName = state.lastGroupName.trim(),
@@ -1189,24 +1202,30 @@ class IptvRepository @Inject constructor(
         // stored locally (restart restore) and ride along with the next push, but only a changed
         // playing channel is worth a cloud upload, and that one is delayed so a quick zap sequence
         // causes a single upload instead of a push/pull round trip on every other device per channel.
+        // Leaving Live TV (expedite) also hurries an upload that is still waiting for the minimum interval.
+        val profileId = profileManager.getProfileIdSync()
         if (changed && playbackChanged) {
-            scheduleTvSessionCloudSync(profileManager.getProfileIdSync())
+            scheduleTvSessionCloudSync(profileId, expedite)
+        } else if (expedite && tvSessionCloudSyncJob?.isActive == true) {
+            scheduleTvSessionCloudSync(profileId, expedite = true)
         }
     }
 
     private var tvSessionCloudSyncJob: kotlinx.coroutines.Job? = null
+    private var lastTvSessionCloudUploadAtMs = 0L
 
-    private fun scheduleTvSessionCloudSync(profileId: String) {
+    private fun scheduleTvSessionCloudSync(profileId: String, expedite: Boolean) {
         tvSessionCloudSyncJob?.cancel()
         tvSessionCloudSyncJob = iptvCacheScope.launch {
-            delay(TV_SESSION_CLOUD_SYNC_DELAY_MS)
+            delay(tvSessionCloudSyncDelayMs(System.currentTimeMillis(), lastTvSessionCloudUploadAtMs, expedite))
+            lastTvSessionCloudUploadAtMs = System.currentTimeMillis()
             invalidationBus.markDirty(CloudSyncScope.IPTV, profileId, "save tv session")
         }
     }
 
-    fun saveTvSessionStateInRepositoryScope(state: IptvTvSessionState) {
+    fun saveTvSessionStateInRepositoryScope(state: IptvTvSessionState, expedite: Boolean = false) {
         iptvCacheScope.launch {
-            saveTvSessionState(state)
+            saveTvSessionState(state, expedite)
         }
     }
 

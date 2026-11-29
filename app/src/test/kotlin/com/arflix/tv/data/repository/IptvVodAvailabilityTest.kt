@@ -331,6 +331,20 @@ class IptvVodAvailabilityTest {
     }
 
     @Test
+    fun `tv session uploads are at most one per five minutes unless Live TV is left`() {
+        val minute = 60_000L
+        // First change of a session and a change after a long pause: only the short quiet period.
+        assertEquals(5_000L, tvSessionCloudSyncDelayMs(nowMs = 1_000_000L, lastUploadAtMs = 0L, expedite = false))
+        assertEquals(5_000L, tvSessionCloudSyncDelayMs(nowMs = 10 * minute, lastUploadAtMs = 2 * minute, expedite = false))
+        // A zap shortly after an upload waits until five minutes have passed since that upload.
+        assertEquals(4 * minute, tvSessionCloudSyncDelayMs(nowMs = 11 * minute, lastUploadAtMs = 10 * minute, expedite = false))
+        // Almost at the limit: never less than the quiet period.
+        assertEquals(5_000L, tvSessionCloudSyncDelayMs(nowMs = 15 * minute - 1_000L, lastUploadAtMs = 10 * minute, expedite = false))
+        // Leaving Live TV does not wait for the interval.
+        assertEquals(5_000L, tvSessionCloudSyncDelayMs(nowMs = 11 * minute, lastUploadAtMs = 10 * minute, expedite = true))
+    }
+
+    @Test
     fun `series binding keys never mix ids with same title remakes`() {
         val old = iptvSeriesBindingKeys("provider", "1", "tt0000001", "The Equalizer", 1985)
         val current = iptvSeriesBindingKeys("provider", "2", "tt0000002", "The Equalizer", 2021)
