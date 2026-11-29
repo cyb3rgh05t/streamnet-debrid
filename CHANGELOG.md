@@ -4,7 +4,7 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
-## [2.6.040] - 2026-11-29
+## [2.6.041] - 2026-11-29
 
 - Android, Einstellungen (IPTV): „Sendernummern anzeigen“ steht jetzt direkt unter „Senderreihenfolge“ (TV) und ist auch auf Handy und Tablet vorhanden (dort fehlte die Zeile bisher). Kompiliert; nicht auf einem Gerät geprüft.
 
