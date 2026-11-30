@@ -1249,7 +1249,7 @@
             </button>
             <button type="button" class="global-category" data-acc-tab="history" aria-pressed="false">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
-              <span><strong>Verlauf</strong><small>Weiterschauen &amp; gesehen</small></span>
+              <span><strong>Wiedergabe</strong><small>Weiterschauen &amp; gesehen</small></span>
             </button>
             <button type="button" class="global-category" data-acc-tab="settings" data-needs-snapshot="true" aria-pressed="false">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2" /><circle cx="8" cy="17" r="2" /></svg>
@@ -1635,13 +1635,13 @@
               <div class="section-heading">
                 <div>
                   <p class="eyebrow">WIEDERGABE</p>
-                  <h2 id="account-history-title">Weiterschauen &amp; Verlauf</h2>
+                  <h2 id="account-history-title">Weiterschauen &amp; Gesehen</h2>
                 </div>
               </div>
               <p class="rc-hint">
-                Zwei Listen mit unterschiedlicher Aufgabe: <strong>Weiterschauen</strong> ist die Liste,
-                die die App auf der Startseite zeigt. <strong>Verlauf</strong> ist das Protokoll aller
-                gespeicherten Wiedergaben.
+                <strong>Weiterschauen</strong> ist die Liste, die die App auf der Startseite zeigt: angefangene
+                Titel mit Fortschritt. Sobald ein Titel fertig gesehen ist, verschwindet er dort und zählt unter
+                <strong>Gesehen</strong>.
               </p>
               <div id="history-profiles" class="rc-tab-switch"></div>
               <section class="rc-inv-card history-card" aria-labelledby="history-continue-title">
@@ -1659,19 +1659,18 @@
                 <div id="history-continue" class="history-list"></div>
                 <div id="history-continue-pagination" class="pagination-bar"></div>
               </section>
-              <section class="rc-inv-card history-card" aria-labelledby="history-list-title">
+              <section class="rc-inv-card history-card" aria-labelledby="history-watched-title">
                 <header class="history-card-head">
                   <div>
-                    <h3 id="history-list-title">Verlauf</h3>
+                    <h3 id="history-watched-title">Gesehen</h3>
                     <p class="rc-hint">
-                      Alle gespeicherten Wiedergaben, neueste zuerst. Quelle: Datenbank. Einträge bleiben
-                      bestehen, auch wenn ein Titel unter „Weiterschauen“ entfernt wurde.
+                      Fertig gesehene Filme und Folgen. Die App speichert dafür nur Markierungen ohne Titel
+                      und Datum, deshalb gibt es hier Zahlen statt einer Liste. Quelle: Cloud-Snapshot.
                     </p>
                   </div>
-                  <span id="history-count" class="count-badge"></span>
+                  <span id="history-watched-count" class="count-badge"></span>
                 </header>
-                <div id="history-list" class="history-list"></div>
-                <div id="history-pagination" class="pagination-bar"></div>
+                <div id="history-watched" class="history-watched"></div>
               </section>
             </section>
           </div>

@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 1.0.077] - 2026-11-30
+
+- Admin-Panel, Account „Wiedergabe“ (vorher „Verlauf“): Der Block „Verlauf“ ist entfernt. Er zeigte die Tabelle `watch_history`, also den Fortschritts-Stand angefangener Titel (inklusive Resten mit 0 %), nicht fertig gesehene Titel: Beim Fertigsehen löscht die App den Eintrag dort. Das war irreführend und doppelte „Weiterschauen“. Stattdessen zeigt der neue Block „Gesehen“ pro Profil, wie viele Filme und Folgen als gesehen markiert sind. Mehr geht nicht, weil die App nur ID-Markierungen ohne Titel und Datum in den Cloud-Snapshot schreibt (die Tabelle `watch_state` bleibt im Cloud-Modus leer, der Schreibweg der App ist dort abgeschaltet). Die Admin-API `/admin-api/accounts/:id/watch-history` bleibt bestehen, wird vom Panel aber nicht mehr aufgerufen.
+
 ## [2.6.041] - 2026-11-29
 
 - Android, Einstellungen (IPTV): „Sendernummern anzeigen“ steht jetzt direkt unter „Senderreihenfolge“ (TV) und ist auch auf Handy und Tablet vorhanden (dort fehlte die Zeile bisher). Kompiliert; nicht auf einem Gerät geprüft.

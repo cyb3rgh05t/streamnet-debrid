@@ -7,7 +7,7 @@ const state = {
   onlineOnly: false,
   audits: { limit: 10, offset: 0, total: 0 },
   accountAudits: { limit: 10, offset: 0, total: 0 },
-  history: { profile: "", limit: 12, offset: 0, continueOffset: 0, total: 0 },
+  history: { profile: "", limit: 12, continueOffset: 0 },
   global: null,
 };
 
@@ -1320,7 +1320,7 @@ async function openAccount(accountId) {
   renderOrphanProfiles(snapshot?.orphanProfiles || []);
   selectAccountTab(sameAccount && (snapshot || !accountTabNeedsSnapshot(state.accountTab)) ? state.accountTab : "overview");
   state.accountAudits.offset = 0;
-  if (!sameAccount) state.history = { profile: "", limit: 12, offset: 0, continueOffset: 0, total: 0 };
+  if (!sameAccount) state.history = { profile: "", limit: 12, continueOffset: 0 };
   await loadAccountAudits(data.account.id);
 }
 
@@ -1790,7 +1790,6 @@ function episodeLabel(season, episode) {
 async function renderHistoryTab() {
   const data = state.selectedAccount;
   if (!data) return;
-  const accountId = data.account.id;
   const profiles = data.snapshot?.profiles || [];
   const names = new Map(profiles.map((profile) => [profile.id, profile.name]));
   const history = state.history;
@@ -1804,7 +1803,6 @@ async function renderHistoryTab() {
       button.setAttribute("aria-pressed", String(history.profile === id));
       button.addEventListener("click", () => {
         history.profile = id;
-        history.offset = 0;
         history.continueOffset = 0;
         reload();
       });
@@ -1856,33 +1854,39 @@ async function renderHistoryTab() {
     reload();
   });
 
-  // Verlauf: the database, paged by the server.
-  const query = new URLSearchParams({ limit: String(history.limit), offset: String(history.offset) });
-  if (history.profile) query.set("profile_id", history.profile);
-  const result = await api(`/admin-api/accounts/${encodeURIComponent(accountId)}/watch-history?${query}`);
-  history.total = result.total;
-  byId("history-count").textContent = `${result.total} ${result.total === 1 ? "Eintrag" : "Einträge"}`;
-  byId("history-list").replaceChildren(
-    ...(result.items.length
-      ? result.items.map((item) => historyRow({
-        title: item.title,
-        subtitle: [episodeLabel(item.season, item.episode), item.episode_title].filter(Boolean).join(" · "),
-        posterPath: item.poster_path,
-        percent: (item.progress ?? 0) * 100,
-        position: item.position_seconds,
-        duration: item.duration_seconds,
-        updatedAt: item.updated_at,
-        chips: [
-          item.media_type === "tv" ? "Serie" : "Film",
-          showProfile || (profiles.length && !names.has(item.profile_id)) ? profileChip(item.profile_id) : null,
-        ].filter(Boolean),
-      }))
-      : [rcElement("p", "Noch kein Wiedergabeverlauf.", "rc-hint")]),
+  // Gesehen: the app stores finished titles as plain id marks in the cloud snapshot (no title, no
+  // date), so this can only show counts per profile.
+  const watchedMovies = data.snapshot?.payload?.localWatchedMoviesByProfile || {};
+  const watchedEpisodes = data.snapshot?.payload?.localWatchedEpisodesByProfile || {};
+  const countMarks = (lists, id, pattern) => {
+    const items = lists[id];
+    return Array.isArray(items) ? items.filter((value) => pattern.test(String(value))).length : 0;
+  };
+  const watchedIds = [...new Set([...Object.keys(watchedMovies), ...Object.keys(watchedEpisodes)])]
+    .filter((id) => !history.profile || id === history.profile);
+  const watchedRows = watchedIds
+    .map((id) => ({
+      id,
+      movies: countMarks(watchedMovies, id, /^[1-9]\d*$/),
+      episodes: countMarks(watchedEpisodes, id, /^show_tmdb:[1-9]\d*:\d+:\d+$/),
+    }))
+    .filter((row) => row.movies || row.episodes);
+  const watchedTotal = watchedRows.reduce((sum, row) => sum + row.movies + row.episodes, 0);
+  byId("history-watched-count").textContent = `${watchedTotal} ${watchedTotal === 1 ? "Markierung" : "Markierungen"}`;
+  byId("history-watched").replaceChildren(
+    ...(watchedRows.length
+      ? watchedRows.map((row) => {
+        const line = rcElement("div", null, "history-row");
+        const body = rcElement("div", null, "history-body");
+        body.append(
+          rcElement("strong", profileChip(row.id)),
+          rcElement("small", `${row.movies} ${row.movies === 1 ? "Film" : "Filme"} · ${row.episodes} ${row.episodes === 1 ? "Folge" : "Folgen"}`),
+        );
+        line.append(body);
+        return line;
+      })
+      : [rcElement("p", data.snapshot ? "Noch nichts als gesehen markiert." : "Kein Cloud-Snapshot vorhanden.", "rc-hint")]),
   );
-  renderPagination("history-pagination", { total: result.total, limit: result.limit, offset: result.offset }, (offset) => {
-    history.offset = offset;
-    reload();
-  });
 }
 
 function accountChip(text, className = "") {
