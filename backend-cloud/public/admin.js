@@ -196,6 +196,19 @@ async function api(path, options = {}) {
 function showDashboard() {
   byId("login-view").classList.add("hidden");
   byId("dashboard-view").classList.remove("hidden");
+  loadBackendVersion();
+}
+
+// The sidebar badge shows the running backend, not whatever was written into the page.
+async function loadBackendVersion() {
+  const token = state.token;
+  try {
+    const { version } = await api("/admin-api/info");
+    if (token !== state.token) return;
+    document.querySelector(".version-badge").textContent = `Version ${version}`;
+  } catch {
+    // The badge keeps its placeholder; the dashboard shows real errors.
+  }
 }
 
 function logout() {
@@ -960,35 +973,66 @@ async function renderSyncHealth(ids, onlyConspicuous) {
 }
 const versionStatusState = { view: "outdated", data: null };
 
+const versionChipLimit = 6;
+
+// Identical devices (same type and version) collapse into one chip with a count; long lists are cut off.
 function versionChipsFor(devices) {
+  const groups = new Map();
+  for (const device of devices) {
+    const label = deviceChipLabel(device.platform, device.deviceType);
+    const key = `${label}|${device.version || ""}`;
+    const group = groups.get(key);
+    if (group) {
+      group.count += 1;
+      if (new Date(device.lastSeen) > new Date(group.lastSeen)) group.lastSeen = device.lastSeen;
+    } else {
+      groups.set(key, { label, version: device.version, behind: device.behind, distribution: device.distribution, lastSeen: device.lastSeen, count: 1 });
+    }
+  }
+  const all = [...groups.values()];
+  const shown = all.slice(0, versionChipLimit);
+  const hidden = all.slice(versionChipLimit);
   const wrap = document.createElement("div");
   wrap.className = "sync-devices";
-  for (const device of devices) {
+  for (const group of shown) {
     const chip = document.createElement("span");
     chip.className = "sync-device";
     const kind = document.createElement("span");
     kind.className = "sync-device-kind";
-    kind.textContent = deviceChipLabel(device.platform, device.deviceType);
+    kind.textContent = group.label;
     const version = document.createElement("span");
     version.className = "sync-device-version";
-    version.textContent = device.version || "?";
+    version.textContent = group.version || "?";
     chip.append(kind, version);
-    if (device.behind) {
+    if (group.behind) {
       const behind = document.createElement("span");
       behind.className = "sync-device-behind";
-      behind.textContent = `−${device.behind}`;
+      behind.textContent = `−${group.behind}`;
       chip.append(behind);
     }
+    if (group.count > 1) {
+      const count = document.createElement("span");
+      count.className = "sync-device-count";
+      count.textContent = `×${group.count}`;
+      chip.append(count);
+    }
     chip.title = [
-      `Zuletzt gesehen ${formatDate(device.lastSeen)}`,
-      device.behind ? `${device.behind} ${device.behind === 1 ? "Version" : "Versionen"} hinter dem Release` : null,
-      device.distribution ? `Variante: ${device.distribution}` : null,
+      `Zuletzt gesehen ${formatDate(group.lastSeen)}`,
+      group.behind ? `${group.behind} ${group.behind === 1 ? "Version" : "Versionen"} hinter dem Release` : null,
+      group.distribution ? `Variante: ${group.distribution}` : null,
+      group.count > 1 ? `${group.count} Geräte` : null,
     ].filter(Boolean).join(" · ");
     wrap.append(chip);
   }
+  if (hidden.length) {
+    const more = document.createElement("span");
+    more.className = "sync-device is-anonymous";
+    more.textContent = `+${hidden.length} weitere`;
+    more.title = hidden.map((group) => `${group.label} ${group.version || "?"}${group.count > 1 ? ` ×${group.count}` : ""}`).join(" · ");
+    wrap.append(more);
+  }
   return wrap;
 }
-
 function renderVersionStatusTables() {
   const data = versionStatusState.data;
   const outdatedTable = byId("version-outdated-table");

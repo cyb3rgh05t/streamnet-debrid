@@ -4,6 +4,12 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.043] - 2026-12-01
+
+- Backend, Admin-Panel: Die Plakette unten in der Seitenleiste zeigte immer „Version 1.0.042“, weil die Nummer fest im HTML stand. Jetzt fragt das Panel die laufende Backend-Version beim Öffnen und nach der Anmeldung ab (neuer, leichter Endpunkt `GET /admin-api/info`, nur für Admins, mit Test) und zeigt sie an.
+- Backend, Admin-Panel: Die Karte „Versionsstand“ (Dashboard und „Version Stats“) war zu eng. Jetzt gibt es mehr Luft zwischen Überschrift, Kacheln, Versions-Chips und Tabelle (größere Kacheln mit mehr Innenabstand, 14 px Abstand dazwischen, großzügigere Tabellenzeilen). Auch die Sync-Tabelle hat mehr Abstand zwischen den Geräte-Chips.
+- Backend, Admin-Panel: In der Tabelle „Veraltet“ erzeugten Accounts mit vielen Geräten eine Wand aus Chips. Gleiche Geräte (gleicher Typ und gleiche Version) werden jetzt zu einem Chip mit Anzahl zusammengefasst („TV 2.6.041 −1 ×2“), und es werden höchstens sechs Chips gezeigt, der Rest steht als „+N weitere“ (der Mauszeiger zeigt die Einträge).
+
 ## [Backend 2.6.042] - 2026-12-01
 
 - Backend: Die Versionsnummer folgt jetzt der App und dem Web-Player und springt von 1.0.082 auf 2.6.042 (dieselbe Nummer wie das Android-Release). Funktional ändert sich dadurch nichts; die älteren Nummern 1.0.x sind kleiner und gelten weiter als älter.

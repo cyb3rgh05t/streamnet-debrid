@@ -768,6 +768,12 @@ export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLo
     return { timezone: "UTC", days: result.rows, mix: mix.rows };
   });
 
+  app.get("/admin-api/info", async (request, reply) => {
+    reply.header("Cache-Control", "no-store");
+    await authenticatedAdmin(request, pool, jwtKey);
+    return { version: backendPackage.version };
+  });
+
   app.get("/admin-api/sync-health", async (request, reply) => {
     reply.header("Cache-Control", "no-store");
     await authenticatedAdmin(request, pool, jwtKey);

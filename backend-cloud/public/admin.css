@@ -639,7 +639,7 @@ button.metric {
 .sync-health-panel #sync-alert-status,
 .version-status-panel #version-status-status,
 .version-status-panel #version-summary-status {
-  margin: 0 0 10px;
+  margin: 0 0 14px;
   color: var(--muted);
   font-size: 12px;
 }
@@ -652,8 +652,8 @@ button.metric {
 .stat-tiles {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  margin-bottom: 18px;
+  gap: 14px;
+  margin-bottom: 24px;
 }
 .stat-tiles:empty {
   display: none;
@@ -662,9 +662,9 @@ button.metric {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 10px;
-  min-height: 92px;
-  padding: 14px 16px;
+  gap: 16px;
+  min-height: 108px;
+  padding: 18px 20px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: rgba(255, 255, 255, 0.025);
@@ -690,7 +690,7 @@ button.metric {
 }
 .stat-tile-lines {
   display: grid;
-  gap: 4px;
+  gap: 8px;
   font-size: 15px;
 }
 .stat-tile.is-ok .stat-tile-value {
@@ -722,19 +722,20 @@ button.metric {
 }
 .version-spread {
   display: grid;
-  gap: 8px;
-  margin: 4px 0 18px;
+  gap: 14px;
+  margin: 0 0 24px;
 }
 .version-spread:empty {
   display: none;
 }
 .version-spread-row {
   display: grid;
-  grid-template-columns: 72px minmax(0, 1fr);
-  gap: 12px;
-  align-items: center;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
 }
 .version-spread-name {
+  padding-top: 7px;
   color: var(--muted);
   font-size: 12px;
   font-weight: 600;
@@ -742,13 +743,13 @@ button.metric {
 .version-spread-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 .version-chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 9px;
+  gap: 8px;
+  padding: 7px 11px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.03);
@@ -781,8 +782,26 @@ button.metric {
   border-style: dashed;
 }
 .version-status-panel td:nth-child(2) {
-  min-width: 280px;
+  min-width: 320px;
   white-space: normal;
+}
+.version-status-panel td,
+.version-status-panel th {
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+.version-status-panel .device-activity-heading,
+.sync-health-panel .device-activity-heading {
+  margin-bottom: 20px;
+}
+.version-status-panel .table-wrap {
+  margin-bottom: 4px;
+}
+.sync-device-count {
+  padding: 5px 8px;
+  border-left: 1px solid var(--line);
+  color: var(--muted);
+  font-weight: 600;
 }
 .sync-device-behind {
   padding: 5px 7px;
@@ -803,7 +822,7 @@ button.metric {
 .sync-devices {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 .sync-device {
   display: inline-flex;

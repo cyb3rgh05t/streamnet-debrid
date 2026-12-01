@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import Fastify from "fastify";
 import { SignJWT } from "jose";
@@ -130,6 +131,16 @@ test("daily device activity is admin-only, uncached and validates periods", asyn
   const sql = queries.find((query) => query.includes("generate_series"));
   assert.match(sql, /left join device_activity_daily/);
   assert.match(sql, /time zone 'UTC'/);
+});
+
+test("the info route returns the running backend version to admins only", async (t) => {
+  const { app, headers } = await fixture(t);
+  assert.equal((await app.inject({ url: "/admin-api/info" })).statusCode, 401);
+  const response = await app.inject({ url: "/admin-api/info", headers });
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.headers["cache-control"], "no-store");
+  const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  assert.deepEqual(response.json(), { version });
 });
 
 test("audit response includes the account-scoped profile name", async (t) => {
