@@ -66,6 +66,9 @@ input[type="radio"],
 progress {
   accent-color: var(--accent);
 }
+
+/* Dark, amber-tinted scrollbars instead of the light browser default. */
+::-webkit-scrollbar {
   width: 10px;
   height: 10px;
 }
@@ -73,14 +76,23 @@ progress {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--surface-raised);
+  background: rgba(229, 162, 9, 0.28);
   border-radius: 8px;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--surface-hover);
+  background: rgba(229, 162, 9, 0.55);
   background-clip: padding-box;
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(229, 162, 9, 0.4) transparent;
+  }
 }
 
 #page-loading {
@@ -1030,6 +1042,14 @@ textarea {
   opacity: 0.8;
 }
 .back-button {
+  margin-bottom: 0;
+}
+.account-view-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
   margin-bottom: 20px;
 }
 

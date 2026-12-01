@@ -4,6 +4,12 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 1.0.081] - 2026-12-01
+
+- Backend, Admin-Panel: In der Account-Ansicht gibt es jetzt oben rechts einen Knopf „Aktualisieren“ (mit drehendem Symbol, wie im Dashboard und in den Accounts). Er lädt den Account neu und behält den geöffneten Bereich bei, z. B. „Add-ons“ oder „Geräte“.
+- Backend, Admin-Panel: Die Scrollbars passen jetzt zum dunklen Design (schmal, abgerundet, Amber-Ton) statt des hellen Browser-Standards, zum Beispiel unter dem Diagramm „Aktive Geräte pro Tag“ und in Tabellen. Ursache: In `admin.css` fehlte die Zeile `::-webkit-scrollbar {`, wodurch die vorhandenen Scrollbar-Regeln nie griffen. Für Firefox gelten die Standard-Eigenschaften `scrollbar-width` und `scrollbar-color`.
+- Backend, Admin-Panel: Suche und Filter der Account-Liste bleiben nicht mehr hängen. Der Filter über die Karte „Geräte online“ und der Suchtext gelten nur für den einen Besuch der Liste: Wer einen Account öffnet und zurückgeht oder in einen anderen Bereich wechselt, sieht beim nächsten Mal wieder alle Accounts. Bisher wurde nur der Suchtext beim Öffnen geleert, der Filter „Geräte online“ blieb aktiv.
+
 ## [Backend 1.0.080] - 2026-12-01
 
 - Backend, Admin-Panel: „Öffnen“ in der Karte „Sync-Gesundheit“ funktionierte nicht, wenn man es vom Dashboard aus anklickte: Der Account wurde geladen, aber das Dashboard blieb stehen. Beim Öffnen eines Accounts wird das Dashboard jetzt ausgeblendet und „Accounts“ in der Navigation markiert (das betrifft auch die „Öffnen“-Knöpfe in der Remote Config). Ein Fehler beim Laden erscheint als Hinweis.

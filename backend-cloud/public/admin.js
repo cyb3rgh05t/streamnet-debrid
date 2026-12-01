@@ -1202,6 +1202,13 @@ function clearAccountSearch() {
   state.accounts.offset = 0;
 }
 
+// Search text and the "devices online" filter only serve one visit to the list; leaving it (opening an account,
+// switching to another section) starts the next visit unfiltered.
+function resetAccountFilters() {
+  clearAccountSearch();
+  state.onlineOnly = false;
+}
+
 function renderAccounts(accounts) {
   const body = byId("accounts-body");
   body.replaceChildren();
@@ -1225,9 +1232,7 @@ function renderAccounts(accounts) {
       textCell(account.revision),
       textCell(formatDate(account.snapshot_updated_at)),
     );
-    // The search only served to find this account; leaving it filled would hide results of other filters later.
     const open = () => {
-      clearAccountSearch();
       openAccount(account.id);
     };
     row.addEventListener("click", open);
@@ -1461,6 +1466,7 @@ async function openAccount(accountId) {
   );
   const sameAccount = state.selectedAccount?.account.id === data.account.id;
   state.selectedAccount = data;
+  resetAccountFilters();
   saveNav({ view: "accounts", accountId: data.account.id });
   // Also reachable from the dashboard, so the dashboard has to give way and the navigation shows "Accounts".
   document.querySelectorAll(".nav-item").forEach((item) => {
@@ -4309,6 +4315,7 @@ function selectView(view) {
     item.classList.toggle("active", item.dataset.view === view);
   });
   saveNav({ view, accountId: null });
+  if (view !== "accounts") resetAccountFilters();
   byId("dashboard-header-actions").classList.toggle(
     "hidden",
     view !== "dashboard",
@@ -4386,6 +4393,7 @@ for (const [id, load] of [
   ["global-refresh", loadGlobal],
   ["dashboard-refresh", loadDashboard],
   ["refresh-button", loadAccounts],
+  ["account-refresh-button", () => openAccount(state.selectedAccount.account.id)],
 ]) {
   byId(id).addEventListener("click", async (event) => {
     const button = event.currentTarget;
