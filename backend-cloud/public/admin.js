@@ -950,12 +950,101 @@ async function loadDeviceActivity() {
       columns.push(column);
     });
     chart.replaceChildren(...columns);
+    renderDeviceMix(result.mix || []);
   } catch (error) {
     if (request !== deviceActivityRequest || token !== state.token) return;
     chart.replaceChildren();
+    byId("device-mix-donut").replaceChildren();
+    byId("device-mix-legend").replaceChildren();
+    byId("device-mix-note").textContent = "";
     status.textContent = `Geräteaktivität konnte nicht geladen werden: ${error.message}`;
     showToast(error.message, true);
   }
+}
+
+const deviceMixColors = ["#e5a209", "#68d89b", "#5aa9ff", "#ff8778", "#b58cff", "#4fd1c5", "#9c8f7f"];
+
+function deviceMixLabel(platform, deviceType) {
+  if (!platform && !deviceType) return "Unbekannt";
+  if (platform === "web") return "Web";
+  const type = { tv: "TV", phone: "Handy", mobile: "Handy", tablet: "Tablet" }[deviceType] || deviceType;
+  const name = platform === "android" ? "Android" : platform;
+  return [name, type].filter(Boolean).join(" ");
+}
+
+function renderDeviceMix(rows) {
+  const donut = byId("device-mix-donut");
+  const legend = byId("device-mix-legend");
+  const note = byId("device-mix-note");
+  const groups = new Map();
+  for (const row of rows) {
+    const label = deviceMixLabel(row.platform, row.device_type);
+    groups.set(label, (groups.get(label) || 0) + row.devices);
+  }
+  const entries = [...groups].sort((a, b) => b[1] - a[1]);
+  const total = entries.reduce((sum, [, count]) => sum + count, 0);
+  donut.replaceChildren();
+  legend.replaceChildren();
+  if (!total) {
+    note.textContent = "Noch keine Geräte im Zeitraum.";
+    return;
+  }
+  note.textContent = `${total.toLocaleString("de-DE")} verschiedene Geräte im gewählten Zeitraum.`;
+  const ns = "http://www.w3.org/2000/svg";
+  const radius = 15.915; // circumference 100, so dash lengths are percentages
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 42 42");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "Verteilung der genutzten Geräte");
+  let offset = 25; // start at 12 o'clock
+  entries.forEach(([label, count], index) => {
+    const share = count / total * 100;
+    const color = deviceMixColors[Math.min(index, deviceMixColors.length - 1)];
+    const ring = document.createElementNS(ns, "circle");
+    ring.setAttribute("cx", "21");
+    ring.setAttribute("cy", "21");
+    ring.setAttribute("r", String(radius));
+    ring.setAttribute("fill", "none");
+    ring.setAttribute("stroke", color);
+    ring.setAttribute("stroke-width", "6");
+    ring.setAttribute("stroke-dasharray", `${share} ${100 - share}`);
+    ring.setAttribute("stroke-dashoffset", String(offset));
+    const tip = document.createElementNS(ns, "title");
+    tip.textContent = `${label}: ${count} (${share.toFixed(1)} %)`;
+    ring.append(tip);
+    svg.append(ring);
+    offset -= share;
+
+    const item = document.createElement("li");
+    const dot = document.createElement("span");
+    dot.className = "device-mix-dot";
+    dot.style.background = color;
+    const name = document.createElement("span");
+    name.className = "device-mix-name";
+    name.textContent = label;
+    const count_ = document.createElement("strong");
+    count_.className = "device-mix-count";
+    count_.textContent = count.toLocaleString("de-DE");
+    const percent = document.createElement("span");
+    percent.className = "device-mix-percent";
+    percent.textContent = `${Math.round(share)} %`;
+    const bar = document.createElement("span");
+    bar.className = "device-mix-bar";
+    const fill = document.createElement("span");
+    fill.style.width = `${share}%`;
+    fill.style.background = color;
+    bar.append(fill);
+    item.append(dot, name, count_, percent, bar);
+    legend.append(item);
+  });
+  const center = document.createElement("div");
+  center.className = "device-mix-center";
+  const number = document.createElement("strong");
+  number.textContent = total.toLocaleString("de-DE");
+  const caption = document.createElement("small");
+  caption.textContent = "Geräte";
+  center.append(number, caption);
+  donut.append(svg, center);
 }
 
 document.querySelectorAll("[data-activity-days]").forEach(button => {

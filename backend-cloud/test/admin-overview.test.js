@@ -23,6 +23,8 @@ async function fixture(
       if (failDatabase) throw new Error("database unavailable");
       if (sql.includes("generate_series"))
         return { rows: [{ date: "2026-10-30", devices: 3 }] };
+      if (sql.includes("from device_activity_daily activity"))
+        return { rows: [{ platform: "android", device_type: "tv", devices: 3 }] };
       if (sql.includes("pg_database_size")) await beforeMetrics();
       if (sql.includes("pg_database_size"))
         return {
@@ -117,6 +119,7 @@ test("daily device activity is admin-only, uncached and validates periods", asyn
     assert.deepEqual(response.json(), {
       timezone: "UTC",
       days: [{ date: "2026-10-30", devices: 3 }],
+      mix: [{ platform: "android", device_type: "tv", devices: 3 }],
     });
   }
   assert.equal(

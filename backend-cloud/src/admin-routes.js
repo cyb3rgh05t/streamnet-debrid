@@ -740,16 +740,31 @@ export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLo
     if (!["7", "30"].includes(days)) {
       return reply.code(400).send({ error: "days must be 7 or 30" });
     }
-    const result = await pool.query(
-      `select to_char(day, 'YYYY-MM-DD') as date, count(activity.install_id)::int as devices
-         from generate_series(
-           (now() at time zone 'UTC')::date - ($1::int - 1),
-           (now() at time zone 'UTC')::date, interval '1 day') as dates(day)
-         left join device_activity_daily activity on activity.activity_date = dates.day::date
-        group by day order by day`,
-      [Number(days)],
-    );
-    return { timezone: "UTC", days: result.rows };
+    const [result, mix] = await Promise.all([
+      pool.query(
+        `select to_char(day, 'YYYY-MM-DD') as date, count(activity.install_id)::int as devices
+           from generate_series(
+             (now() at time zone 'UTC')::date - ($1::int - 1),
+             (now() at time zone 'UTC')::date, interval '1 day') as dates(day)
+           left join device_activity_daily activity on activity.activity_date = dates.day::date
+          group by day order by day`,
+        [Number(days)],
+      ),
+      // Each device counts once for the whole period; its platform comes from the latest presence row, so
+      // devices removed from the device list fall into the empty group ("Unbekannt").
+      pool.query(
+        `select coalesce(presence.platform, '') as platform,
+                coalesce(presence.device_type, '') as device_type,
+                count(distinct (activity.account_id, activity.install_id))::int as devices
+           from device_activity_daily activity
+           left join device_presence presence
+             on presence.account_id = activity.account_id and presence.install_id = activity.install_id
+          where activity.activity_date >= (now() at time zone 'UTC')::date - ($1::int - 1)
+          group by 1, 2 order by devices desc`,
+        [Number(days)],
+      ),
+    ]);
+    return { timezone: "UTC", days: result.rows, mix: mix.rows };
   });
 
   app.get("/admin-api/sync-health", async (request, reply) => {

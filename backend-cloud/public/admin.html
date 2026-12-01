@@ -337,11 +337,19 @@
               </div>
             </div>
             <p id="device-activity-status" role="status"></p>
-            <div
-              id="device-activity-chart"
-              class="device-activity-chart"
-              aria-label="Täglich aktive Geräte"
-            ></div>
+            <div class="device-activity-body">
+              <div
+                id="device-activity-chart"
+                class="device-activity-chart"
+                aria-label="Täglich aktive Geräte"
+              ></div>
+              <div class="device-mix" aria-labelledby="device-mix-title">
+                <h3 id="device-mix-title" class="device-mix-title">Genutzte Geräte</h3>
+                <div id="device-mix-donut" class="device-mix-donut"></div>
+                <ul id="device-mix-legend" class="device-mix-legend"></ul>
+                <p id="device-mix-note" class="device-mix-note"></p>
+              </div>
+            </div>
           </section>
           <div class="dashboard-detail-grid">
             <section class="version-panel" aria-labelledby="runtime-title">

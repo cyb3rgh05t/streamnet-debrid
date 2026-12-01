@@ -311,6 +311,13 @@ const server = createServer(async (request, reply) => {
       return json(reply, 200, {
         timezone: "UTC",
         demo: true,
+        mix: [
+          { platform: "android", device_type: "tv", devices: 74 },
+          { platform: "android", device_type: "phone", devices: 41 },
+          { platform: "web", device_type: "web", devices: 16 },
+          { platform: "android", device_type: "tablet", devices: 9 },
+          { platform: "", device_type: "", devices: 3 },
+        ],
         days: Array.from({ length: days }, (_, index) => {
           const date = new Date(
             Date.UTC(
