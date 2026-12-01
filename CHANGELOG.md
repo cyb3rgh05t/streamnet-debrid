@@ -4,6 +4,14 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 1.0.082] - 2026-12-01
+
+- Backend, Admin-Panel: Neue Karte „Versionsstand · Wer hat nicht die aktuelle Version?“ im Dashboard (Endpunkt `GET /admin-api/version-status`, nur für Admins). Sie vergleicht die Version jedes Geräts mit dem aktuellen Stand: Android gegen das veröffentlichte APK-Release auf GitHub, Web gegen den laufenden Web-Player (dieselben Abfragen wie die Versionskarten oben, jetzt 30 Sekunden zwischengespeichert, damit ein Dashboard-Aufruf GitHub nicht doppelt fragt). Die Version eines Geräts ist die, die es zuletzt im Live-Status gemeldet hat; berücksichtigt werden Geräte, die sich in den letzten 30 Tagen gemeldet haben.
+  - Oben stehen die Zahlen: aktive Geräte, davon auf aktueller Version und veraltet (mit Prozent), Accounts mit veralteten Geräten, Geräte mit unbekannter Version, Geräte neuer als das Release (zum Beispiel Entwicklungs-Builds) und Geräte, die seit über 30 Tagen nicht mehr gesehen wurden. Darunter zeigt eine Verteilung je Plattform, welche Version wie oft läuft (grün aktuell, amber veraltet, gestrichelt unbekannt).
+  - Reiter „Veraltet“: jeder Account mit mindestens einem veralteten Gerät, dazu die einzelnen Geräte als Chips (Typ, Version und bei gleicher Hauptversion, wie viele Versionen hinter dem Release, zum Beispiel „TV 2.6.031 −11“). Der Mauszeiger zeigt zuletzt gesehen und die Variante (sideload/play). Mit „Öffnen“ springt man in den Account. Es sind die ersten 100 Accounts, sortiert nach Zahl der veralteten Geräte.
+  - Reiter „Ohne Geräte-Meldung“: Accounts, deren Geräte sich nie mit Live-Status gemeldet haben (zum Beispiel sehr alte App-Versionen). Ihre Version ist unbekannt; dazu steht der letzte Sync.
+  - Lässt sich die aktuelle Version einer Plattform nicht abrufen, zählen deren Geräte als „unbekannt“ und die Karte nennt es. Zusätze wie „-debug“ ändern die Einstufung nicht. Mit 6 neuen Tests (Versionsvergleich, Einstufung je Plattform, Auswertung, Route); in der Demo-Vorschau geprüft, nicht gegen die echte Datenbank.
+
 ## [Web 1.0.100] - 2026-12-01
 
 - Web-Player, Cloud-Sync: Der Web-Player schickt bei jedem Sync-Push jetzt seine Geräte-Id mit (dieselbe feste Id pro Browser, die schon für den Live-Gerätestatus genutzt wird, nur jetzt aus einem gemeinsamen Modul). Bisher stand jeder Web-Push im Admin-Panel und in `sync-stats.js` als „ohne Geräte-Id“, sodass sich Web-Pushes nicht von sehr alten Apps unterscheiden ließen. Ändert sich im Sync-Verhalten sonst nichts: Das Ereignis des Backends trägt die Id, der Web-Player ignoriert eigene Ereignisse noch nicht gesondert (ein eigener Push löst schon heute keinen Refresh aus, weil seine Revision danach bekannt ist). Typecheck und 144 Web-Tests grün; nicht im Browser geprüft.

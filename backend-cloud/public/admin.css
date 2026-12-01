@@ -620,22 +620,114 @@ button.metric {
 .sync-health-panel {
   min-width: 0;
 }
-.sync-health-panel .dashboard-facts {
+.sync-health-panel .dashboard-facts,
+.version-status-panel .dashboard-facts {
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 6px 28px;
   margin-bottom: 16px;
 }
-.sync-health-panel .dashboard-facts > div {
+.sync-health-panel .dashboard-facts > div,
+.version-status-panel .dashboard-facts > div {
   border-bottom: 0;
   padding: 6px 0;
 }
-.sync-health-panel #sync-health-status {
+.sync-health-panel #sync-health-status,
+.version-status-panel #version-status-status {
   margin: 0 0 10px;
   color: var(--muted);
   font-size: 12px;
 }
-.sync-health-panel #sync-health-status:empty {
+.sync-health-panel #sync-health-status:empty,
+.version-status-panel #version-status-status:empty {
   display: none;
+}
+.version-status-panel {
+  min-width: 0;
+  margin: 20px 0;
+}
+.version-count {
+  display: inline-block;
+  min-width: 22px;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 12px;
+  text-align: center;
+}
+.version-count:empty {
+  display: none;
+}
+.version-spread {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 18px;
+}
+.version-spread:empty {
+  display: none;
+}
+.version-spread-row {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+.version-spread-name {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.version-spread-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.version-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: 12px;
+  line-height: 1;
+}
+.version-chip strong {
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  color: var(--muted);
+  font-weight: 600;
+}
+.version-chip.is-current {
+  color: var(--ok);
+  border-color: rgba(104, 216, 155, 0.35);
+  background: var(--ok-soft);
+}
+.version-chip.is-outdated {
+  color: var(--accent);
+  border-color: var(--line-strong);
+  background: var(--accent-soft);
+}
+.version-chip.is-ahead {
+  color: #5aa9ff;
+  border-color: rgba(90, 169, 255, 0.35);
+  background: rgba(90, 169, 255, 0.1);
+}
+.version-chip.is-unknown {
+  color: var(--muted);
+  border-style: dashed;
+}
+.version-status-panel td:nth-child(2) {
+  min-width: 280px;
+  white-space: normal;
+}
+.sync-device-behind {
+  padding: 5px 7px;
+  border-left: 1px solid var(--line);
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
 }
 .sync-health-panel th,
 .sync-health-panel td {

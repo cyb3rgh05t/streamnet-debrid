@@ -13,6 +13,7 @@ import { registerCatalogConfigRoutes } from "./catalog-config.js";
 import { profileSettingGroups, normalizeAppSettings } from "./profile-settings-catalog.js";
 import { appSettingDefaultsId, readAppSettingDefaults } from "./app-setting-defaults.js";
 import { readSyncHealth } from "./sync-health.js";
+import { readVersionStatus } from "./version-status.js";
 import {
   applyAdminSnapshotMutation,
   adminGlobalInventory,
@@ -878,9 +879,17 @@ export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLo
     };
   });
 
-  async function liveVersions(request, reply) {
-    reply.header("Cache-Control", "no-store");
-    await authenticatedAdmin(request, pool, jwtKey);
+  // The version dashboard and the version status card both ask for the published versions; a short cache keeps
+  // one dashboard load from querying GitHub and the web player twice.
+  let latestVersionsCache = null;
+  function fetchLatestComponents(log) {
+    if (latestVersionsCache && Date.now() - latestVersionsCache.at < 30_000) return latestVersionsCache.promise;
+    const promise = requestLatestComponents(log);
+    latestVersionsCache = { at: Date.now(), promise };
+    return promise;
+  }
+
+  async function requestLatestComponents(log) {
     const sources = [
       ["web", "https://web.streamnet.live/api/version"],
       [
@@ -932,6 +941,20 @@ export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLo
             };
       }),
     );
+    return results.map((result, index) => {
+      if (result.status === "fulfilled") return result.value;
+      log.warn(
+        { err: result.reason, component: sources[index][0] },
+        "Admin update check failed",
+      );
+      return { component: sources[index][0], error: result.reason.message };
+    });
+  }
+
+  async function liveVersions(request, reply) {
+    reply.header("Cache-Control", "no-store");
+    await authenticatedAdmin(request, pool, jwtKey);
+    const components = await fetchLatestComponents(request.log);
     return {
       checked_at: new Date().toISOString(),
       source: "Live-Webplayer und veröffentlichtes APK-Release",
@@ -941,19 +964,25 @@ export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLo
           version: backendPackage.version,
           source: "Laufender Backend-Prozess",
         },
-        ...results.map((result, index) => {
-          if (result.status === "fulfilled") return result.value;
-          request.log.warn(
-            { err: result.reason, component: sources[index][0] },
-            "Admin update check failed",
-          );
-          return { component: sources[index][0], error: result.reason.message };
-        }),
+        ...components,
       ],
     };
   }
   app.get("/admin-api/versions", liveVersions);
   app.get("/admin-api/updates", liveVersions);
+
+  app.get("/admin-api/version-status", async (request, reply) => {
+    reply.header("Cache-Control", "no-store");
+    await authenticatedAdmin(request, pool, jwtKey);
+    const components = await fetchLatestComponents(request.log);
+    const latest = {};
+    const lookupErrors = {};
+    for (const component of components) {
+      if (component.error) lookupErrors[component.component] = component.error;
+      else latest[component.component] = component.version;
+    }
+    return { ...(await readVersionStatus(pool, latest)), lookupErrors };
+  });
 
   app.get("/admin-api/accounts", async (request, reply) => {
     reply.header("Cache-Control", "no-store");

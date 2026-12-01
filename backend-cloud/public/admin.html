@@ -351,6 +351,51 @@
               </div>
             </div>
           </section>
+          <section class="version-panel version-status-panel" aria-labelledby="version-status-title">
+            <div class="device-activity-heading">
+              <div>
+                <p class="eyebrow">VERSIONSSTAND</p>
+                <h2 id="version-status-title">Wer hat nicht die aktuelle Version?</h2>
+              </div>
+              <div class="device-activity-period" role="group" aria-label="Ansicht">
+                <button class="button secondary" type="button" data-version-view="outdated" aria-pressed="true">
+                  Veraltet <span id="version-count-outdated" class="version-count"></span>
+                </button>
+                <button class="button secondary" type="button" data-version-view="none" aria-pressed="false">
+                  Ohne Geräte-Meldung <span id="version-count-none" class="version-count"></span>
+                </button>
+              </div>
+            </div>
+            <p id="version-status-status" role="status"></p>
+            <dl id="version-status-facts" class="dashboard-facts"></dl>
+            <div id="version-spread" class="version-spread"></div>
+            <div id="version-outdated-table" class="table-wrap hidden">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Account</th>
+                    <th>Veraltete Geräte</th>
+                    <th>Zuletzt gesehen</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="version-outdated-body"></tbody>
+              </table>
+            </div>
+            <div id="version-none-table" class="table-wrap hidden">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Account</th>
+                    <th>Letzter Sync</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="version-none-body"></tbody>
+              </table>
+            </div>
+            <p id="version-status-note" class="dashboard-note"></p>
+          </section>
           <div class="dashboard-detail-grid">
             <section class="version-panel" aria-labelledby="runtime-title">
               <div class="section-heading">

@@ -333,6 +333,45 @@ const server = createServer(async (request, reply) => {
         }),
       });
     }
+    if (url.pathname === "/admin-api/version-status") {
+      const ago = (hours) => new Date(Date.now() - hours * 3_600_000).toISOString();
+      const old = (platform, deviceType, version, hours, behind) => ({ platform, deviceType, version, distribution: platform === "web" ? "web" : "sideload", lastSeen: ago(hours), behind });
+      return json(reply, 200, {
+        available: true,
+        demo: true,
+        windowDays: 30,
+        latest: { android: "2.6.042", web: "1.0.099" },
+        lookupErrors: {},
+        totals: { devices: 143, current: 96, outdated: 41, ahead: 1, unknown: 5, accounts: 88, accountsOutdated: 29, staleDevices: 212, accountsWithoutDevice: 14 },
+        platforms: {},
+        spread: {
+          android: [
+            { version: "2.6.042", devices: 61, status: "current" },
+            { version: "2.6.041", devices: 22, status: "outdated" },
+            { version: "2.6.038", devices: 9, status: "outdated" },
+            { version: "2.6.031", devices: 6, status: "outdated" },
+            { version: "2.5.097", devices: 2, status: "outdated" },
+            { version: null, devices: 3, status: "unknown" },
+          ],
+          web: [
+            { version: "1.0.099", devices: 35, status: "current" },
+            { version: "1.0.097", devices: 4, status: "outdated" },
+            { version: "1.0.091", devices: 1, status: "outdated" },
+          ],
+        },
+        accounts: [
+          { accountId: "c359e606-48d3-4f16-924c-243178cbcc01", email: "viel.push@example.test", lastSeen: ago(1), outdated: 3, devices: [old("android", "tv", "2.6.031", 1, 11), old("android", "phone", "2.6.038", 6, 4), old("web", "web", "1.0.097", 30, 2)] },
+          { accountId: "c359e606-48d3-4f16-924c-243178cbcc02", email: "mehrere.geraete@example.test", lastSeen: ago(5), outdated: 2, devices: [old("android", "tablet", "2.6.041", 5, 1), old("android", "tv", "2.6.041", 40, 1)] },
+          { accountId: "c359e606-48d3-4f16-924c-243178cbcc03", email: "alte.app@example.test", lastSeen: ago(200), outdated: 1, devices: [old("android", "tv", "2.5.097", 200, null)] },
+        ],
+        accountsTruncated: false,
+        withoutDevice: [
+          { accountId: "demo-gap-1", email: "nie.geraet@example.test", lastSync: ago(48) },
+          { accountId: "demo-gap-2", email: "auch.keins@example.test", lastSync: ago(900) },
+          { accountId: "demo-gap-3", email: "nie.sync@example.test", lastSync: null },
+        ],
+      });
+    }
     if (url.pathname === "/admin-api/sync-health") {
       const account = (accountId, email, pushes, peakPerHour, unchanged, conflicts, bytes, devices, withoutDevice, appVersions) => ({
         accountId, email, pushes, peakPerHour, unchanged, conflicts, bytes, devices, withoutDevice, appVersions,

@@ -830,7 +830,7 @@ async function loadDashboard() {
     hour: "2-digit",
     minute: "2-digit",
   }).format(new Date());
-  await Promise.all([loadLiveVersions(), loadDeviceActivity(), loadSyncHealth()]);
+  await Promise.all([loadLiveVersions(), loadDeviceActivity(), loadSyncHealth(), loadVersionStatus()]);
 }
 
 // Which accounts push the most; the data comes from the push log, so it starts with migration 015/016.
@@ -940,6 +940,181 @@ async function loadSyncHealth() {
   table.classList.toggle("hidden", rows.length === 0);
   if (!rows.length) status.textContent = "In den letzten 24 Stunden gab es keine Pushes.";
 }
+
+const versionStatusState = { view: "outdated", data: null };
+
+function versionChipsFor(devices) {
+  const wrap = document.createElement("div");
+  wrap.className = "sync-devices";
+  for (const device of devices) {
+    const chip = document.createElement("span");
+    chip.className = "sync-device";
+    const kind = document.createElement("span");
+    kind.className = "sync-device-kind";
+    kind.textContent = deviceChipLabel(device.platform, device.deviceType);
+    const version = document.createElement("span");
+    version.className = "sync-device-version";
+    version.textContent = device.version || "?";
+    chip.append(kind, version);
+    if (device.behind) {
+      const behind = document.createElement("span");
+      behind.className = "sync-device-behind";
+      behind.textContent = `−${device.behind}`;
+      chip.append(behind);
+    }
+    chip.title = [
+      `Zuletzt gesehen ${formatDate(device.lastSeen)}`,
+      device.behind ? `${device.behind} ${device.behind === 1 ? "Version" : "Versionen"} hinter dem Release` : null,
+      device.distribution ? `Variante: ${device.distribution}` : null,
+    ].filter(Boolean).join(" · ");
+    wrap.append(chip);
+  }
+  return wrap;
+}
+
+function renderVersionStatusTables() {
+  const data = versionStatusState.data;
+  const outdatedTable = byId("version-outdated-table");
+  const noneTable = byId("version-none-table");
+  document.querySelectorAll("[data-version-view]").forEach((button) =>
+    button.setAttribute("aria-pressed", String(button.dataset.versionView === versionStatusState.view)));
+  if (!data?.available) {
+    outdatedTable.classList.add("hidden");
+    noneTable.classList.add("hidden");
+    return;
+  }
+  const openButton = (accountId) => {
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "text-button";
+    open.textContent = "Öffnen";
+    open.addEventListener("click", () => openAccount(accountId).catch((error) => showToast(error.message, true)));
+    const cell = document.createElement("td");
+    cell.append(open);
+    return cell;
+  };
+  const outdatedRows = data.accounts.map((account) => {
+    const row = document.createElement("tr");
+    const devices = document.createElement("td");
+    devices.append(versionChipsFor(account.devices));
+    row.append(
+      textCell(account.email || account.accountId),
+      devices,
+      textCell(formatDate(account.lastSeen)),
+      openButton(account.accountId),
+    );
+    return row;
+  });
+  const noneRows = data.withoutDevice.map((account) => {
+    const row = document.createElement("tr");
+    row.append(
+      textCell(account.email || account.accountId),
+      textCell(account.lastSync ? formatDate(account.lastSync) : "Nie synchronisiert"),
+      openButton(account.accountId),
+    );
+    return row;
+  });
+  byId("version-outdated-body").replaceChildren(...outdatedRows);
+  byId("version-none-body").replaceChildren(...noneRows);
+  const showOutdated = versionStatusState.view === "outdated";
+  outdatedTable.classList.toggle("hidden", !showOutdated || !outdatedRows.length);
+  noneTable.classList.toggle("hidden", showOutdated || !noneRows.length);
+}
+
+async function loadVersionStatus() {
+  const status = byId("version-status-status");
+  const facts = byId("version-status-facts");
+  const token = state.token;
+  let data;
+  try {
+    data = await api("/admin-api/version-status");
+  } catch (error) {
+    if (token !== state.token) return;
+    versionStatusState.data = null;
+    facts.replaceChildren();
+    byId("version-spread").replaceChildren();
+    renderVersionStatusTables();
+    status.textContent = `Versionsstand konnte nicht geladen werden: ${error.message}`;
+    return;
+  }
+  if (token !== state.token) return;
+  versionStatusState.data = data;
+  facts.replaceChildren();
+  byId("version-spread").replaceChildren();
+  byId("version-count-outdated").textContent = "";
+  byId("version-count-none").textContent = "";
+  if (!data.available) {
+    renderVersionStatusTables();
+    status.textContent = "Noch keine Messdaten: Die Geräteliste (Live-Status) ist auf dem Server nicht vorhanden.";
+    return;
+  }
+  const { totals, latest, lookupErrors = {} } = data;
+  const platformNames = { android: "Android", web: "Web" };
+  const lookupFailed = Object.keys(lookupErrors);
+  status.textContent = [
+    data.demo ? "Demo-Daten · simulierter Versionsstand" : "",
+    lookupFailed.length
+      ? `Aktuelle Version nicht abrufbar für ${lookupFailed.map((name) => platformNames[name] || name).join(", ")}; diese Geräte zählen als „unbekannt“.`
+      : "",
+  ].filter(Boolean).join(" · ");
+  const percent = (value) => (totals.devices ? ` (${Math.round(value / totals.devices * 100)} %)` : "");
+  renderDashboardFacts("version-status-facts", [
+    ["Aktuelle Version", ["android", "web"].map((name) => `${platformNames[name]} ${latest[name] ?? "—"}`).join(" · ")],
+    [`Aktive Geräte (${data.windowDays} Tage)`, totals.devices],
+    ["Auf aktueller Version", `${totals.current.toLocaleString("de-DE")}${percent(totals.current)}`],
+    ["Veraltet", `${totals.outdated.toLocaleString("de-DE")}${percent(totals.outdated)}`],
+    ["Accounts mit veralteten Geräten", `${totals.accountsOutdated.toLocaleString("de-DE")} von ${totals.accounts.toLocaleString("de-DE")}`],
+    ["Version unbekannt", totals.unknown],
+    ...(totals.ahead ? [["Neuer als das Release", totals.ahead]] : []),
+    [`Seit über ${data.windowDays} Tagen nicht gesehen`, totals.staleDevices],
+  ]);
+  byId("version-count-outdated").textContent = totals.accountsOutdated.toLocaleString("de-DE");
+  byId("version-count-none").textContent = totals.accountsWithoutDevice.toLocaleString("de-DE");
+
+  const statusLabels = { current: "aktuell", outdated: "veraltet", ahead: "neuer", unknown: "unbekannt" };
+  const spread = document.createElement("div");
+  for (const platform of Object.keys(data.spread)) {
+    const line = document.createElement("div");
+    line.className = "version-spread-row";
+    const name = document.createElement("span");
+    name.className = "version-spread-name";
+    name.textContent = platformNames[platform] || platform;
+    const chips = document.createElement("div");
+    chips.className = "version-spread-chips";
+    for (const entry of data.spread[platform]) {
+      const chip = document.createElement("span");
+      chip.className = `version-chip is-${entry.status}`;
+      chip.title = `${statusLabels[entry.status]} · ${entry.devices} ${entry.devices === 1 ? "Gerät" : "Geräte"}`;
+      const label = document.createElement("span");
+      label.textContent = entry.version || "ohne Angabe";
+      const count = document.createElement("strong");
+      count.textContent = `×${entry.devices.toLocaleString("de-DE")}`;
+      chip.append(label, count);
+      chips.append(chip);
+    }
+    line.append(name, chips);
+    spread.append(line);
+  }
+  byId("version-spread").replaceChildren(...spread.children);
+
+  const note = byId("version-status-note");
+  note.textContent =
+    `Die Version stammt aus dem Live-Status der Geräte (letzte Meldung innerhalb von ${data.windowDays} Tagen). ` +
+    "Aktuell heißt: gleiche Version wie das veröffentlichte APK-Release beziehungsweise der laufende Web-Player; " +
+    "Entwicklungs-Builds mit Zusatz wie „-debug“ zählen nach ihrer Versionsnummer. " +
+    "„Ohne Geräte-Meldung“ sind Accounts, deren Geräte sich nie mit Live-Status gemeldet haben (zum Beispiel sehr alte App-Versionen); " +
+    "ihre Version ist unbekannt." +
+    (data.accountsTruncated ? ` Angezeigt werden die ersten ${data.accounts.length} Accounts.` : "");
+  if (versionStatusState.view === "none" && !totals.accountsWithoutDevice) versionStatusState.view = "outdated";
+  renderVersionStatusTables();
+}
+
+document.querySelectorAll("[data-version-view]").forEach((button) => {
+  button.addEventListener("click", () => {
+    versionStatusState.view = button.dataset.versionView;
+    renderVersionStatusTables();
+  });
+});
 
 let deviceActivityDays = 7;
 let deviceActivityRequest = 0;
