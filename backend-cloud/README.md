@@ -395,6 +395,13 @@ this policy; edit the playlist field rather than the internal policy map.
   Playlist data may include `sourceType: "xtream"` or `"streamnet_tv"` plus
   `host`, `username`, and `password` instead of manually supplied URLs.
 
+## Maintenance
+
+The backend removes dead logins and expired pairing codes on its own. Cleaning
+devices, old events, orphaned profile data and inactive accounts is done on
+request with `scripts/db-cleanup.js`; see [MAINTENANCE.md](MAINTENANCE.md)
+(in German) for the commands.
+
 ## Upgrade Existing Production Server
 
 The account-deletion and StreamNet Club branding update requires both a new
