@@ -27,6 +27,7 @@ import { applyAppSettingValues } from "./admin-snapshots.js";
 import { readAppSettingDefaults } from "./app-setting-defaults.js";
 import { registerPresenceRoutes } from "./presence.js";
 import { buildAccountSyncEvent, normalizeSourceDeviceId, syncEventKinds } from "./sync-events.js";
+import { startMaintenance } from "./maintenance.js";
 
 const { Pool } = pg;
 const pool = new Pool({ connectionString: config.databaseUrl });
@@ -1316,8 +1317,16 @@ app.post("/account-sync-push", async (request, reply) => {
   }
 });
 
-app.addHook("onClose", async () => pool.end());
-app.listen({ host: "0.0.0.0", port: config.port }).catch((error) => {
-  app.log.error(error);
-  process.exit(1);
+let stopMaintenance = () => {};
+app.addHook("onClose", async () => {
+  stopMaintenance();
+  await pool.end();
 });
+app.listen({ host: "0.0.0.0", port: config.port })
+  .then(() => {
+    stopMaintenance = startMaintenance(pool, app.log, { enabled: config.maintenanceEnabled });
+  })
+  .catch((error) => {
+    app.log.error(error);
+    process.exit(1);
+  });

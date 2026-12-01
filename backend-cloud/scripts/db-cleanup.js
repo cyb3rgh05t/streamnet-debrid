@@ -18,6 +18,7 @@ import pg from "pg";
 import { config } from "../src/config.js";
 import { deleteAccountData } from "../src/account-deletion.js";
 import { applyAdminSnapshotMutation, orphanProfileData } from "../src/admin-snapshots.js";
+import { deadLoginCondition, expiredPairingCondition } from "../src/maintenance.js";
 import { payloadUpdatedAtMillis } from "../src/snapshots.js";
 
 const args = Object.fromEntries(
@@ -190,9 +191,7 @@ try {
       await removed(
         client,
         "Zeilen",
-        `delete from account_sessions
-          where (revoked_at is not null or expires_at <= now())
-            and coalesce(revoked_at, expires_at) < now() - make_interval(days => $1)`,
+        `delete from account_sessions where ${deadLoginCondition}`,
         [sessionDays],
       ),
     ]);
@@ -200,9 +199,9 @@ try {
 
   if (only.has("pairing")) {
     await step("Abgelaufene Kopplungen und Tokens (seit mehr als 1 Tag)", async (client) => [
-      await removed(client, "TV-Kopplungen", "delete from tv_device_auth_sessions where expires_at < now() - interval '1 day'"),
-      await removed(client, "Discord-Logins", "delete from discord_auth_sessions where expires_at < now() - interval '1 day'"),
-      await removed(client, "Passwort-Reset-Tokens", "delete from password_reset_tokens where expires_at < now() - interval '1 day'"),
+      await removed(client, "TV-Kopplungen", `delete from tv_device_auth_sessions where ${expiredPairingCondition}`),
+      await removed(client, "Discord-Logins", `delete from discord_auth_sessions where ${expiredPairingCondition}`),
+      await removed(client, "Passwort-Reset-Tokens", `delete from password_reset_tokens where ${expiredPairingCondition}`),
     ]);
   }
 

@@ -4,6 +4,15 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.045] - 2026-12-01
+
+- Backend, Wartung: Das Backend räumt jetzt selbst auf (`src/maintenance.js`): fünf Minuten nach dem Start und danach alle sechs Stunden. Es kennt bewusst nur vier Arten von Zeilen, die niemand mehr nutzen kann: Logins, die widerrufen oder abgelaufen sind und seit mehr als sieben Tagen tot sind, sowie TV-Kopplungscodes, Discord-Logins und Passwort-Reset-Tokens, die seit mehr als einem Tag abgelaufen sind. Geräte, Ereignisse, Snapshots und Accounts fasst die Automatik nie an; das bleibt dem Skript `db-cleanup.js` auf Zuruf.
+  - Warum das sicher ist: Eine Erneuerung des Logins verlangt „nicht widerrufen und nicht abgelaufen“, das Panel zählt und listet nur gültige Logins, und jede Abfrage der Kopplungen und Tokens verlangt „noch nicht abgelaufen“. Fehlt eine Zeile, antwortet das Backend genauso wie bei einer abgelaufenen. Die Bedingung steht zusätzlich noch einmal direkt am Löschbefehl, sodass eine Zeile, die sich zwischendurch geändert hat, nicht gelöscht wird.
+  - Es wird in kleinen Stücken gelöscht (2000 Zeilen je Befehl, höchstens 50 Stücke je Tabelle und Lauf), damit keine Tabelle lange gesperrt ist. Eine Sperre in der Datenbank sorgt dafür, dass nur ein Lauf gleichzeitig arbeitet. Ein Fehler wird nur protokolliert und stört den Server nicht. Gelöscht wird nur, wenn etwas zu löschen war, dann steht eine Zeile mit den Anzahlen im Log.
+  - Abschaltbar mit `MAINTENANCE_ENABLED=false` in der `.env`; Standard ist an.
+  - Die Bedingungen teilt sich die Automatik mit `db-cleanup.js`, beide sind also immer einer Meinung, was „tot“ heißt.
+  - Geprüft: fünf Tests mit einer nachgebauten Datenbank (Tabellen, Stückelung, Sperre, Fehler, Zeitplan) und ein Test gegen ein echtes PostgreSQL mit Grenzfällen, der mit `TEST_DATABASE_URL=... npm test` läuft: gültige Logins, vor einem Tag widerrufene, vor sechs Tagen abgelaufene, noch offene Kopplungen und Tokens bleiben; vor acht Tagen widerrufene oder abgelaufene Logins und seit zwei Tagen abgelaufene Kopplungen und Tokens gehen; Geräte, Ereignisse, Snapshot und Account bleiben unberührt. Bewusst eingebaute Fehler (Frist auf 0, Frist ohne Prüfung, die gültige Logins mitlöschen würde) lassen diesen Test scheitern. An einer Kopie echter Daten (Dump vom 01.12.) entfernte ein Lauf in 0,2 Sekunden 45.225 Logins, 1.478 TV-Kopplungen, 24 Discord-Logins und 17 Tokens, ließ die 546 gültigen Logins und alle Geräte, Ereignisse und Accounts unverändert, und ein zweiter Lauf fand nichts mehr.
+
 ## [Backend 2.6.044] - 2026-12-01
 
 - Backend, Wartung: Neues Skript `scripts/db-cleanup.js` räumt Daten auf, die nichts mehr liest. Ohne `--apply` ist es ein Trockenlauf, der genau die Zahlen des echten Laufs zeigt (alle Schritte laufen in einer Transaktion, die zurückgerollt wird); mit `--apply` wird gespeichert. Es zeigt nur Zahlen und kurze ID-Anfänge, keine E-Mails. Aufruf: `docker compose exec streamnet-backend node scripts/db-cleanup.js [--apply] [--only=...]`.

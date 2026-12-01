@@ -17,4 +17,6 @@ export const config = {
   passwordResetTtlMinutes: Number(process.env.PASSWORD_RESET_TTL_MINUTES || 30),
   // Optional: titles and posters for the admin panel's "recently watched" lists. Without it only the counts show.
   tmdbApiKey: process.env.TMDB_API_KEY?.trim() || "",
+  // Removes dead logins and expired pairing codes in the background (see src/maintenance.js). On unless set to "false".
+  maintenanceEnabled: process.env.MAINTENANCE_ENABLED?.trim().toLowerCase() !== "false",
 };
