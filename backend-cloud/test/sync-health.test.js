@@ -60,7 +60,13 @@ test("devices are summarised newest first, without repeats, and old installs are
     { platform: "android", device_type: "phone", app_version: null, last_seen: daysAgo(2) },
     { platform: "android", device_type: "tv", app_version: "2.5.092", last_seen: daysAgo(60) },
   ];
-  assert.deepEqual(summarizeDevices(rows), ["web web 1.0.097", "android phone ?", "android tv 2.6.029"]);
+  const web = { platform: "web", deviceType: "web", version: "1.0.097" };
+  const tv = { platform: "android", deviceType: "tv", version: "2.6.029" };
+  assert.deepEqual(summarizeDevices(rows), [
+    web,
+    { platform: "android", deviceType: "phone", version: "" },
+    tv,
+  ]);
 });
 
 test("sync health reports totals, the busiest accounts and their app versions", async () => {
@@ -75,9 +81,9 @@ test("sync health reports totals, the busiest accounts and their app versions", 
   assert.equal(busy.peakPerHour, 300);
   assert.equal(busy.level, "flood");
   assert.equal(busy.withoutDevice, 600);
-  assert.deepEqual(busy.appVersions, ["web web 1.0.097"]);
+  assert.deepEqual(busy.appVersions, [{ platform: "web", deviceType: "web", version: "1.0.097" }]);
   assert.equal(calm.level, "ok");
-  assert.deepEqual(calm.appVersions, ["android tv 2.6.031"]);
+  assert.deepEqual(calm.appVersions, [{ platform: "android", deviceType: "tv", version: "2.6.031" }]);
 });
 
 test("sync health says so when the push log or its device column is missing", async () => {

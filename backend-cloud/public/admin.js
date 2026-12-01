@@ -834,6 +834,12 @@ async function loadDashboard() {
 }
 
 // Which accounts push the most; the data comes from the push log, so it starts with migration 015/016.
+// Short form for the table chips: most devices are Android, so only other platforms are named.
+function deviceChipLabel(platform, deviceType) {
+  if (platform === "android") return { tv: "TV", phone: "Handy", mobile: "Handy", tablet: "Tablet" }[deviceType] || "Android";
+  return deviceMixLabel(platform, deviceType);
+}
+
 async function loadSyncHealth() {
   const status = byId("sync-health-status");
   const facts = byId("sync-health-facts");
@@ -881,13 +887,40 @@ async function loadSyncHealth() {
     badge.textContent = levelLabel;
     const level = document.createElement("td");
     level.append(badge);
-    const devices = [...account.appVersions];
-    if (account.withoutDevice) devices.push(`${account.withoutDevice.toLocaleString("de-DE")} Pushes ohne Geräte-Id`);
+    const devices = document.createElement("div");
+    devices.className = "sync-devices";
+    const shown = new Set();
+    for (const device of account.appVersions) {
+      const label = deviceChipLabel(device.platform, device.deviceType);
+      // Web reports itself as "web" or "phone"; both look the same here.
+      if (shown.has(`${label}|${device.version}`)) continue;
+      shown.add(`${label}|${device.version}`);
+      const chip = document.createElement("span");
+      chip.className = "sync-device";
+      const kind = document.createElement("span");
+      kind.className = "sync-device-kind";
+      kind.textContent = label;
+      const version = document.createElement("span");
+      version.className = "sync-device-version";
+      version.textContent = device.version || "?";
+      chip.append(kind, version);
+      devices.append(chip);
+    }
+    if (account.withoutDevice) {
+      const chip = document.createElement("span");
+      chip.className = "sync-device is-anonymous";
+      chip.textContent = `${account.withoutDevice.toLocaleString("de-DE")} Pushes ohne Geräte-Id`;
+      chip.title = "Stammt vom Web-Player oder einer sehr alten App";
+      devices.append(chip);
+    }
+    if (!devices.hasChildNodes()) devices.textContent = "—";
+    const devicesCell = document.createElement("td");
+    devicesCell.append(devices);
     const open = document.createElement("button");
     open.type = "button";
     open.className = "text-button";
     open.textContent = "Öffnen";
-    open.addEventListener("click", () => void openAccount(account.accountId));
+    open.addEventListener("click", () => openAccount(account.accountId).catch((error) => showToast(error.message, true)));
     const action = document.createElement("td");
     action.append(open);
     row.append(
@@ -898,7 +931,7 @@ async function loadSyncHealth() {
       textCell(account.unchanged.toLocaleString("de-DE")),
       textCell(account.conflicts.toLocaleString("de-DE")),
       textCell(formatBytes(account.bytes)),
-      textCell(devices.join(" · ") || "—"),
+      devicesCell,
       action,
     );
     return row;
@@ -1429,6 +1462,12 @@ async function openAccount(accountId) {
   const sameAccount = state.selectedAccount?.account.id === data.account.id;
   state.selectedAccount = data;
   saveNav({ view: "accounts", accountId: data.account.id });
+  // Also reachable from the dashboard, so the dashboard has to give way and the navigation shows "Accounts".
+  document.querySelectorAll(".nav-item").forEach((item) => {
+    item.classList.toggle("active", item.dataset.view === "accounts");
+  });
+  byId("dashboard-header-actions").classList.add("hidden");
+  byId("dashboard-home-view").classList.add("hidden");
   byId("accounts-view").classList.add("hidden");
   byId("global-view").classList.add("hidden");
   byId("audits-view").classList.add("hidden");

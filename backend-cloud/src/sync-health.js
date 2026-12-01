@@ -16,16 +16,20 @@ export function classifyPushRate(peakPerHour) {
 const recentDeviceDays = 14;
 const maxAppVersions = 4;
 
-/** "android tv 2.6.031"-style labels of the devices an account used lately, newest first, without repeats. */
+/** Devices an account used lately as {platform, deviceType, version}, newest first, without repeats. */
 export function summarizeDevices(rows) {
   const cutoff = Date.now() - recentDeviceDays * 86_400_000;
-  const labels = [];
+  const devices = [];
+  const seen = new Set();
   for (const row of [...rows].sort((a, b) => new Date(b.last_seen) - new Date(a.last_seen))) {
     if (!(new Date(row.last_seen).getTime() >= cutoff)) continue;
-    const label = [row.platform, row.device_type, row.app_version || "?"].filter(Boolean).join(" ");
-    if (!labels.includes(label)) labels.push(label);
+    const device = { platform: row.platform || "", deviceType: row.device_type || "", version: row.app_version || "" };
+    const key = `${device.platform}|${device.deviceType}|${device.version}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    devices.push(device);
   }
-  return labels.slice(0, maxAppVersions);
+  return devices.slice(0, maxAppVersions);
 }
 
 const totalsSql = `

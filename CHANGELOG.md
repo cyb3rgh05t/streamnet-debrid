@@ -4,6 +4,11 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 1.0.080] - 2026-12-01
+
+- Backend, Admin-Panel: „Öffnen“ in der Karte „Sync-Gesundheit“ funktionierte nicht, wenn man es vom Dashboard aus anklickte: Der Account wurde geladen, aber das Dashboard blieb stehen. Beim Öffnen eines Accounts wird das Dashboard jetzt ausgeblendet und „Accounts“ in der Navigation markiert (das betrifft auch die „Öffnen“-Knöpfe in der Remote Config). Ein Fehler beim Laden erscheint als Hinweis.
+- Backend, Admin-Panel: Die Spalte „Geräte“ in der Sync-Gesundheit zeigt die Geräte jetzt als kompakte Chips (Gerätetyp plus App-Version, z. B. „TV 2.6.041“, „Handy 2.6.038“, „Web 1.0.097“) statt als Textzeile; Pushes ohne Geräte-Id stehen als gestrichelter Chip dazu. Dafür liefert `GET /admin-api/sync-health` die Geräte als Objekte (`platform`, `deviceType`, `version`) statt als Text.
+
 ## [Backend 1.0.079] - 2026-12-01
 
 - Backend, Admin-Panel: Neue Karte „Sync-Gesundheit · letzte 24 Stunden“ im Dashboard (Endpunkt `GET /admin-api/sync-health`, nur für Admins). Sie zeigt die Pushes der letzten 24 Stunden (davon ohne Änderung, Konflikte, Upload gesamt, Anteil der 10 häufigsten Accounts) und eine Tabelle der zehn Accounts mit den meisten Pushes: Einstufung, Pushes, Spitze pro Stunde, Upload und die App-Versionen der zuletzt genutzten Geräte, dazu ein Knopf zum Öffnen des Accounts. Damit entfällt das Starten von `sync-stats.js` per SSH für den Überblick. Die Einstufung („hoch“ ab 40, „sehr hoch“ ab 120 Pushes in der geschäftigsten Stunde) ist ein Richtwert, kein Beleg für einen Fehler. Ohne die Migrationen 015/016 zeigt die Karte einen Hinweis statt Daten. Tests: 217 Backend-Tests grün, in der Demo-Vorschau geprüft; nicht gegen die echte Datenbank.

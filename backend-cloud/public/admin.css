@@ -625,9 +625,45 @@ button.metric {
 .sync-health-panel #sync-health-status:empty {
   display: none;
 }
+.sync-health-panel th,
+.sync-health-panel td {
+  padding-left: 10px;
+  padding-right: 10px;
+}
 .sync-health-panel td:nth-child(8) {
-  min-width: 220px;
+  min-width: 300px;
   white-space: normal;
+}
+.sync-devices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sync-device {
+  display: inline-flex;
+  align-items: stretch;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 12px;
+  line-height: 1;
+}
+.sync-device-kind {
+  padding: 5px 8px;
+  color: var(--text);
+}
+.sync-device-version {
+  padding: 5px 8px;
+  border-left: 1px solid var(--line);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+}
+.sync-device.is-anonymous {
+  padding: 5px 8px;
+  border-style: dashed;
+  color: var(--muted);
 }
 .device-history-actions {
   display: flex;
