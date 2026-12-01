@@ -12,6 +12,7 @@ import { mergeTvSessions, normalizeTvSession } from "./iptvSession";
 import { normalizeIptvPlaylist as normalizeRuntimeIptvPlaylist } from "./iptv";
 import { tmdbImageUrl } from "./mediaImages";
 import { loadStored, saveStored } from "./storage";
+import { getWebInstallId } from "./webInstallId";
 import { normalizeStreamingRegionSetting } from "./streamingRegion";
 import type { TraktToken } from "./trakt";
 import type { SimklToken } from "./simkl";
@@ -1047,6 +1048,7 @@ async function writeRawPayload(auth: AuthClient, payload: RawPayload) {
   payload.userId = auth.session.userId;
   payload.updatedAt = Date.now();
   const userId = auth.session.userId;
+  const sourceDeviceId = getWebInstallId();
   if (canUseBackendSync(auth)) {
     const result = await backendRequest<{
       accepted?: boolean;
@@ -1056,6 +1058,7 @@ async function writeRawPayload(auth: AuthClient, payload: RawPayload) {
       method: "POST",
       body: JSON.stringify({
         payload,
+        ...(sourceDeviceId ? { sourceDeviceId } : {}),
         ...(rawPayloadRevision?.userId === userId
           ? { expectedRevision: rawPayloadRevision.revision }
           : {}),

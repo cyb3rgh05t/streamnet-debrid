@@ -4,10 +4,14 @@ const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
 
-function fixture() {
-  const compiled = ts.transpileModule(fs.readFileSync(path.resolve(__dirname, "../lib/presence.ts"), "utf8"), {
+function compile(file) {
+  return ts.transpileModule(fs.readFileSync(path.resolve(__dirname, file), "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
   }).outputText;
+}
+
+function fixture() {
+  const compiled = compile("../lib/presence.ts");
   const module = { exports: {} };
   const timers = new Map();
   const listeners = new Map();
@@ -23,14 +27,21 @@ function fixture() {
     setTimeout(fn, ms) { timers.set("timeout", { fn, ms }); return "timeout"; },
     clearTimeout(id) { timers.delete(id); },
   };
+  const localStorage = { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) };
+  const crypto = { randomUUID: () => "browser-install" };
+  const installIdModule = { exports: {} };
+  new Function("module", "exports", "localStorage", "crypto", compile("../lib/webInstallId.ts"))(
+    installIdModule, installIdModule.exports, localStorage, crypto,
+  );
   new Function("require", "module", "exports", "document", "window", "localStorage", "crypto", "fetch", "console", compiled)(
     name => {
       if (name === "./auth") return { browserDeviceType: () => "web" };
+      if (name === "./webInstallId") return installIdModule.exports;
       if (name === "../package.json") return { version: "1.0.070" };
       throw new Error(`Unexpected import ${name}`);
     }, module, module.exports, doc, win,
-    { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
-    { randomUUID: () => "browser-install" },
+    localStorage,
+    crypto,
     async (url, options) => { calls.push({ url, options }); return { ok: true }; },
     { warn: (...args) => warnings.push(args) },
   );

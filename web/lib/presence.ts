@@ -1,7 +1,7 @@
 import { browserDeviceType, type AuthClient } from "./auth";
 import webPackage from "../package.json";
+import { getWebInstallId } from "./webInstallId";
 
-const INSTALL_ID_KEY = "streamnet.web.presence.install-id";
 
 export function startWebPresence(auth: AuthClient, profileId: string | null) {
   const accountId = auth.session?.userId;
@@ -16,11 +16,8 @@ export function startWebPresence(auth: AuthClient, profileId: string | null) {
     controller = new AbortController();
     const timeout = window.setTimeout(() => controller?.abort(), 10_000);
     try {
-      let installId = localStorage.getItem(INSTALL_ID_KEY);
-      if (!installId) {
-        installId = crypto.randomUUID();
-        localStorage.setItem(INSTALL_ID_KEY, installId);
-      }
+      const installId = getWebInstallId();
+      if (!installId) return;
       const token = await auth.accessToken();
       if (stopped || controller.signal.aborted || document.visibilityState !== "visible" || auth.session?.userId !== accountId) return;
       const response = await fetch("/api/cloud-auth/device-presence", {

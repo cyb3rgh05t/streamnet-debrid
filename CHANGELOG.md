@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Web 1.0.100] - 2026-12-01
+
+- Web-Player, Cloud-Sync: Der Web-Player schickt bei jedem Sync-Push jetzt seine Geräte-Id mit (dieselbe feste Id pro Browser, die schon für den Live-Gerätestatus genutzt wird, nur jetzt aus einem gemeinsamen Modul). Bisher stand jeder Web-Push im Admin-Panel und in `sync-stats.js` als „ohne Geräte-Id“, sodass sich Web-Pushes nicht von sehr alten Apps unterscheiden ließen. Ändert sich im Sync-Verhalten sonst nichts: Das Ereignis des Backends trägt die Id, der Web-Player ignoriert eigene Ereignisse noch nicht gesondert (ein eigener Push löst schon heute keinen Refresh aus, weil seine Revision danach bekannt ist). Typecheck und 144 Web-Tests grün; nicht im Browser geprüft.
+
 ## [Backend 1.0.081] - 2026-12-01
 
 - Backend, Admin-Panel: In der Account-Ansicht gibt es jetzt oben rechts einen Knopf „Aktualisieren“ (mit drehendem Symbol, wie im Dashboard und in den Accounts). Er lädt den Account neu und behält den geöffneten Bereich bei, z. B. „Add-ons“ oder „Geräte“.
