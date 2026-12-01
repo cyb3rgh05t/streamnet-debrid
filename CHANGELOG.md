@@ -4,6 +4,14 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [2.6.043] - 2026-12-01
+
+- Android: Die Versionsnummer folgt wieder der Nummer von Web-Player und Backend (2.6.043). Funktional ändert sich in der App nichts gegenüber 2.6.042.
+
+## [Web 2.6.043] - 2026-12-01
+
+- Web-Player: Die Versionsnummer folgt wieder der Nummer von App und Backend (2.6.043). Funktional ändert sich im Web-Player nichts gegenüber 2.6.042.
+
 ## [Backend 2.6.043] - 2026-12-01
 
 - Backend, Admin-Panel: Die Plakette unten in der Seitenleiste zeigte immer „Version 1.0.042“, weil die Nummer fest im HTML stand. Jetzt fragt das Panel die laufende Backend-Version beim Öffnen und nach der Anmeldung ab (neuer, leichter Endpunkt `GET /admin-api/info`, nur für Admins, mit Test) und zeigt sie an.
