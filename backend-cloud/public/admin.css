@@ -437,7 +437,10 @@ button.metric {
   margin-bottom: 0;
 }
 #dashboard-home-view .metric {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: stretch;
   min-width: 0;
   min-height: 112px;
   padding: 18px 16px;
@@ -447,6 +450,7 @@ button.metric {
   background:
     linear-gradient(135deg, rgba(229, 162, 9, 0.15), rgba(229, 162, 9, 0.045) 56%, rgba(12, 11, 10, 0.72)),
     #171512;
+  text-align: left;
   animation: none;
 }
 #dashboard-home-view .metric-icon {
@@ -632,18 +636,76 @@ button.metric {
   padding: 6px 0;
 }
 .sync-health-panel #sync-health-status,
-.version-status-panel #version-status-status {
+.sync-health-panel #sync-alert-status,
+.version-status-panel #version-status-status,
+.version-status-panel #version-summary-status {
   margin: 0 0 10px;
   color: var(--muted);
   font-size: 12px;
 }
 .sync-health-panel #sync-health-status:empty,
-.version-status-panel #version-status-status:empty {
+.sync-health-panel #sync-alert-status:empty,
+.version-status-panel #version-status-status:empty,
+.version-status-panel #version-summary-status:empty {
   display: none;
+}
+.stat-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.stat-tiles:empty {
+  display: none;
+}
+.stat-tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 92px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.025);
+}
+.stat-tile-label {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.stat-tile-value {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 26px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.stat-tile-sub {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.stat-tile-lines {
+  display: grid;
+  gap: 4px;
+  font-size: 15px;
+}
+.stat-tile.is-ok .stat-tile-value {
+  color: var(--ok);
+}
+.stat-tile.is-warn .stat-tile-value {
+  color: var(--accent);
+}
+@media (max-width: 900px) {
+  .stat-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .version-status-panel {
   min-width: 0;
-  margin: 20px 0;
 }
 .version-count {
   display: inline-block;
@@ -1337,7 +1399,6 @@ tbody tr[data-account-id]:focus {
   padding: 0 12px;
 }
 .device-activity-panel {
-  margin: 20px 0;
   min-width: 0;
   max-width: 100%;
 }

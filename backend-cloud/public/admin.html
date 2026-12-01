@@ -115,6 +115,20 @@
               </svg>
               Accounts
             </button>
+            <button class="nav-item" data-view="sync">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12a9 9 0 1 1-3-6.7" />
+                <path d="M21 3v6h-6" />
+              </svg>
+              Sync Stats
+            </button>
+            <button class="nav-item" data-view="versions">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" />
+                <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" />
+              </svg>
+              Version Stats
+            </button>
             <button class="nav-item" data-view="global">
               <svg
                 width="16"
@@ -351,50 +365,17 @@
               </div>
             </div>
           </section>
-          <section class="version-panel version-status-panel" aria-labelledby="version-status-title">
+          <section class="version-panel version-status-panel version-summary-panel" aria-labelledby="version-summary-title">
             <div class="device-activity-heading">
               <div>
                 <p class="eyebrow">VERSIONSSTAND</p>
-                <h2 id="version-status-title">Wer hat nicht die aktuelle Version?</h2>
+                <h2 id="version-summary-title">Wer hat nicht die aktuelle Version?</h2>
               </div>
-              <div class="device-activity-period" role="group" aria-label="Ansicht">
-                <button class="button secondary" type="button" data-version-view="outdated" aria-pressed="true">
-                  Veraltet <span id="version-count-outdated" class="version-count"></span>
-                </button>
-                <button class="button secondary" type="button" data-version-view="none" aria-pressed="false">
-                  Ohne Geräte-Meldung <span id="version-count-none" class="version-count"></span>
-                </button>
-              </div>
+              <button class="button secondary" type="button" data-goto-view="versions">Alle Version Stats</button>
             </div>
-            <p id="version-status-status" role="status"></p>
-            <dl id="version-status-facts" class="dashboard-facts"></dl>
-            <div id="version-spread" class="version-spread"></div>
-            <div id="version-outdated-table" class="table-wrap hidden">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Account</th>
-                    <th>Veraltete Geräte</th>
-                    <th>Zuletzt gesehen</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody id="version-outdated-body"></tbody>
-              </table>
-            </div>
-            <div id="version-none-table" class="table-wrap hidden">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Account</th>
-                    <th>Letzter Sync</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody id="version-none-body"></tbody>
-              </table>
-            </div>
-            <p id="version-status-note" class="dashboard-note"></p>
+            <p id="version-summary-status" role="status"></p>
+            <div id="version-summary-tiles" class="stat-tiles"></div>
+            <div id="version-summary-spread" class="version-spread"></div>
           </section>
           <div class="dashboard-detail-grid">
             <section class="version-panel" aria-labelledby="runtime-title">
@@ -420,6 +401,85 @@
               </p>
             </section>
           </div>
+          <section class="version-panel sync-health-panel sync-alert-panel" aria-labelledby="sync-alert-title">
+            <div class="device-activity-heading">
+              <div>
+                <p class="eyebrow">CLOUD-SYNC</p>
+                <h2 id="sync-alert-title">Auffällige Syncs · letzte 24 Stunden</h2>
+              </div>
+              <button class="button secondary" type="button" data-goto-view="sync">Alle Sync Stats</button>
+            </div>
+            <p id="sync-alert-status" role="status"></p>
+            <div id="sync-alert-table" class="table-wrap hidden">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Account</th>
+                    <th>Einstufung</th>
+                    <th>Pushes</th>
+                    <th>Spitze / Std.</th>
+                    <th>Ohne Änderung</th>
+                    <th>Konflikte</th>
+                    <th>Upload</th>
+                    <th>Geräte (zuletzt 14 Tage)</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="sync-alert-body"></tbody>
+              </table>
+            </div>
+          </section>
+          <div class="dashboard-detail-grid dashboard-activity-grid">
+            <section
+              class="version-panel"
+              aria-labelledby="recent-accounts-title"
+            >
+              <div class="section-heading">
+                <h2 id="recent-accounts-title">Neue Accounts</h2>
+              </div>
+              <ul
+                id="dashboard-recent-accounts"
+                class="dashboard-activity-list"
+              ></ul>
+            </section>
+            <section
+              class="version-panel"
+              aria-labelledby="recent-audits-title"
+            >
+              <div class="section-heading">
+                <h2 id="recent-audits-title">Letzte Änderungen</h2>
+              </div>
+              <ul
+                id="dashboard-recent-audits"
+                class="dashboard-activity-list"
+              ></ul>
+            </section>
+          </div>
+        </section>
+
+        <section id="sync-stats-view" class="hidden">
+          <header class="dashboard-panel-header">
+            <div>
+              <h2 class="dashboard-panel-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 12a9 9 0 1 1-3-6.7" /><path d="M21 3v6h-6" />
+                </svg>
+                Sync Stats
+              </h2>
+              <p class="dashboard-panel-description">Cloud-Sync der letzten 24 Stunden: wer pusht wie oft, wie groß die Uploads sind und von welchen Geräten.</p>
+            </div>
+            <div class="dashboard-header-actions">
+              <button id="sync-stats-refresh" class="button secondary" type="button">
+                <svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M20 7v5h-5" />
+                  <path d="M4 17v-5h5" />
+                  <path d="M5.6 9a7 7 0 0 1 11.6-2L20 12" />
+                  <path d="M18.4 15a7 7 0 0 1-11.6 2L4 12" />
+                </svg>
+                <span>Aktualisieren</span>
+              </button>
+            </div>
+          </header>
           <section class="version-panel sync-health-panel" aria-labelledby="sync-health-title">
             <div class="section-heading">
               <div>
@@ -454,32 +514,76 @@
               alten App.
             </p>
           </section>
-          <div class="dashboard-detail-grid dashboard-activity-grid">
-            <section
-              class="version-panel"
-              aria-labelledby="recent-accounts-title"
-            >
-              <div class="section-heading">
-                <h2 id="recent-accounts-title">Neue Accounts</h2>
+        </section>
+
+        <section id="version-stats-view" class="hidden">
+          <header class="dashboard-panel-header">
+            <div>
+              <h2 class="dashboard-panel-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" /><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" />
+                </svg>
+                Version Stats
+              </h2>
+              <p class="dashboard-panel-description">Welche Geräte und Accounts laufen nicht auf der aktuellen App- oder Web-Version.</p>
+            </div>
+            <div class="dashboard-header-actions">
+              <button id="version-stats-refresh" class="button secondary" type="button">
+                <svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M20 7v5h-5" />
+                  <path d="M4 17v-5h5" />
+                  <path d="M5.6 9a7 7 0 0 1 11.6-2L20 12" />
+                  <path d="M18.4 15a7 7 0 0 1-11.6 2L4 12" />
+                </svg>
+                <span>Aktualisieren</span>
+              </button>
+            </div>
+          </header>
+          <section class="version-panel version-status-panel" aria-labelledby="version-status-title">
+            <div class="device-activity-heading">
+              <div>
+                <p class="eyebrow">VERSIONSSTAND</p>
+                <h2 id="version-status-title">Wer hat nicht die aktuelle Version?</h2>
               </div>
-              <ul
-                id="dashboard-recent-accounts"
-                class="dashboard-activity-list"
-              ></ul>
-            </section>
-            <section
-              class="version-panel"
-              aria-labelledby="recent-audits-title"
-            >
-              <div class="section-heading">
-                <h2 id="recent-audits-title">Letzte Änderungen</h2>
+              <div class="device-activity-period" role="group" aria-label="Ansicht">
+                <button class="button secondary" type="button" data-version-view="outdated" aria-pressed="true">
+                  Veraltet <span id="version-count-outdated" class="version-count"></span>
+                </button>
+                <button class="button secondary" type="button" data-version-view="none" aria-pressed="false">
+                  Ohne Geräte-Meldung <span id="version-count-none" class="version-count"></span>
+                </button>
               </div>
-              <ul
-                id="dashboard-recent-audits"
-                class="dashboard-activity-list"
-              ></ul>
-            </section>
-          </div>
+            </div>
+            <p id="version-status-status" role="status"></p>
+            <div id="version-status-tiles" class="stat-tiles"></div>
+            <div id="version-spread" class="version-spread"></div>
+            <div id="version-outdated-table" class="table-wrap hidden">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Account</th>
+                    <th>Veraltete Geräte</th>
+                    <th>Zuletzt gesehen</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="version-outdated-body"></tbody>
+              </table>
+            </div>
+            <div id="version-none-table" class="table-wrap hidden">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Account</th>
+                    <th>Letzter Sync</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="version-none-body"></tbody>
+              </table>
+            </div>
+            <p id="version-status-note" class="dashboard-note"></p>
+          </section>
         </section>
 
         <section id="accounts-view">

@@ -4,6 +4,20 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.042] - 2026-12-01
+
+- Backend: Die Versionsnummer folgt jetzt der App und dem Web-Player und springt von 1.0.082 auf 2.6.042 (dieselbe Nummer wie das Android-Release). Funktional ändert sich dadurch nichts; die älteren Nummern 1.0.x sind kleiner und gelten weiter als älter.
+- Backend, Admin-Panel: Auf dem Dashboard waren die Abstände zwischen den Karten uneinheitlich (zwei Karten hatten zusätzlich 20 px Außenabstand). Jetzt sind alle Abstände gleich groß. Außerdem stehen die sechs Zahlen-Kacheln („Accounts“ bis „Datenbank“) auf einer Linie: „Geräte online“ und „Gültige Logins“ sind Knöpfe und hatten ihren Inhalt senkrecht zentriert, die anderen Kacheln oben beginnend.
+- Backend, Admin-Panel: Die Seitenleiste hat zwei neue Rubriken, „Sync Stats“ und „Version Stats“. Dort liegen jetzt die großen Karten, die bisher auf dem Dashboard standen, jeweils mit eigenem „Aktualisieren“-Knopf (drehendes Symbol wie überall). Die geöffnete Rubrik bleibt nach einem Neuladen erhalten, und „Öffnen“ in den Tabellen springt weiterhin in den Account.
+  - „Sync Stats“: die komplette Sync-Gesundheit der letzten 24 Stunden mit allen Zahlen und den zehn Accounts mit den meisten Pushes.
+  - „Version Stats“: der komplette Versionsstand mit den Reitern „Veraltet“ und „Ohne Geräte-Meldung“ samt Tabellen.
+- Backend, Admin-Panel, Dashboard: Statt der vollen Sync-Gesundheit zeigt das Dashboard nur noch die Karte „Auffällige Syncs“ mit den Accounts, die als „hoch“ oder „sehr hoch“ eingestuft sind. Ist keiner auffällig, steht dort, dass alles im grünen Bereich liegt. „Alle Sync Stats“ führt zur Rubrik.
+- Backend, Admin-Panel, Dashboard: Vom Versionsstand bleibt auf dem Dashboard nur die Übersicht, nämlich acht gleich große Kacheln (aktuelle Versionen, aktive Geräte, auf aktueller Version, veraltet, Accounts mit veralteten Geräten, unbekannt, neuer als das Release, lange nicht gesehen) und darunter die Verteilung der Versionen je Plattform (Android vor Web). Statt der losen Zahlenliste, die sich ungleichmäßig verteilte, sind die Zahlen jetzt ausgerichtet, mit Prozent und „von …“ neben dem Wert. „Alle Version Stats“ führt zur Rubrik. Keine Änderung an den Endpunkten.
+
+## [Web 2.6.042] - 2026-12-01
+
+- Web-Player: Die Versionsnummer folgt jetzt der App und springt von 1.0.100 auf 2.6.042 (dieselbe Nummer wie das Android-Release). Funktional ändert sich nichts. Die Admin-Karte „Versionsstand“ zeigt Web-Geräte mit einer 1.0.x-Version danach als veraltet, bis die Seite einmal neu geladen wurde. Hinweis im Admin-Panel „Web-Player ab 1.0.092“ gilt weiter, denn 2.6.042 ist neuer.
+
 ## [Backend 1.0.082] - 2026-12-01
 
 - Backend, Admin-Panel: Neue Karte „Versionsstand · Wer hat nicht die aktuelle Version?“ im Dashboard (Endpunkt `GET /admin-api/version-status`, nur für Admins). Sie vergleicht die Version jedes Geräts mit dem aktuellen Stand: Android gegen das veröffentlichte APK-Release auf GitHub, Web gegen den laufenden Web-Player (dieselben Abfragen wie die Versionskarten oben, jetzt 30 Sekunden zwischengespeichert, damit ein Dashboard-Aufruf GitHub nicht doppelt fragt). Die Version eines Geräts ist die, die es zuletzt im Live-Status gemeldet hat; berücksichtigt werden Geräte, die sich in den letzten 30 Tagen gemeldet haben.

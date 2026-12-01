@@ -830,7 +830,7 @@ async function loadDashboard() {
     hour: "2-digit",
     minute: "2-digit",
   }).format(new Date());
-  await Promise.all([loadLiveVersions(), loadDeviceActivity(), loadSyncHealth(), loadVersionStatus()]);
+  await Promise.all([loadLiveVersions(), loadDeviceActivity(), loadSyncAlerts(), loadVersionSummary()]);
 }
 
 // Which accounts push the most; the data comes from the push log, so it starts with migration 015/016.
@@ -840,46 +840,57 @@ function deviceChipLabel(platform, deviceType) {
   return deviceMixLabel(platform, deviceType);
 }
 
-async function loadSyncHealth() {
-  const status = byId("sync-health-status");
-  const facts = byId("sync-health-facts");
-  const table = byId("sync-health-table");
+// Cloud-sync traffic of the last day. The full table lives in "Sync Stats"; the dashboard only shows the accounts
+// rated "hoch" or "sehr hoch". The data comes from the push log, so it starts with migration 015/016.
+const syncViewIds = { status: "sync-health-status", facts: "sync-health-facts", table: "sync-health-table", body: "sync-health-body" };
+const syncAlertIds = { status: "sync-alert-status", table: "sync-alert-table", body: "sync-alert-body" };
+
+const loadSyncHealth = () => renderSyncHealth(syncViewIds, false);
+const loadSyncAlerts = () => renderSyncHealth(syncAlertIds, true);
+
+async function renderSyncHealth(ids, onlyConspicuous) {
+  const status = byId(ids.status);
+  const facts = ids.facts ? byId(ids.facts) : null;
+  const table = byId(ids.table);
   const token = state.token;
   let health;
   try {
     health = await api("/admin-api/sync-health");
   } catch (error) {
     if (token !== state.token) return;
-    facts.replaceChildren();
+    facts?.replaceChildren();
     table.classList.add("hidden");
     status.textContent = `Sync-Gesundheit konnte nicht geladen werden: ${error.message}`;
     return;
   }
   if (token !== state.token) return;
-  facts.replaceChildren();
-  byId("sync-health-body").replaceChildren();
+  facts?.replaceChildren();
+  byId(ids.body).replaceChildren();
   if (!health.available) {
     table.classList.add("hidden");
     status.textContent = "Noch keine Messdaten: Die Migrationen 015 und 016 (Push-Log) müssen auf dem Server gelaufen sein.";
     return;
   }
-  status.textContent = health.demo ? "Demo-Daten · simulierte Pushes" : "";
+  const demoNote = health.demo ? "Demo-Daten · simulierte Pushes" : "";
   const { totals } = health;
   const percent = (value) => `${(value * 100).toLocaleString("de-DE", { maximumFractionDigits: 0 })} %`;
-  renderDashboardFacts("sync-health-facts", [
-    ["Pushes", totals.pushes],
-    ["Davon ohne Änderung", totals.pushes ? `${totals.unchanged.toLocaleString("de-DE")} (${percent(totals.unchanged / totals.pushes)})` : 0],
-    ["Konflikte (409)", totals.conflicts],
-    ["Upload gesamt", formatBytes(totals.bytes)],
-    ["Accounts mit Pushes", totals.accounts],
-    ["Anteil der 10 häufigsten Accounts", totals.pushes ? percent(totals.topShare) : "—"],
-  ]);
+  if (facts) {
+    renderDashboardFacts(ids.facts, [
+      ["Pushes", totals.pushes],
+      ["Davon ohne Änderung", totals.pushes ? `${totals.unchanged.toLocaleString("de-DE")} (${percent(totals.unchanged / totals.pushes)})` : 0],
+      ["Konflikte (409)", totals.conflicts],
+      ["Upload gesamt", formatBytes(totals.bytes)],
+      ["Accounts mit Pushes", totals.accounts],
+      ["Anteil der 10 häufigsten Accounts", totals.pushes ? percent(totals.topShare) : "—"],
+    ]);
+  }
   const levels = {
     ok: ["normal", "count-badge is-ok"],
     high: ["hoch", "changed-badge"],
     flood: ["sehr hoch", "count-badge is-danger"],
   };
-  const rows = health.accounts.map((account) => {
+  const accounts = onlyConspicuous ? health.accounts.filter((account) => account.level !== "ok") : health.accounts;
+  const rows = accounts.map((account) => {
     const row = document.createElement("tr");
     const [levelLabel, levelClass] = levels[account.level] ?? levels.ok;
     const badge = document.createElement("span");
@@ -936,11 +947,17 @@ async function loadSyncHealth() {
     );
     return row;
   });
-  byId("sync-health-body").replaceChildren(...rows);
+  byId(ids.body).replaceChildren(...rows);
   table.classList.toggle("hidden", rows.length === 0);
-  if (!rows.length) status.textContent = "In den letzten 24 Stunden gab es keine Pushes.";
+  let message;
+  if (!health.accounts.length) message = "In den letzten 24 Stunden gab es keine Pushes.";
+  else if (onlyConspicuous) {
+    message = rows.length
+      ? `${rows.length} von ${health.accounts.length} Accounts mit den meisten Pushes sind auffällig (ab ${health.thresholds.high} Pushes in einer Stunde).`
+      : `Keine auffälligen Accounts: Keiner der ${health.accounts.length} Accounts mit den meisten Pushes erreicht ${health.thresholds.high} Pushes in einer Stunde.`;
+  } else message = "";
+  status.textContent = [demoNote, message].filter(Boolean).join(" · ");
 }
-
 const versionStatusState = { view: "outdated", data: null };
 
 function versionChipsFor(devices) {
@@ -1021,64 +1038,87 @@ function renderVersionStatusTables() {
   noneTable.classList.toggle("hidden", showOutdated || !noneRows.length);
 }
 
-async function loadVersionStatus() {
-  const status = byId("version-status-status");
-  const facts = byId("version-status-facts");
-  const token = state.token;
-  let data;
-  try {
-    data = await api("/admin-api/version-status");
-  } catch (error) {
-    if (token !== state.token) return;
-    versionStatusState.data = null;
-    facts.replaceChildren();
-    byId("version-spread").replaceChildren();
-    renderVersionStatusTables();
-    status.textContent = `Versionsstand konnte nicht geladen werden: ${error.message}`;
-    return;
-  }
-  if (token !== state.token) return;
-  versionStatusState.data = data;
-  facts.replaceChildren();
-  byId("version-spread").replaceChildren();
-  byId("version-count-outdated").textContent = "";
-  byId("version-count-none").textContent = "";
+const versionPlatformNames = { android: "Android", web: "Web" };
+
+// Tiles and the spread of versions: shown on the dashboard and above the lists in "Version Stats".
+function renderVersionOverview(data, ids) {
+  const status = byId(ids.status);
+  const tiles = byId(ids.tiles);
+  const spreadNode = byId(ids.spread);
+  tiles.replaceChildren();
+  spreadNode.replaceChildren();
   if (!data.available) {
-    renderVersionStatusTables();
     status.textContent = "Noch keine Messdaten: Die Geräteliste (Live-Status) ist auf dem Server nicht vorhanden.";
     return;
   }
   const { totals, latest, lookupErrors = {} } = data;
-  const platformNames = { android: "Android", web: "Web" };
   const lookupFailed = Object.keys(lookupErrors);
   status.textContent = [
     data.demo ? "Demo-Daten · simulierter Versionsstand" : "",
     lookupFailed.length
-      ? `Aktuelle Version nicht abrufbar für ${lookupFailed.map((name) => platformNames[name] || name).join(", ")}; diese Geräte zählen als „unbekannt“.`
+      ? `Aktuelle Version nicht abrufbar für ${lookupFailed.map((name) => versionPlatformNames[name] || name).join(", ")}; diese Geräte zählen als „unbekannt“.`
       : "",
   ].filter(Boolean).join(" · ");
-  const percent = (value) => (totals.devices ? ` (${Math.round(value / totals.devices * 100)} %)` : "");
-  renderDashboardFacts("version-status-facts", [
-    ["Aktuelle Version", ["android", "web"].map((name) => `${platformNames[name]} ${latest[name] ?? "—"}`).join(" · ")],
-    [`Aktive Geräte (${data.windowDays} Tage)`, totals.devices],
-    ["Auf aktueller Version", `${totals.current.toLocaleString("de-DE")}${percent(totals.current)}`],
-    ["Veraltet", `${totals.outdated.toLocaleString("de-DE")}${percent(totals.outdated)}`],
-    ["Accounts mit veralteten Geräten", `${totals.accountsOutdated.toLocaleString("de-DE")} von ${totals.accounts.toLocaleString("de-DE")}`],
-    ["Version unbekannt", totals.unknown],
-    ...(totals.ahead ? [["Neuer als das Release", totals.ahead]] : []),
-    [`Seit über ${data.windowDays} Tagen nicht gesehen`, totals.staleDevices],
-  ]);
-  byId("version-count-outdated").textContent = totals.accountsOutdated.toLocaleString("de-DE");
-  byId("version-count-none").textContent = totals.accountsWithoutDevice.toLocaleString("de-DE");
+
+  const share = (value) => (totals.devices ? `${Math.round(value / totals.devices * 100)} %` : "—");
+  const number = (value) => value.toLocaleString("de-DE");
+  const tileData = [
+    {
+      label: "Aktuelle Version",
+      lines: ["android", "web"].map((name) => `${versionPlatformNames[name]} ${latest[name] ?? "—"}`),
+    },
+    { label: `Aktive Geräte · ${data.windowDays} Tage`, value: number(totals.devices) },
+    { label: "Auf aktueller Version", value: number(totals.current), sub: share(totals.current), tone: "ok" },
+    { label: "Veraltet", value: number(totals.outdated), sub: share(totals.outdated), tone: totals.outdated ? "warn" : "" },
+    { label: "Accounts mit veralteten Geräten", value: number(totals.accountsOutdated), sub: `von ${number(totals.accounts)}`, tone: totals.accountsOutdated ? "warn" : "" },
+    { label: "Version unbekannt", value: number(totals.unknown) },
+    { label: "Neuer als das Release", value: number(totals.ahead) },
+    { label: `Über ${data.windowDays} Tage nicht gesehen`, value: number(totals.staleDevices) },
+  ];
+  for (const tile of tileData) {
+    const node = document.createElement("div");
+    node.className = `stat-tile${tile.tone ? ` is-${tile.tone}` : ""}`;
+    const label = document.createElement("span");
+    label.className = "stat-tile-label";
+    label.textContent = tile.label;
+    node.append(label);
+    if (tile.lines) {
+      const lines = document.createElement("div");
+      lines.className = "stat-tile-lines";
+      for (const text of tile.lines) {
+        const line = document.createElement("strong");
+        line.textContent = text;
+        lines.append(line);
+      }
+      node.append(lines);
+    } else {
+      const value = document.createElement("strong");
+      value.className = "stat-tile-value";
+      value.textContent = tile.value;
+      node.append(value);
+      if (tile.sub) {
+        const sub = document.createElement("small");
+        sub.className = "stat-tile-sub";
+        sub.textContent = tile.sub;
+        value.append(sub);
+      }
+    }
+    tiles.append(node);
+  }
 
   const statusLabels = { current: "aktuell", outdated: "veraltet", ahead: "neuer", unknown: "unbekannt" };
-  const spread = document.createElement("div");
-  for (const platform of Object.keys(data.spread)) {
+  const platforms = Object.keys(data.spread).sort((a, b) => {
+    const order = ["android", "web"];
+    const left = order.indexOf(a) < 0 ? order.length : order.indexOf(a);
+    const right = order.indexOf(b) < 0 ? order.length : order.indexOf(b);
+    return left - right || a.localeCompare(b);
+  });
+  for (const platform of platforms) {
     const line = document.createElement("div");
     line.className = "version-spread-row";
     const name = document.createElement("span");
     name.className = "version-spread-name";
-    name.textContent = platformNames[platform] || platform;
+    name.textContent = versionPlatformNames[platform] || platform;
     const chips = document.createElement("div");
     chips.className = "version-spread-chips";
     for (const entry of data.spread[platform]) {
@@ -1093,12 +1133,54 @@ async function loadVersionStatus() {
       chips.append(chip);
     }
     line.append(name, chips);
-    spread.append(line);
+    spreadNode.append(line);
   }
-  byId("version-spread").replaceChildren(...spread.children);
+}
 
-  const note = byId("version-status-note");
-  note.textContent =
+const versionSummaryIds = { status: "version-summary-status", tiles: "version-summary-tiles", spread: "version-summary-spread" };
+const versionViewIds = { status: "version-status-status", tiles: "version-status-tiles", spread: "version-spread" };
+
+async function loadVersionSummary() {
+  const token = state.token;
+  try {
+    const data = await api("/admin-api/version-status");
+    if (token !== state.token) return;
+    renderVersionOverview(data, versionSummaryIds);
+  } catch (error) {
+    if (token !== state.token) return;
+    byId(versionSummaryIds.tiles).replaceChildren();
+    byId(versionSummaryIds.spread).replaceChildren();
+    byId(versionSummaryIds.status).textContent = `Versionsstand konnte nicht geladen werden: ${error.message}`;
+  }
+}
+
+async function loadVersionStatus() {
+  const token = state.token;
+  let data;
+  try {
+    data = await api("/admin-api/version-status");
+  } catch (error) {
+    if (token !== state.token) return;
+    versionStatusState.data = null;
+    byId(versionViewIds.tiles).replaceChildren();
+    byId(versionViewIds.spread).replaceChildren();
+    renderVersionStatusTables();
+    byId(versionViewIds.status).textContent = `Versionsstand konnte nicht geladen werden: ${error.message}`;
+    return;
+  }
+  if (token !== state.token) return;
+  versionStatusState.data = data;
+  byId("version-count-outdated").textContent = "";
+  byId("version-count-none").textContent = "";
+  renderVersionOverview(data, versionViewIds);
+  if (!data.available) {
+    renderVersionStatusTables();
+    return;
+  }
+  const { totals } = data;
+  byId("version-count-outdated").textContent = totals.accountsOutdated.toLocaleString("de-DE");
+  byId("version-count-none").textContent = totals.accountsWithoutDevice.toLocaleString("de-DE");
+  byId("version-status-note").textContent =
     `Die Version stammt aus dem Live-Status der Geräte (letzte Meldung innerhalb von ${data.windowDays} Tagen). ` +
     "Aktuell heißt: gleiche Version wie das veröffentlichte APK-Release beziehungsweise der laufende Web-Player; " +
     "Entwicklungs-Builds mit Zusatz wie „-debug“ zählen nach ihrer Versionsnummer. " +
@@ -1108,7 +1190,6 @@ async function loadVersionStatus() {
   if (versionStatusState.view === "none" && !totals.accountsWithoutDevice) versionStatusState.view = "outdated";
   renderVersionStatusTables();
 }
-
 document.querySelectorAll("[data-version-view]").forEach((button) => {
   button.addEventListener("click", () => {
     versionStatusState.view = button.dataset.versionView;
@@ -1652,6 +1733,8 @@ async function openAccount(accountId) {
   byId("accounts-view").classList.add("hidden");
   byId("global-view").classList.add("hidden");
   byId("audits-view").classList.add("hidden");
+  byId("sync-stats-view").classList.add("hidden");
+  byId("version-stats-view").classList.add("hidden");
   byId("account-view").classList.remove("hidden");
   byId("page-title").textContent = "Account-Details";
 
@@ -4500,22 +4583,26 @@ function selectView(view) {
   byId("accounts-view").classList.toggle("hidden", view !== "accounts");
   byId("global-view").classList.toggle("hidden", view !== "global");
   byId("audits-view").classList.toggle("hidden", view !== "audits");
-  byId("page-title").textContent =
-    view === "dashboard"
-      ? "Dashboard"
-      : view === "accounts"
-        ? "Accounts"
-        : view === "global"
-          ? "Remote Config"
-          : "Audit-Protokoll";
-  const load =
-    view === "dashboard"
-      ? loadDashboard
-      : view === "accounts"
-        ? loadAccounts
-        : view === "global"
-          ? loadGlobal
-          : loadAudits;
+  byId("sync-stats-view").classList.toggle("hidden", view !== "sync");
+  byId("version-stats-view").classList.toggle("hidden", view !== "versions");
+  const viewTitles = {
+    dashboard: "Dashboard",
+    accounts: "Accounts",
+    sync: "Sync Stats",
+    versions: "Version Stats",
+    global: "Remote Config",
+    audits: "Audit-Protokoll",
+  };
+  const viewLoaders = {
+    dashboard: loadDashboard,
+    accounts: loadAccounts,
+    sync: loadSyncHealth,
+    versions: loadVersionStatus,
+    global: loadGlobal,
+    audits: loadAudits,
+  };
+  byId("page-title").textContent = viewTitles[view] ?? viewTitles.audits;
+  const load = viewLoaders[view] ?? loadAudits;
   load().catch((error) => showToast(error.message, true));
 }
 
@@ -4568,6 +4655,8 @@ for (const [id, load] of [
   ["global-refresh", loadGlobal],
   ["dashboard-refresh", loadDashboard],
   ["refresh-button", loadAccounts],
+  ["sync-stats-refresh", loadSyncHealth],
+  ["version-stats-refresh", loadVersionStatus],
   ["account-refresh-button", () => openAccount(state.selectedAccount.account.id)],
 ]) {
   byId(id).addEventListener("click", async (event) => {
@@ -4596,6 +4685,9 @@ byId("clear-online-filter").addEventListener("click", () => {
   loadAccounts().catch((error) => showToast(error.message, true));
 });
 byId("back-button").addEventListener("click", () => selectView("accounts"));
+document.querySelectorAll("[data-goto-view]").forEach((button) => {
+  button.addEventListener("click", () => selectView(button.dataset.gotoView));
+});
 byId("cleanup-orphan-profiles-button").addEventListener("click", cleanupOrphanProfiles);
 byId("mutation-operation").addEventListener("change", updateOperationFields);
 document.querySelectorAll("[data-acc-tab]").forEach((button) => {
@@ -4825,7 +4917,7 @@ document.querySelectorAll("select").forEach(enhanceSelect);
 if (state.token) {
   showDashboard();
   const nav = readNav();
-  selectView(["dashboard", "accounts", "global", "audits"].includes(nav.view) ? nav.view : "dashboard");
+  selectView(["dashboard", "accounts", "sync", "versions", "global", "audits"].includes(nav.view) ? nav.view : "dashboard");
   if (nav.view === "global" && document.querySelector(`[data-rc-tab="${nav.rcTab}"]`)) selectRcTab(nav.rcTab);
   if (nav.view === "accounts" && nav.accountId) {
     openAccount(nav.accountId)
