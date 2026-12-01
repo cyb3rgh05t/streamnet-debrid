@@ -50,12 +50,12 @@ const addPlaylist = {
   data: { name: "TV", m3uUrl: "https://provider.test/list.m3u" },
 };
 
-test("global form IDs are unique and its status does not reuse the shared toast", async () => {
+test("global form IDs are unique and its status does not reuse the toast stack", async () => {
   const html = await readFile(new URL("../public/admin.html", import.meta.url), "utf8");
   const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
   assert.equal(new Set(ids).size, ids.length);
   assert.ok(ids.includes("global-mutation-message"));
-  assert.ok(ids.includes("global-message"));
+  assert.ok(ids.includes("toast-stack"));
   const js = await readFile(new URL("../public/admin.js", import.meta.url), "utf8");
   for (const [, id] of js.matchAll(/byId\("(global-[^"]+)"\)/g)) {
     assert.ok(ids.includes(id), `Missing global element ${id}`);

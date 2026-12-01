@@ -13,6 +13,7 @@ async function fixture(
     failDatabase = false,
     migrations = ["011_account_session_metadata.sql"],
     beforeMetrics = async () => {},
+    activityColumnsMissing = false,
   } = {},
 ) {
   const queries = [];
@@ -24,8 +25,11 @@ async function fixture(
       if (failDatabase) throw new Error("database unavailable");
       if (sql.includes("generate_series"))
         return { rows: [{ date: "2026-10-30", devices: 3 }] };
-      if (sql.includes("from device_activity_daily activity"))
+      if (sql.includes("from device_activity_daily activity")) {
+        if (activityColumnsMissing && sql.includes("activity.platform"))
+          throw Object.assign(new Error("column does not exist"), { code: "42703" });
         return { rows: [{ platform: "android", device_type: "tv", devices: 3 }] };
+      }
       if (sql.includes("pg_database_size")) await beforeMetrics();
       if (sql.includes("pg_database_size"))
         return {
@@ -131,6 +135,20 @@ test("daily device activity is admin-only, uncached and validates periods", asyn
   const sql = queries.find((query) => query.includes("generate_series"));
   assert.match(sql, /left join device_activity_daily/);
   assert.match(sql, /time zone 'UTC'/);
+});
+
+test("the device mix prefers the type stored with the activity and works before migration 017", async (t) => {
+  const current = await fixture(t);
+  assert.equal((await current.app.inject({ url: "/admin-api/device-activity?days=7", headers: current.headers })).statusCode, 200);
+  assert.match(current.queries.find((query) => query.includes("distinct on")), /coalesce\(activity\.platform, presence\.platform, ''\)/);
+
+  const legacy = await fixture(t, { activityColumnsMissing: true });
+  const response = await legacy.app.inject({ url: "/admin-api/device-activity?days=7", headers: legacy.headers });
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(response.json().mix, [{ platform: "android", device_type: "tv", devices: 3 }]);
+  const mixQueries = legacy.queries.filter((query) => query.includes("distinct on"));
+  assert.equal(mixQueries.length, 2);
+  assert.doesNotMatch(mixQueries[1], /activity\.platform/);
 });
 
 test("the info route returns the running backend version to admins only", async (t) => {

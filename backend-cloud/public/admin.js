@@ -236,7 +236,7 @@ function textCell(value, className) {
 function makeAccountRow(row, accountId) {
   row.dataset.accountId = accountId;
   row.tabIndex = 0;
-  const open = () => openAccount(accountId).catch((error) => showToast(error.message, true));
+  const open = () => openAccount(accountId).catch((error) => showToast(error.message, "error"));
   row.addEventListener("click", open);
   row.addEventListener("keydown", (event) => {
     if (event.target !== row) return;
@@ -592,16 +592,100 @@ function formatAuditOperation(operation) {
   return label ? `${global ? "Global: " : ""}${label}` : operation;
 }
 
-function showToast(message, error = false) {
-  const toast = byId("global-message");
-  toast.textContent = message;
-  toast.classList.toggle("error", error);
-  toast.classList.remove("hidden");
-  window.clearTimeout(showToast.timer);
-  showToast.timer = window.setTimeout(
-    () => toast.classList.add("hidden"),
-    error ? 9000 : 6500,
-  );
+// One toast system for the whole panel. `kind` is "success", "warning" or "error" ("info" is only for neutral hints).
+const TOAST_KINDS = {
+  success: { icon: "✓", ms: 5000 },
+  info: { icon: "i", ms: 7000 },
+  warning: { icon: "!", ms: 9000 },
+  error: { icon: "✕", ms: 12000 },
+};
+const TOAST_MAX = 4;
+
+function dismissToast(toast) {
+  if (toast.dataset.leaving) return;
+  toast.dataset.leaving = "1";
+  window.clearTimeout(toast.timer);
+  toast.classList.add("leaving");
+  window.setTimeout(() => toast.remove(), 220);
+}
+
+function armToast(toast, ms) {
+  window.clearTimeout(toast.timer);
+  toast.remaining = ms;
+  toast.armedAt = Date.now();
+  toast.timer = window.setTimeout(() => dismissToast(toast), ms);
+}
+
+function showToast(message, kind = "success") {
+  const text = String(message ?? "").trim();
+  if (!text) return;
+  const type = Object.hasOwn(TOAST_KINDS, kind) ? kind : "info";
+  const stack = byId("toast-stack");
+  const live = [...stack.children].filter((node) => !node.dataset.leaving);
+
+  // The same message again only bumps a counter instead of stacking duplicates.
+  const duplicate = live.find((node) => node.dataset.kind === type && node.dataset.text === text);
+  if (duplicate) {
+    const count = Number(duplicate.dataset.count) + 1;
+    duplicate.dataset.count = String(count);
+    duplicate.querySelector(".toast-count").textContent = `×${count}`;
+    duplicate.querySelector(".toast-count").hidden = false;
+    armToast(duplicate, TOAST_KINDS[type].ms);
+    return;
+  }
+
+  const toast = document.createElement("div");
+  toast.className = `toast ${type}`;
+  toast.dataset.kind = type;
+  toast.dataset.text = text;
+  toast.dataset.count = "1";
+  toast.setAttribute("role", type === "error" ? "alert" : "status");
+
+  const icon = document.createElement("span");
+  icon.className = "toast-icon";
+  icon.setAttribute("aria-hidden", "true");
+  icon.textContent = TOAST_KINDS[type].icon;
+  const body = document.createElement("p");
+  body.className = "toast-text";
+  body.append(text);
+  const count = document.createElement("span");
+  count.className = "toast-count";
+  count.hidden = true;
+  body.append(count);
+  const close = document.createElement("button");
+  close.type = "button";
+  close.className = "toast-close";
+  close.setAttribute("aria-label", "Meldung schließen");
+  close.textContent = "×";
+  close.addEventListener("click", () => dismissToast(toast));
+  toast.append(icon, body, close);
+
+  // Hovering or focusing a toast keeps it open so it can be read in peace.
+  const pause = () => {
+    window.clearTimeout(toast.timer);
+    toast.remaining = Math.max(1500, toast.remaining - (Date.now() - toast.armedAt));
+  };
+  const resume = () => armToast(toast, toast.remaining);
+  toast.addEventListener("mouseenter", pause);
+  toast.addEventListener("mouseleave", resume);
+  toast.addEventListener("focusin", pause);
+  toast.addEventListener("focusout", resume);
+
+  stack.append(toast);
+  live.slice(0, Math.max(0, live.length + 1 - TOAST_MAX)).forEach(dismissToast);
+  armToast(toast, TOAST_KINDS[type].ms);
+}
+
+// Result of an action: shown as a toast, and the inline message next to the form is cleared.
+function reportResult(node, text, kind = "success") {
+  if (node) setMessage(node, "");
+  showToast(text, kind);
+}
+
+// A 409 means someone else changed the data first: a warning with advice, not a failure.
+function showApiError(error, conflictText = error.message) {
+  if (error.status === 409) showToast(conflictText, "warning");
+  else showToast(error.message, "error");
 }
 
 function setMessage(node, text, type = "info") {
@@ -803,6 +887,7 @@ function renderMetrics(metrics) {
       item.addEventListener("click", () =>
         showToast(
           "Gültige Logins = aktive Refresh-Sessions. Revisionen = Cloud-Snapshot-Versionen; jede gespeicherte Account-/Profiländerung erhöht sie um 1.",
+          "info",
         ),
       );
     }
@@ -1288,7 +1373,7 @@ async function loadDeviceActivity() {
     byId("device-mix-legend").replaceChildren();
     byId("device-mix-note").textContent = "";
     status.textContent = `Geräteaktivität konnte nicht geladen werden: ${error.message}`;
-    showToast(error.message, true);
+    showToast(error.message, "error");
   }
 }
 
@@ -1465,7 +1550,7 @@ async function loadLiveVersions() {
     const message = `Versionsprüfung fehlgeschlagen: ${error.message}`;
     byId("dashboard-web-source").textContent = message;
     byId("dashboard-android-build").textContent = message;
-    showToast(error.message, true);
+    showToast(error.message, "error");
   }
 }
 
@@ -1489,7 +1574,7 @@ async function loadAccounts() {
   renderAccounts(accountResult.accounts);
   renderPagination("accounts-pagination", state.accounts, (offset) => {
     state.accounts.offset = offset;
-    loadAccounts().catch((error) => showToast(error.message, true));
+    loadAccounts().catch((error) => showToast(error.message, "error"));
   });
 }
 
@@ -1739,7 +1824,7 @@ async function refreshVisiblePresence() {
     byId("accounts-body").querySelectorAll("tr").forEach(row => {
       if (row.children[2]) row.children[2].textContent = "—";
     });
-    if (!presenceRefreshFailed) showToast(`Live-Status konnte nicht aktualisiert werden: ${error.message}`, true);
+    if (!presenceRefreshFailed) showToast(`Live-Status konnte nicht aktualisiert werden: ${error.message}`, "warning");
     presenceRefreshFailed = true;
   } finally {
     presenceRefreshPending = false;
@@ -1863,10 +1948,7 @@ async function cleanupOrphanProfiles() {
     showToast("Verwaiste Profildaten entfernt.");
     await openAccount(accountId);
   } catch (error) {
-    showToast(
-      error.status === 409 ? "Der Snapshot wurde inzwischen geändert. Bitte erneut versuchen." : error.message,
-      true,
-    );
+    showApiError(error, "Der Snapshot wurde inzwischen geändert. Bitte erneut versuchen.");
     if (error.status === 409) await openAccount(accountId);
   }
 }
@@ -1894,12 +1976,7 @@ async function deleteProfile(profileId, profileName) {
     showToast(`Profil "${profileName}" gelöscht.`);
     await openAccount(state.selectedAccount.account.id);
   } catch (error) {
-    showToast(
-      error.status === 409
-        ? "Der Snapshot wurde inzwischen geändert. Bitte erneut versuchen."
-        : error.message,
-      true,
-    );
+    showApiError(error, "Der Snapshot wurde inzwischen geändert. Bitte erneut versuchen.");
     if (error.status === 409)
       await openAccount(state.selectedAccount.account.id);
   }
@@ -2047,7 +2124,7 @@ function selectAccountTab(tab) {
     renderAccountInventory(tab);
   }
   if (tab === "settings") renderAccountSettings();
-  if (tab === "history") renderHistoryTab().catch((error) => showToast(error.message, true));
+  if (tab === "history") renderHistoryTab().catch((error) => showToast(error.message, "error"));
 }
 
 // Remote app settings: one control per setting, saved straight away as a per-profile field change.
@@ -2115,10 +2192,7 @@ async function saveProfileSetting(definition, value, control, row) {
     // Put the control back to what is stored.
     if (definition.type === "boolean") control.checked = Boolean(previous);
     else control.value = String(settingOptionIndex(definition, previous));
-    showToast(
-      error.status === 409 ? "Der Snapshot wurde inzwischen geändert. Die Ansicht wird neu geladen." : error.message,
-      true,
-    );
+    showApiError(error, "Der Snapshot wurde inzwischen geändert. Die Ansicht wird neu geladen.");
     if (error.status === 409) await openAccount(accountId);
   } finally {
     control.disabled = false;
@@ -2325,7 +2399,7 @@ async function renderHistoryTab() {
   const profiles = data.snapshot?.profiles || [];
   const names = new Map(profiles.map((profile) => [profile.id, profile.name]));
   const history = state.history;
-  const reload = () => renderHistoryTab().catch((error) => showToast(error.message, true));
+  const reload = () => renderHistoryTab().catch((error) => showToast(error.message, "error"));
   const switcher = byId("history-profiles");
   switcher.replaceChildren();
   if (profiles.length > 1) {
@@ -2775,18 +2849,17 @@ async function submitMutation(event) {
         message: "Der Eintrag wird bei diesem Account entfernt.",
       });
       if (!confirmed) {
-        setMessage(message, "Abgebrochen.", "info");
+        setMessage(message, "");
         return;
       }
     }
     await saveSnapshotMutation(request, message);
-    setMessage(message, "Gespeichert und protokolliert.", "success");
-    showToast("Änderung gespeichert.");
+    reportResult(message, "Änderung gespeichert und protokolliert.");
     byId("mutation-reason").value = "";
     await openAccount(state.selectedAccount.account.id);
   } catch (error) {
-    setMessage(message, error.message, "error");
-    showToast(error.message, true);
+    setMessage(message, "");
+    showApiError(error);
     if (error.status === 409)
       await openAccount(state.selectedAccount.account.id);
   } finally {
@@ -2864,7 +2937,7 @@ async function loadAccountAudits(accountId) {
     (offset) => {
       state.accountAudits.offset = offset;
       loadAccountAudits(accountId).catch((error) =>
-        showToast(error.message, true),
+        showToast(error.message, "error"),
       );
     },
   );
@@ -2882,7 +2955,7 @@ async function loadAudits() {
   renderAuditRows(body, result.audits, true);
   renderPagination("audits-pagination", state.audits, (offset) => {
     state.audits.offset = offset;
-    loadAudits().catch((error) => showToast(error.message, true));
+    loadAudits().catch((error) => showToast(error.message, "error"));
   });
 }
 
@@ -2911,7 +2984,7 @@ async function loadGlobal() {
     state.defaultCatalogs = (await api("/admin-api/global/default-catalogs")).catalogs;
   } catch (error) {
     state.defaultCatalogs = [];
-    showToast(`Default-Kataloge konnten nicht geladen werden: ${error.message}`, true);
+    showToast(`Default-Kataloge konnten nicht geladen werden: ${error.message}`, "warning");
   }
   void loadMdblistTitles();
   byId("global-summary").textContent =
@@ -2982,11 +3055,9 @@ async function saveRcAppDefaults() {
     });
     state.global.appDefaults = result.appDefaults;
     refreshRcAppSummary();
-    setMessage(message, "Als Default für neue Accounts gespeichert. Gilt ab dem ersten Cloud-Abgleich eines neuen Accounts.", "success");
-    showToast("App-Einstellungen gespeichert.");
+    reportResult(message, "App-Einstellungen als Default für neue Accounts gespeichert. Gilt ab dem ersten Cloud-Abgleich eines neuen Accounts.");
   } catch (error) {
-    setMessage(message, error.message, "error");
-    showToast(error.message, true);
+    reportResult(message, error.message, "error");
   } finally {
     setButtonBusy(button, false);
   }
@@ -3006,7 +3077,7 @@ async function applyRcAppSettings() {
     const counts = (result) =>
       `${result.changed} Account(s) geändert, ${result.unchanged} unverändert, ${result.skipped} ohne Snapshot/Profile übersprungen.`;
     if (!preview.changed) {
-      setMessage(message, `Keine Änderungen erforderlich. ${counts(preview)}`, "info");
+      reportResult(message, `Keine Änderungen erforderlich. ${counts(preview)}`, "info");
       return;
     }
     const fields = Object.keys(rcApp.draft).length;
@@ -3019,18 +3090,16 @@ async function applyRcAppSettings() {
       confirmLabel: "Global anwenden",
     });
     if (!confirmed) {
-      setMessage(message, "Globale Änderung abgebrochen.", "info");
+      setMessage(message, "");
       return;
     }
     const result = await api("/admin-api/global/snapshot", {
       method: "PATCH",
       body: JSON.stringify({ ...request, expectedState: preview.state, confirmation: "ALLE ACCOUNTS" }),
     });
-    setMessage(message, `Gespeichert und pro Account protokolliert. ${counts(result)}`, "success");
-    showToast("Globale Änderung gespeichert.");
+    reportResult(message, `Globale Änderung gespeichert und pro Account protokolliert. ${counts(result)}`);
   } catch (error) {
-    setMessage(message, error.message, "error");
-    showToast(error.message, true);
+    reportResult(message, error.message, "error");
   } finally {
     setButtonBusy(button, false);
     refreshRcAppSummary();
@@ -3280,7 +3349,7 @@ async function rcDeleteAccounts(accounts, button) {
     }
     showToast(`${deleted} Konten gelöscht.`);
   } catch (error) {
-    showToast(`Nach ${deleted} gelöschten Konten abgebrochen: ${error.message}`, true);
+    showToast(`Nach ${deleted} gelöschten Konten abgebrochen: ${error.message}`, "warning");
   } finally {
     setButtonBusy(button, false);
     await loadGlobal();
@@ -3352,7 +3421,7 @@ async function loadCatalogConfig() {
   try {
     rc.data = await api("/admin-api/catalog-config");
   } catch (error) {
-    showToast(`Zentrale Konfiguration konnte nicht geladen werden: ${error.message}`, true);
+    showToast(`Zentrale Konfiguration konnte nicht geladen werden: ${error.message}`, "error");
     return;
   }
   if (rc.current !== rcNewKey && !rcItem(rc.current)) rc.current = rcItems().find((item) => item.group === rc.group)?.key ?? null;
@@ -3623,7 +3692,7 @@ function renderRcSourceRows() {
     "Collection", "is-movie", id, "TMDB-Collection-ID", "Filmreihe bei TMDB (mehrere Filme)",
     (value) => {
       const clean = String(value).trim();
-      if (!/^\d{1,9}$/.test(clean)) { showToast("TMDB-Collection-ID: nur Ziffern", true); renderRcSourceRows(); return; }
+      if (!/^\d{1,9}$/.test(clean)) { showToast("TMDB-Collection-ID: nur Ziffern", "warning"); renderRcSourceRows(); return; }
       rc.src.tmdb[index] = clean;
       renderRcSourceRows();
     },
@@ -3633,7 +3702,7 @@ function renderRcSourceRows() {
     "Anbieter", "is-movie", id, "TMDB-Anbieter-ID", "Streaming-Anbieter bei TMDB (Filme und Serien)",
     (value) => {
       const clean = String(value).trim();
-      if (!/^\d{1,9}$/.test(clean)) { showToast("TMDB-Anbieter-ID: nur Ziffern", true); renderRcSourceRows(); return; }
+      if (!/^\d{1,9}$/.test(clean)) { showToast("TMDB-Anbieter-ID: nur Ziffern", "warning"); renderRcSourceRows(); return; }
       rc.src.providers[index] = clean;
       renderRcSourceRows();
     },
@@ -3645,7 +3714,7 @@ function renderRcSourceRows() {
       badge, badgeClass, slug, "user/liste", rcListInfoText(rc.listInfo[slug]),
       (value) => {
         const clean = rcNormalizeSlug(value);
-        if (!clean) { showToast("MDBList: user/liste oder ein mdblist.com-Link", true); renderRcSourceRows(); return; }
+        if (!clean) { showToast("MDBList: user/liste oder ein mdblist.com-Link", "warning"); renderRcSourceRows(); return; }
         rc.src.mdblist[index] = clean;
         renderRcSourceRows();
         void loadRcListInfo([clean]);
@@ -3714,7 +3783,7 @@ function updateRcComposition() {
 function addRcTmdb() {
   const input = byId("rc-f-tmdb-add");
   const value = input.value.trim();
-  if (!/^\d{1,9}$/.test(value)) { showToast("TMDB-Collection-ID: nur Ziffern", true); return; }
+  if (!/^\d{1,9}$/.test(value)) { showToast("TMDB-Collection-ID: nur Ziffern", "warning"); return; }
   if (!rc.src.tmdb.includes(value)) rc.src.tmdb.push(value);
   input.value = "";
   renderRcSourceRows();
@@ -3723,7 +3792,7 @@ function addRcTmdb() {
 function addRcProvider() {
   const input = byId("rc-f-provider-add");
   const value = input.value.trim();
-  if (!/^\d{1,9}$/.test(value)) { showToast("TMDB-Anbieter-ID: nur Ziffern", true); return; }
+  if (!/^\d{1,9}$/.test(value)) { showToast("TMDB-Anbieter-ID: nur Ziffern", "warning"); return; }
   if (!rc.src.providers.includes(value)) rc.src.providers.push(value);
   input.value = "";
   renderRcSourceRows();
@@ -3732,7 +3801,7 @@ function addRcProvider() {
 function addRcMdblist() {
   const input = byId("rc-f-mdblist-add");
   const slug = rcNormalizeSlug(input.value);
-  if (!slug) { showToast("MDBList: user/liste oder ein mdblist.com-Link", true); return; }
+  if (!slug) { showToast("MDBList: user/liste oder ein mdblist.com-Link", "warning"); return; }
   if (!rc.src.mdblist.includes(slug)) rc.src.mdblist.push(slug);
   input.value = "";
   renderRcSourceRows();
@@ -3772,7 +3841,7 @@ function rcCopyButton(value, label = "Kopieren") {
     void rcCopyText(String(value)).then(() => {
       button.textContent = "Kopiert";
       setTimeout(() => { button.textContent = label; }, 1500);
-    }).catch(() => showToast("Kopieren nicht möglich", true));
+    }).catch(() => showToast("Kopieren nicht möglich", "warning"));
   });
   return button;
 }
@@ -4003,9 +4072,9 @@ async function saveRcFranchise(event) {
       delete rc.drafts[key];
     }
     await loadCatalogConfig();
-    setMessage(byId("rc-f-message"), "Gespeichert und protokolliert. Die Geräte laden die Änderung innerhalb von ca. 15 Minuten.", "success");
+    reportResult(byId("rc-f-message"), "Gespeichert und protokolliert. Die Geräte laden die Änderung innerhalb von ca. 15 Minuten.");
   } catch (error) {
-    setMessage(message, error.message, "error");
+    reportResult(message, error.message, "error");
   }
 }
 
@@ -4049,9 +4118,9 @@ async function removeRcFranchise() {
     }
     delete rc.drafts[item.key];
     await loadCatalogConfig();
-    setMessage(byId("rc-f-message"), item.standard ? "Zurückgesetzt und protokolliert." : "Gelöscht und protokolliert.", "success");
+    reportResult(byId("rc-f-message"), item.standard ? "Zurückgesetzt und protokolliert." : "Gelöscht und protokolliert.");
   } catch (error) {
-    setMessage(message, error.message, "error");
+    reportResult(message, error.message, "error");
   }
 }
 
@@ -4153,11 +4222,11 @@ function renderRcNewRows() {
     url.addEventListener("change", () => {
       if (isTrakt) {
         const clean = rcNormalizeTraktUrl(url.value);
-        if (!clean) { showToast("Trakt: ein Link wie trakt.tv/users/name/lists/liste", true); renderRcNewRows(); return; }
+        if (!clean) { showToast("Trakt: ein Link wie trakt.tv/users/name/lists/liste", "warning"); renderRcNewRows(); return; }
         row.url = clean;
       } else {
         const clean = rcNormalizeSlug(url.value);
-        if (!clean) { showToast("MDBList: user/liste oder ein mdblist.com-Link", true); renderRcNewRows(); return; }
+        if (!clean) { showToast("MDBList: user/liste oder ein mdblist.com-Link", "warning"); renderRcNewRows(); return; }
         row.url = `https://mdblist.com/lists/${clean}`;
       }
       renderRcNewRows();
@@ -4184,9 +4253,9 @@ function addRcNewRow() {
   const source = byId("rc-nr-source").value === "trakt" ? "trakt" : "mdblist";
   const slug = source === "mdblist" ? rcNormalizeSlug(byId("rc-nr-url").value) : "";
   const traktUrl = source === "trakt" ? rcNormalizeTraktUrl(byId("rc-nr-url").value) : "";
-  if (title.length < 2) { showToast("Titel: mindestens 2 Zeichen", true); return; }
-  if (source === "mdblist" && !slug) { showToast("MDBList: user/liste oder ein mdblist.com-Link", true); return; }
-  if (source === "trakt" && !traktUrl) { showToast("Trakt: ein Link wie trakt.tv/users/name/lists/liste", true); return; }
+  if (title.length < 2) { showToast("Titel: mindestens 2 Zeichen", "warning"); return; }
+  if (source === "mdblist" && !slug) { showToast("MDBList: user/liste oder ein mdblist.com-Link", "warning"); return; }
+  if (source === "trakt" && !traktUrl) { showToast("Trakt: ein Link wie trakt.tv/users/name/lists/liste", "warning"); return; }
   let id = rcRowIdFor(title);
   if (id.length < 3) id = `${id}-reihe`.replace(/^-/, "");
   const base = id;
@@ -4229,9 +4298,9 @@ async function saveRcStandards(event) {
       body: JSON.stringify({ ...rc.data.overrides, rows, hidden, newRows, reason: byId("rc-s-reason").value }),
     });
     await loadCatalogConfig();
-    setMessage(byId("rc-s-message"), "Gespeichert und protokolliert. Die Geräte laden die Änderung innerhalb von ca. 15 Minuten.", "success");
+    reportResult(byId("rc-s-message"), "Gespeichert und protokolliert. Die Geräte laden die Änderung innerhalb von ca. 15 Minuten.");
   } catch (error) {
-    setMessage(message, error.message, "error");
+    reportResult(message, error.message, "error");
   }
 }
 
@@ -4553,7 +4622,7 @@ async function submitGlobalMutation(event) {
     const counts = (result) =>
       `${result.changed} Account(s) geändert, ${result.unchanged} unverändert, ${result.skipped} ohne Snapshot/Profile übersprungen.`;
     if (!preview.changed) {
-      setMessage(message, `Keine Änderungen erforderlich. ${counts(preview)}`, "info");
+      reportResult(message, `Keine Änderungen erforderlich. ${counts(preview)}`, "info");
       return;
     }
     const summary = `${operationLabel}. ${preview.changed} von ${preview.total} Accounts werden geändert; ` +
@@ -4568,20 +4637,19 @@ async function submitGlobalMutation(event) {
         confirmLabel: "Global anwenden",
       });
     if (!confirmed) {
-      setMessage(message, "Globale Änderung abgebrochen.", "info");
+      setMessage(message, "");
       return;
     }
     const result = await api("/admin-api/global/snapshot", {
       method: "PATCH",
       body: JSON.stringify({ ...request, expectedState: preview.state, confirmation: "ALLE ACCOUNTS" }),
     });
-    setMessage(message, `Gespeichert und pro Account protokolliert. ${counts(result)}`, "success");
-    showToast("Globale Änderung gespeichert.");
+    reportResult(message, `Globale Änderung gespeichert und pro Account protokolliert. ${counts(result)}`);
     await loadGlobal();
     closeGlobalForm();
   } catch (error) {
-    setMessage(message, error.message, "error");
-    showToast(error.message, true);
+    setMessage(message, "");
+    showApiError(error);
   } finally {
     setButtonBusy(button, false);
   }
@@ -4644,7 +4712,7 @@ function selectView(view) {
   };
   byId("page-title").textContent = viewTitles[view] ?? viewTitles.audits;
   const load = viewLoaders[view] ?? loadAudits;
-  load().catch((error) => showToast(error.message, true));
+  load().catch((error) => showToast(error.message, "error"));
 }
 
 byId("login-form").addEventListener("submit", async (event) => {
@@ -4711,7 +4779,7 @@ for (const [id, load] of [
     try {
       await load();
     } catch (error) {
-      showToast(error.message, true);
+      showToast(error.message, "error");
     } finally {
       button.disabled = false;
       button.classList.remove("is-loading");
@@ -4723,7 +4791,7 @@ for (const [id, load] of [
 byId("clear-online-filter").addEventListener("click", () => {
   state.onlineOnly = false;
   state.accounts.offset = 0;
-  loadAccounts().catch((error) => showToast(error.message, true));
+  loadAccounts().catch((error) => showToast(error.message, "error"));
 });
 byId("back-button").addEventListener("click", () => selectView("accounts"));
 document.querySelectorAll("[data-goto-view]").forEach((button) => {
@@ -4760,7 +4828,7 @@ byId("revoke-sessions-button").addEventListener("click", async (event) => {
     showToast(`${result.revoked_count} Sitzung(en) abgemeldet.`);
     await openAccount(state.selectedAccount.account.id);
   } catch (error) {
-    showToast(error.message, true);
+    showToast(error.message, "error");
   } finally {
     setButtonBusy(button, false);
   }
@@ -4785,7 +4853,7 @@ byId("reset-offline-devices-button").addEventListener(
       showToast(`${result.removed_devices ?? result.removed_events ?? 0} Offline-Gerät(e) entfernt.`);
       await openAccount(state.selectedAccount.account.id);
     } catch (error) {
-      showToast(error.message, true);
+      showToast(error.message, "error");
     } finally {
       setButtonBusy(button, false);
     }
@@ -4814,7 +4882,7 @@ byId("cleanup-devices-sessions-button").addEventListener(
       );
       await openAccount(state.selectedAccount.account.id);
     } catch (error) {
-      showToast(error.message, true);
+      showToast(error.message, "error");
     } finally {
       setButtonBusy(button, false);
     }
@@ -4838,7 +4906,7 @@ byId("delete-account-button").addEventListener("click", async (event) => {
     showToast(`Konto ${account.email} wurde gelöscht.`);
     selectView("accounts");
   } catch (error) {
-    showToast(error.message, true);
+    showToast(error.message, "error");
   } finally {
     setButtonBusy(button, false);
   }
@@ -4935,7 +5003,7 @@ byId("clear-audits-button").addEventListener("click", async (event) => {
     state.audits.offset = 0;
     await loadAudits();
   } catch (error) {
-    showToast(error.message, true);
+    showToast(error.message, "error");
   } finally {
     setButtonBusy(button, false);
   }
@@ -4946,7 +5014,7 @@ byId("account-search").addEventListener("input", () => {
   state.onlineOnly = false;
   state.accounts.offset = 0;
   state.searchTimer = window.setTimeout(
-    () => loadAccounts().catch((error) => showToast(error.message, true)),
+    () => loadAccounts().catch((error) => showToast(error.message, "error")),
     250,
   );
 });

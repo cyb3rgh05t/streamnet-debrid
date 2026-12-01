@@ -53,9 +53,41 @@ test("heartbeat upserts account-scoped presence with server time, not analytics 
     assert.match(sql, /last_seen = now\(\)/);
     assert.doesNotMatch(sql, /app_usage_events/);
     assert.match(sql, /insert into device_activity_daily/);
-    assert.match(sql, /on conflict \(activity_date, account_id, install_id\) do nothing/);
+    assert.match(sql, /insert into device_activity_daily \(activity_date, account_id, install_id, platform, device_type\)/);
+    assert.match(sql, /on conflict \(activity_date, account_id, install_id\) do update set platform = excluded\.platform/);
     assert.match(sql, /time zone 'UTC'/);
   }
+});
+
+test("heartbeat falls back to the pre-migration statement while migration 017 is missing", async t => {
+  const queries = [];
+  const app = Fastify();
+  registerPresenceRoutes(app, {
+    pool: {
+      async query(sql, params) {
+        queries.push({ sql, params });
+        if (/device_activity_daily \([^)]*platform/.test(sql)) throw Object.assign(new Error("no column"), { code: "42703" });
+      },
+    },
+    authenticatedAccount: async () => ({ id: "account" }),
+  });
+  t.after(() => app.close());
+  const response = await app.inject({ method: "POST", url: "/device-presence", headers, payload });
+  assert.equal(response.statusCode, 200);
+  assert.equal(queries.length, 2);
+  assert.match(queries[1].sql, /do nothing/);
+  assert.doesNotMatch(queries[1].sql, /platform, device_type\)\s+select/);
+  assert.deepEqual(queries[1].params, queries[0].params);
+});
+
+test("other database errors are not swallowed by the fallback", async t => {
+  const app = Fastify();
+  registerPresenceRoutes(app, {
+    pool: { async query() { throw Object.assign(new Error("deadlock"), { code: "40P01" }); } },
+    authenticatedAccount: async () => ({ id: "account" }),
+  });
+  t.after(() => app.close());
+  assert.equal((await app.inject({ method: "POST", url: "/device-presence", headers, payload })).statusCode, 500);
 });
 
 test("presence validates required identity, platform, bounded metadata and payload size", async t => {

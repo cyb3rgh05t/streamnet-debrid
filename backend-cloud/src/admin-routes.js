@@ -741,6 +741,35 @@ export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLo
     if (!["7", "30"].includes(days)) {
       return reply.code(400).send({ error: "days must be 7 or 30" });
     }
+    const mixParams = [Number(days)];
+    const mixSql = (platform, deviceType) => `
+      with latest as (
+        select distinct on (activity.account_id, activity.install_id)
+               activity.account_id, activity.install_id,
+               ${platform} as platform, ${deviceType} as device_type
+          from device_activity_daily activity
+          left join device_presence presence
+            on presence.account_id = activity.account_id and presence.install_id = activity.install_id
+         where activity.activity_date >= (now() at time zone 'UTC')::date - ($1::int - 1)
+         order by activity.account_id, activity.install_id, activity.activity_date desc
+      )
+      select platform, device_type, count(*)::int as devices
+        from latest group by 1, 2 order by devices desc`;
+    // Each device counts once for the whole period. Its type is the one stored with its newest activity (migration
+    // 017), else the one in the device list; only devices that are in neither fall into the empty group ("Unbekannt").
+    // Without the migration the device list is all there is.
+    const mixQuery = pool
+      .query(
+        mixSql(
+          "coalesce(activity.platform, presence.platform, '')",
+          "coalesce(activity.device_type, presence.device_type, '')",
+        ),
+        mixParams,
+      )
+      .catch((error) => {
+        if (error?.code !== "42703") throw error;
+        return pool.query(mixSql("coalesce(presence.platform, '')", "coalesce(presence.device_type, '')"), mixParams);
+      });
     const [result, mix] = await Promise.all([
       pool.query(
         `select to_char(day, 'YYYY-MM-DD') as date, count(activity.install_id)::int as devices
@@ -751,19 +780,7 @@ export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLo
           group by day order by day`,
         [Number(days)],
       ),
-      // Each device counts once for the whole period; its platform comes from the latest presence row, so
-      // devices removed from the device list fall into the empty group ("Unbekannt").
-      pool.query(
-        `select coalesce(presence.platform, '') as platform,
-                coalesce(presence.device_type, '') as device_type,
-                count(distinct (activity.account_id, activity.install_id))::int as devices
-           from device_activity_daily activity
-           left join device_presence presence
-             on presence.account_id = activity.account_id and presence.install_id = activity.install_id
-          where activity.activity_date >= (now() at time zone 'UTC')::date - ($1::int - 1)
-          group by 1, 2 order by devices desc`,
-        [Number(days)],
-      ),
+      mixQuery,
     ]);
     return { timezone: "UTC", days: result.rows, mix: mix.rows };
   });

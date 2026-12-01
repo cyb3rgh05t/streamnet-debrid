@@ -4,6 +4,17 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.048] - 2026-12-01
+
+- Backend, Admin-Panel: Alle Rückmeldungen laufen jetzt über ein einheitliches Toast-System mit drei Arten: grün „Erfolg“, gelb „Warnung“ und rot „Fehler“ (dazu grau „Hinweis“ für reine Erklärungen). Toasts stapeln sich unten rechts (höchstens vier), lassen sich mit × schließen, bleiben beim Überfahren oder Fokussieren stehen und verschwinden von selbst (Erfolg nach 5 s, Warnung nach 9 s, Fehler nach 12 s). Dieselbe Meldung mehrfach hintereinander erscheint einmal mit Zähler („×2“). Fehler werden Screenreadern als Alarm gemeldet, alles andere als Status.
+  - Warnung statt Fehler gibt es für Eingaben, die nicht passen (zum Beispiel eine TMDB-ID mit Buchstaben), für einen Snapshot, der parallel geändert wurde (HTTP 409), für den Live-Status, der sich nicht aktualisieren ließ, und für Konten-Löschungen, die mittendrin abgebrochen wurden.
+  - Das Ergebnis eines Speicherns oder Löschens (Einzel-Änderung, globale Änderung, App-Einstellungen, Remote Config) erscheint nur noch als Toast und nicht mehr zusätzlich als Zeile unter dem Formular. „Wird gespeichert…“ bleibt als Fortschritt am Formular stehen, und ein Abbruch im Bestätigungsdialog hinterlässt keine Meldung mehr.
+  - Anmeldefehler und Fehler im Bestätigungsdialog bleiben bewusst am jeweiligen Feld.
+- Backend, Admin-Panel: Das Diagramm „Genutzte Geräte“ behält jetzt die Einordnung (Plattform und Gerätetyp) auch nach dem Entfernen eines Geräts aus der Geräteliste. Bisher landeten solche Geräte unter „Unbekannt“.
+  - Neue Migration `017_device_activity_device_type.sql`: Die Tagesaktivität speichert Plattform und Gerätetyp. Die Migration füllt auch die bisherigen Zeilen nach, zuerst aus der Geräteliste, dann aus dem neuesten App-Start-Ereignis desselben Geräts. Sie ist wiederholbar. An einer Kopie der echten Daten (Dump vom 01.12.) sank „Unbekannt“ im 7-Tage-Fenster von 21 auf 6 von 123 Geräten; die übrigen sind weder in der Geräteliste noch in den Ereignissen bekannt.
+  - Nach `docker compose pull && docker compose up -d` einmal `docker compose exec streamnet-backend npm run migrate` ausführen. Bis dahin läuft der Live-Status wie bisher weiter und das Diagramm nutzt nur die Geräteliste, ein Heartbeat schlägt also nie fehl, nur weil die Migration noch fehlt.
+  - Der Heartbeat schreibt die Einordnung nur, wenn sie sich ändert; der 30-Sekunden-Takt schreibt also keine zusätzlichen Zeilen.
+
 ## [Backend 2.6.047] - 2026-12-01
 
 - Backend, Admin-Panel: In den Tabellen von Dashboard („Auffällige Syncs“), „Sync Stats“ und „Version Stats“ (beide Reiter) gibt es keine Spalte „Öffnen“ mehr. Stattdessen ist die ganze Zeile klickbar und öffnet den Account, genau wie in der Account-Liste: Hand-Cursor, Hervorhebung beim Überfahren, der Name wird beim Überfahren akzentfarben, und mit der Tastatur geht es per Tab und Enter oder Leertaste. Die E-Mail steht dafür fett wie in der Account-Liste.
