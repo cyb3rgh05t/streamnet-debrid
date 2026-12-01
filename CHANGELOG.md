@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.046] - 2026-12-01
+
+- Backend, Admin-Panel: Im Account-Bereich „Wiedergabe“ stehen unter „Weiterschauen“ und „Gesehen“ keine Beschreibungstexte mehr, nur noch die Überschrift mit der Anzahl. Fehlt der `TMDB_API_KEY` im Backend, weist die Liste weiterhin selbst darauf hin.
+
 ## [Backend 2.6.045] - 2026-12-01
 
 - Backend, Wartung: Das Backend räumt jetzt selbst auf (`src/maintenance.js`): fünf Minuten nach dem Start und danach alle sechs Stunden. Es kennt bewusst nur vier Arten von Zeilen, die niemand mehr nutzen kann: Logins, die widerrufen oder abgelaufen sind und seit mehr als sieben Tagen tot sind, sowie TV-Kopplungscodes, Discord-Logins und Passwort-Reset-Tokens, die seit mehr als einem Tag abgelaufen sind. Geräte, Ereignisse, Snapshots und Accounts fasst die Automatik nie an; das bleibt dem Skript `db-cleanup.js` auf Zuruf.
