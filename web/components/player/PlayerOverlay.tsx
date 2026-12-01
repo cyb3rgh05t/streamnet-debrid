@@ -105,6 +105,7 @@ type PlayerPanel = "sources" | "subtitles" | "audio" | "settings" | null;
 
 /** How often the stall watchdog samples playback progress. */
 const STALL_POLL_MS = 1_000;
+const FORCED_SAVE_MIN_INTERVAL_MS = 5_000;
 
 /**
  * Seconds of no forward progress before the remux path is declared dead.
@@ -502,6 +503,15 @@ function VideoPlayer({
     selectedQualityId: null,
   });
   const lastSavedRef = useRef(0);
+  // The tracking effect restarts whenever its inputs change identity. These must not make it restart:
+  // the store hands out a new `addons` array on every cloud refresh, and each restart used to save the
+  // progress once more, which caused another refresh. So the effect reads them through refs, and the last
+  // position it saved is kept here, outside the effect, so a restart cannot save the same second again.
+  const addonsRef = useRef(addons);
+  addonsRef.current = addons;
+  const onToastRef = useRef(onToast);
+  onToastRef.current = onToast;
+  const queuedProgressRef = useRef<{ key: string; position: number }>({ key: "", position: -1 });
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const skipTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -1992,9 +2002,9 @@ function VideoPlayer({
     if (!video || !item) return undefined;
     const userId = authClient.session?.userId;
     let lastPosition: { position: number; duration: number } | null = null;
-    let lastQueuedPosition = -1;
     const season = selectedEpisode?.season ?? item.seasonNumber ?? null;
     const episode = selectedEpisode?.episode ?? item.episodeNumber ?? null;
+    const progressKey = `${activeProfileId ?? ""}:${item.mediaType}:${item.id}:${season ?? ""}:${episode ?? ""}`;
     const isLiveStream =
       isLiveStreamOrSportsItem(
         {
@@ -2003,7 +2013,7 @@ function VideoPlayer({
           streamAddonId: stream.addonId,
           title: item.title,
         },
-        addons,
+        addonsRef.current,
       ) || liveTv;
     const isAnime =
       item.mediaType === "tv" &&
@@ -2028,7 +2038,7 @@ function VideoPlayer({
           if (trackingWarningShown || authClient.session?.userId !== userId)
             return;
           trackingWarningShown = true;
-          onToast(
+          onToastRef.current(
             localize(
               settings.uiLanguage,
               "Ein Tracking-Dienst konnte die Wiedergabe nicht speichern. Prüfe deine Tracking-Verbindungen.",
@@ -2093,10 +2103,14 @@ function VideoPlayer({
       // periodic traffic while pause/close/background/end still flush immediately.
       if (force !== true && now - lastSavedRef.current < 60_000) return;
       const { position, duration } = lastPosition;
-      if (lastQueuedPosition === Math.round(position)) return;
-      lastQueuedPosition = Math.round(position);
-      lastSavedRef.current = now;
       const progress = Math.min(1, Math.max(0, position / duration));
+      // A forced save (pause, close, restart of this effect) right after another one adds nothing a viewer
+      // would miss and, repeated, floods the backend; only the end of the title is always saved.
+      if (force === true && progress < 0.9 && now - lastSavedRef.current < FORCED_SAVE_MIN_INTERVAL_MS) return;
+      const queued = queuedProgressRef.current;
+      if (queued.key === progressKey && queued.position === Math.round(position)) return;
+      queuedProgressRef.current = { key: progressKey, position: Math.round(position) };
+      lastSavedRef.current = now;
       void saveProgress(
         authClient,
         {
@@ -2119,9 +2133,9 @@ function VideoPlayer({
           stream_title: stream.source,
         },
         activeProfileId,
-        addons,
+        addonsRef.current,
       ).catch(() => {
-        lastQueuedPosition = -1;
+        queuedProgressRef.current = { key: progressKey, position: -1 };
       });
     };
     const stopTracking = (progress: number) => {
@@ -2193,7 +2207,7 @@ function VideoPlayer({
                 stream_title: stream.source,
               },
               activeProfileId,
-              addons,
+              addonsRef.current,
             );
           })().catch(() => undefined);
         }
@@ -2246,11 +2260,9 @@ function VideoPlayer({
     selectedEpisode,
     settings.autoPlayNext,
     activeProfileId,
-    addons,
     canAdvance,
     liveTv,
     markWatchedLocally,
-    onToast,
   ]);
 
   const flashControls = useCallback(() => {
