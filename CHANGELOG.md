@@ -4,6 +4,17 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.044] - 2026-12-01
+
+- Backend, Wartung: Neues Skript `scripts/db-cleanup.js` räumt Daten auf, die nichts mehr liest. Ohne `--apply` ist es ein Trockenlauf, der genau die Zahlen des echten Laufs zeigt (alle Schritte laufen in einer Transaktion, die zurückgerollt wird); mit `--apply` wird gespeichert. Es zeigt nur Zahlen und kurze ID-Anfänge, keine E-Mails. Aufruf: `docker compose exec streamnet-backend node scripts/db-cleanup.js [--apply] [--only=...]`.
+  - `sessions`: widerrufene oder abgelaufene Logins, die seit mehr als 7 Tagen tot sind (`--session-days`). Jede Token-Erneuerung hinterlässt einen toten Eintrag, ein Gerät kommt auf mehrere pro Tag. Ein toter Login kann nie wieder genutzt werden; gültige Logins werden nicht angefasst.
+  - `pairing`: seit einem Tag abgelaufene TV-Kopplungscodes, Discord-Logins und Passwort-Reset-Tokens.
+  - `devices`: Geräte ohne Meldung seit 30 Tagen (`--device-days`) samt ihrer App-Start-Ereignisse, einschließlich Geräten ohne Live-Status.
+  - `events`: App-Start-Ereignisse, die älter als 7 Tage sind (`--event-days`); je Gerät bleibt das neueste.
+  - `orphans`: Daten gelöschter Profile in den Cloud-Snapshots, genau wie „Verwaiste Profildaten entfernen“ im Panel, mit Zeilensperre, Revisionserhöhung und Audit-Eintrag je Account. Die Profile selbst bleiben unberührt.
+  - `accounts` (nur auf ausdrücklichen Wunsch, `--only=accounts`): Accounts, die seit 90 Tagen (`--account-days`) weder Gerätemeldung noch Login, Sync oder Wiedergabe hatten, samt allen Daten und Audit-Eintrag.
+  - An einer Kopie echter Daten (Dump vom 01.12.) getestet: Trockenlauf und Ausführung lieferten dieselben Zahlen, ein zweiter Lauf fand nichts mehr, gültige Logins, Profile und Accounts blieben unverändert, und der Account-Schritt löschte inklusive aller abhängigen Zeilen ohne Waisen.
+
 ## [2.6.043] - 2026-12-01
 
 - Android: Die Versionsnummer folgt wieder der Nummer von Web-Player und Backend (2.6.043). Funktional ändert sich in der App nichts gegenüber 2.6.042.
