@@ -302,8 +302,10 @@ function MediaCardBase({
       : item.timeRemainingLabel?.replace(/^(\d+)m left$/, (_, minutes) =>
           formatTimeRemaining(Number(minutes), settings.uiLanguage),
         );
+  // A series card carries the typical episode length, which says little about the series and
+  // only appeared on cards whose runtime had been loaded, so no card shows a runtime.
   const runtimeLabel =
-    item.mediaType === "movie"
+    item.mediaType === "movie" || item.mediaType === "tv"
       ? ""
       : formatRuntime(item.duration, settings.uiLanguage);
   const episode = episodeMetadata(item);

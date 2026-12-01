@@ -571,6 +571,20 @@ const server = createServer(async (request, reply) => {
         offset,
       });
     }
+    if (request.method === "GET" && /^\/admin-api\/accounts\/[^/]+\/recently-watched$/.test(url.pathname)) {
+      const profile = url.searchParams.get("profile_id") || "demo-profile";
+      const now = Date.now();
+      return json(reply, 200, {
+        tmdb_available: true,
+        movies: [
+          { profile_id: profile, tmdb_id: 331, title: "Jurassic Park III", release_date: "2001-07-18", poster_path: null, changed_at: now - 3_600_000 },
+          { profile_id: profile, tmdb_id: 603, title: "Matrix", release_date: "1999-03-30", poster_path: null, changed_at: now - 86_400_000 },
+        ],
+        series: [
+          { profile_id: profile, tmdb_id: 1399, title: "Beispielserie", release_date: "2011-04-17", poster_path: null, season: 2, episode: 3, episodes: 12, changed_at: now - 7_200_000 },
+        ],
+      });
+    }
     if (request.method === "GET" && /^\/admin-api\/accounts\/[^/]+\/watch-history$/.test(url.pathname)) {
       const profile = url.searchParams.get("profile_id");
       const limit = Number(url.searchParams.get("limit") || 25);

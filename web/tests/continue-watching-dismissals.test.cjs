@@ -4,8 +4,8 @@ test("resume thresholds and percentage rounding match Android parity fixtures", 
   const { continueWatchingProgressPercent, isPausedContinueWatchingItem } = await import(
     "../lib/continueWatching.ts"
   );
-  assert.equal(isPausedContinueWatchingItem({ progress: 0, resumePositionSeconds: 9 }), false);
-  assert.equal(isPausedContinueWatchingItem({ progress: 0, resumePositionSeconds: 10 }), true);
+  assert.equal(isPausedContinueWatchingItem({ progress: 0, resumePositionSeconds: 0 }), false);
+  assert.equal(isPausedContinueWatchingItem({ progress: 0, resumePositionSeconds: 1 }), true);
   assert.equal(isPausedContinueWatchingItem({ progress: 1, resumePositionSeconds: 0 }), true);
   assert.equal(isPausedContinueWatchingItem({ progress: 90, resumePositionSeconds: 900 }), false);
   assert.equal(continueWatchingProgressPercent(30, 6000, 0), 1);
@@ -100,15 +100,14 @@ test("one percent progress is eligible for Continue Watching", async () => {
 test("a real resume position still counts as active even when rounded progress is 0%", async () => {
   const { isPausedContinueWatchingItem } = await import(moduleUrl);
 
-  // Very short taps (a few seconds) stay excluded as accidental starts, but a
-  // real ~10s+ resume position must not vanish just because long content
-  // rounds the percentage down to 0%.
+  // Playback beyond the first second counts; only a position of 0 (an accidental start) stays out,
+  // and a real resume position must not vanish because long content rounds the percentage to 0%.
   assert.equal(
-    isPausedContinueWatchingItem({ progress: 0, resumePositionSeconds: 5 }),
+    isPausedContinueWatchingItem({ progress: 0, resumePositionSeconds: 0 }),
     false,
   );
   assert.equal(
-    isPausedContinueWatchingItem({ progress: 0, resumePositionSeconds: 10 }),
+    isPausedContinueWatchingItem({ progress: 0, resumePositionSeconds: 1 }),
     true,
   );
 });

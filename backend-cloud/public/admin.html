@@ -1664,13 +1664,15 @@
                   <div>
                     <h3 id="history-watched-title">Gesehen</h3>
                     <p class="rc-hint">
-                      Fertig gesehene Filme und Folgen. Die App speichert dafür nur Markierungen ohne Titel
-                      und Datum, deshalb gibt es hier Zahlen statt einer Liste. Quelle: Cloud-Snapshot.
+                      Fertig gesehene Filme und Folgen pro Profil, darunter die zuletzt gesehenen Titel.
+                      Quelle: Cloud-Snapshot. Die App speichert nur Markierungen (ID und Zeitpunkt), Titel
+                      und Poster kommen von TMDB und brauchen einen <code>TMDB_API_KEY</code> im Backend.
                     </p>
                   </div>
                   <span id="history-watched-count" class="count-badge"></span>
                 </header>
                 <div id="history-watched" class="history-watched"></div>
+                <div id="history-recent" class="history-recent"></div>
               </section>
             </section>
           </div>

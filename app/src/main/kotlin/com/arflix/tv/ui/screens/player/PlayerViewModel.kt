@@ -4294,8 +4294,11 @@ class PlayerViewModel @Inject constructor(
                     if (scrobbleAction != null) progressState.lastScrobbleTime = currentTime
                     val hasSeekJump = progressState.lastWatchHistorySavedPositionSeconds >= 0L &&
                         kotlin.math.abs(positionSeconds - progressState.lastWatchHistorySavedPositionSeconds) >= 20L
-                    persistHistory = !isCompleted && (!isPlaying ||
-                        currentTime - progressState.lastWatchHistorySaveTime >= WATCH_HISTORY_UPDATE_INTERVAL_MS || hasSeekJump)
+                    // Below the first second there is nothing to resume; saving then would also use up the
+                    // periodic window and delay the first real entry by a minute.
+                    persistHistory = !isCompleted && positionSeconds >= Constants.MEANINGFUL_POSITION_SECONDS &&
+                        (!isPlaying ||
+                            currentTime - progressState.lastWatchHistorySaveTime >= WATCH_HISTORY_UPDATE_INTERVAL_MS || hasSeekJump)
                 }
                 if (persistHistory) {
                     // A running playback only uploads on pause/end or once per CLOUD_PUSH_INTERVAL_MS.

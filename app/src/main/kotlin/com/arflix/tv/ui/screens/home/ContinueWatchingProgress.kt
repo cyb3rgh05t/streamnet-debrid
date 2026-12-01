@@ -1,6 +1,7 @@
 package com.arflix.tv.ui.screens.home
 
 import com.arflix.tv.data.repository.ContinueWatchingItem
+import com.arflix.tv.util.Constants
 import kotlin.math.roundToInt
 
 internal fun continueWatchingProgressPercent(position: Long, duration: Long, storedProgress: Float): Int {
@@ -11,4 +12,4 @@ internal fun continueWatchingProgressPercent(position: Long, duration: Long, sto
 }
 
 internal fun isActiveContinueWatchingResume(item: ContinueWatchingItem): Boolean =
-    item.progress < 90 && (item.progress >= 1 || item.resumePositionSeconds >= 10L)
+    item.progress < 90 && (item.progress >= 1 || item.resumePositionSeconds >= Constants.MEANINGFUL_POSITION_SECONDS)

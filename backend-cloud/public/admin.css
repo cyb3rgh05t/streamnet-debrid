@@ -3249,6 +3249,16 @@ tbody tr[data-account-id]:focus .account-primary {
 .history-watched > .rc-hint {
   grid-column: 1 / -1;
 }
+.history-recent {
+  display: grid;
+  gap: 14px;
+  margin-top: 14px;
+}
+.history-recent-block h4 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
 .history-row {
   display: flex;
   gap: 12px;

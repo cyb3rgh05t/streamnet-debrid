@@ -30,7 +30,7 @@ import {
   saveProgress,
   saveWatchedState,
 } from "@/lib/cloud";
-import { nextEpisodeAfter } from "@/lib/continueWatching";
+import { MEANINGFUL_RESUME_POSITION_SECONDS, nextEpisodeAfter } from "@/lib/continueWatching";
 import {
   cachedDebridDirectUrl,
   invalidateDebridDirectUrl,
@@ -2086,6 +2086,9 @@ function VideoPlayer({
       )
         return;
       const now = Date.now();
+      // Nothing worth resuming before the first second; skipping it also keeps the first
+      // timeupdate (position 0) from using up the 60 s window or overwriting a saved resume.
+      if (lastPosition.position < MEANINGFUL_RESUME_POSITION_SECONDS) return;
       // The current backend saves an account snapshot per checkpoint. Bound
       // periodic traffic while pause/close/background/end still flush immediately.
       if (force !== true && now - lastSavedRef.current < 60_000) return;

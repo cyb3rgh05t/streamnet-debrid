@@ -41,8 +41,8 @@ class ContinueWatchingMergeTest {
 
     @Test
     fun eligibilityMatchesWebProgressAndResumeThresholds() {
-        assertEquals(false, isActiveContinueWatchingResume(item(9, 0, 1)))
-        assertEquals(true, isActiveContinueWatchingResume(item(10, 0, 1)))
+        assertEquals(false, isActiveContinueWatchingResume(item(0, 0, 1)))
+        assertEquals(true, isActiveContinueWatchingResume(item(1, 0, 1)))
         assertEquals(true, isActiveContinueWatchingResume(item(0, 1, 1)))
         assertEquals(false, isActiveContinueWatchingResume(item(900, 90, 1)))
         assertEquals(1, continueWatchingProgressPercent(30, 6000, 0f))

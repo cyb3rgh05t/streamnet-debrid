@@ -774,6 +774,7 @@ export interface AppStore {
     item: MediaItem,
     season: number,
     episode: number,
+    resumePositionSeconds?: number,
   ) => Promise<StreamSource[]>;
   advanceEpisode: () => Promise<boolean>;
   activeStream: StreamSource | null;
@@ -1051,6 +1052,12 @@ export function AppProvider({
   // write every app boot = a wasted account-sync-push per user per session).
   const lastSyncedSettingsRef = useRef<string | null>(null);
   const sourceGeneration = useRef(0);
+  // Saved position of the episode picked in the details list, so playing it continues there.
+  const episodeResumeRef = useRef<{
+    season: number;
+    episode: number;
+    seconds: number;
+  } | null>(null);
   const playbackGeneration = useRef(0);
   const playbackPreparation = useRef<AbortController | null>(null);
   const ownedPlayback = useRef<{
@@ -3019,11 +3026,20 @@ export function AppProvider({
   }, []);
 
   const loadEpisodeStreams = useCallback(
-    async (item: MediaItem, season: number, episode: number) => {
+    async (
+      item: MediaItem,
+      season: number,
+      episode: number,
+      resumePositionSeconds?: number,
+    ) => {
       const generation = ++sourceGeneration.current;
       const publish = (rows: StreamSource[]) => {
         if (sourceGeneration.current === generation) mergeStreams(rows);
       };
+      episodeResumeRef.current =
+        resumePositionSeconds && resumePositionSeconds > 0
+          ? { season, episode, seconds: resumePositionSeconds }
+          : null;
       setSelectedEpisode({ season, episode });
       setStreams([]);
       setBusy("Finding sources");
@@ -3048,6 +3064,7 @@ export function AppProvider({
   const closeDetails = useCallback(() => {
     sourceGeneration.current++;
     playbackGeneration.current++;
+    episodeResumeRef.current = null;
     setSelected(null);
     setSelectedEpisode(null);
     setStreams([]);
@@ -3086,6 +3103,16 @@ export function AppProvider({
           ...stream,
           resumePositionSeconds: selected.resumePositionSeconds,
         };
+      }
+      const episodeResume = episodeResumeRef.current;
+      if (
+        !preserveLiveChannel &&
+        stream.resumePositionSeconds === undefined &&
+        episodeResume &&
+        episodeResume.season === selectedEpisode?.season &&
+        episodeResume.episode === selectedEpisode?.episode
+      ) {
+        stream = { ...stream, resumePositionSeconds: episodeResume.seconds };
       }
       const controller = new AbortController();
       playbackPreparation.current = controller;

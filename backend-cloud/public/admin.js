@@ -1787,9 +1787,33 @@ function episodeLabel(season, episode) {
   return `S${String(season).padStart(2, "0")}E${String(episode).padStart(2, "0")}`;
 }
 
+// A finished title: poster, title and when it was last marked watched. No progress bar.
+function watchedRow({ title, subtitle, posterPath, changedAt, chips = [] }) {
+  const row = rcElement("div", null, "history-row");
+  const poster = document.createElement("img");
+  poster.className = "history-poster";
+  poster.alt = "";
+  poster.loading = "lazy";
+  const posterUrl = tmdbPosterUrl(posterPath);
+  if (posterUrl) {
+    poster.src = posterUrl;
+    poster.addEventListener("error", () => poster.classList.add("is-empty"), { once: true });
+  } else poster.classList.add("is-empty");
+  const body = rcElement("div", null, "history-body");
+  const head = rcElement("div", null, "history-head");
+  head.append(rcElement("strong", title));
+  for (const chip of chips) head.append(accountChip(chip, chip === "Film" || chip === "Serie" ? "is-accent" : ""));
+  body.append(head);
+  if (subtitle) body.append(rcElement("small", subtitle));
+  if (changedAt) body.append(rcElement("small", `zuletzt gesehen ${formatDate(changedAt)}`));
+  row.append(poster, body);
+  return row;
+}
+
 async function renderHistoryTab() {
   const data = state.selectedAccount;
   if (!data) return;
+  const accountId = data.account.id;
   const profiles = data.snapshot?.profiles || [];
   const names = new Map(profiles.map((profile) => [profile.id, profile.name]));
   const history = state.history;
@@ -1886,6 +1910,55 @@ async function renderHistoryTab() {
         return line;
       })
       : [rcElement("p", data.snapshot ? "Noch nichts als gesehen markiert." : "Kein Cloud-Snapshot vorhanden.", "rc-hint")]),
+  );
+
+  // Zuletzt gesehen: newest finished titles; titles and posters need the backend's TMDB key.
+  const recentBox = byId("history-recent");
+  if (!data.snapshot || !watchedTotal) {
+    recentBox.replaceChildren();
+    return;
+  }
+  recentBox.replaceChildren(rcElement("p", "Titel werden geladen …", "rc-hint"));
+  const query = new URLSearchParams({ limit: "12" });
+  if (history.profile) query.set("profile_id", history.profile);
+  let recent;
+  try {
+    recent = await api(`/admin-api/accounts/${encodeURIComponent(accountId)}/recently-watched?${query}`);
+  } catch (error) {
+    recentBox.replaceChildren(rcElement("p", `Zuletzt gesehen konnte nicht geladen werden: ${error.message}`, "rc-hint"));
+    return;
+  }
+  // The tab or account may have changed while the request was running.
+  if (state.selectedAccount?.account.id !== accountId) return;
+  const section = (heading, rows) => {
+    const wrap = rcElement("div", null, "history-recent-block");
+    wrap.append(rcElement("h4", heading));
+    const list = rcElement("div", null, "history-list");
+    list.append(...rows);
+    wrap.append(list);
+    return wrap;
+  };
+  const profileLabel = (id) => (showProfile || !names.has(id) ? [profileChip(id)] : []);
+  const movieRows = recent.movies.map((item) => watchedRow({
+    title: item.title || `TMDB-ID ${item.tmdb_id}`,
+    subtitle: item.release_date ? `Erschienen ${new Date(item.release_date).toLocaleDateString("de-DE")}` : "",
+    posterPath: item.poster_path,
+    changedAt: item.changed_at,
+    chips: ["Film", ...profileLabel(item.profile_id)],
+  }));
+  const seriesRows = recent.series.map((item) => watchedRow({
+    title: item.title || `TMDB-ID ${item.tmdb_id}`,
+    subtitle: `Zuletzt ${episodeLabel(item.season, item.episode)} · ${item.episodes} ${item.episodes === 1 ? "Folge" : "Folgen"} gesehen`,
+    posterPath: item.poster_path,
+    changedAt: item.changed_at,
+    chips: ["Serie", ...profileLabel(item.profile_id)],
+  }));
+  recentBox.replaceChildren(
+    ...(recent.tmdb_available
+      ? []
+      : [rcElement("p", "Titel und Poster fehlen: Im Backend ist kein TMDB_API_KEY gesetzt (siehe .env.example).", "history-note")]),
+    ...(movieRows.length ? [section("Zuletzt gesehene Filme", movieRows)] : []),
+    ...(seriesRows.length ? [section("Zuletzt gesehene Serien", seriesRows)] : []),
   );
 }
 

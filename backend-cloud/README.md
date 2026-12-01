@@ -68,6 +68,12 @@ table records are excluded. This does not require Trakt and does not count plays
 or playback positions. Missing or malformed snapshot lists contribute no marks.
 The API field remains `watch_state_items` for compatibility.
 
+The account's "Wiedergabe" tab also lists the most recently finished movies and series per profile
+(`GET /admin-api/accounts/:id/recently-watched`). They come from the same snapshot marks plus the per-profile change
+times, ordered like the app's home rows. The app stores no titles, so names, release dates and posters are looked up at
+TMDB when `TMDB_API_KEY` (a v3 key or a v4 read access token) is set in `.env`; results are cached in memory. Without
+the key the list shows the TMDB ids and the panel says so.
+
 Audit operations use shared German labels in the dashboard and audit tables,
 with a `Global:` prefix for global actions; unknown operation codes remain visible.
 Audit profile names are resolved from that account's current snapshot. Missing

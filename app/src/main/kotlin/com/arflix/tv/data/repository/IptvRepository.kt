@@ -14,6 +14,8 @@ import com.arflix.tv.data.model.IptvProgram
 import com.arflix.tv.data.model.IptvSnapshot
 import com.arflix.tv.data.model.MediaItem
 import com.arflix.tv.data.model.MediaType
+import com.arflix.tv.data.model.ProxyHeaders
+import com.arflix.tv.data.model.StreamBehaviorHints
 import com.arflix.tv.data.model.StreamSource
 import com.arflix.tv.BuildConfig
 import com.arflix.tv.R
@@ -5614,7 +5616,8 @@ class IptvRepository @Inject constructor(
                         addonId = "iptv_xtream_vod",
                         quality = inferQuality(sourceName),
                         size = "",
-                        url = streamUrl
+                        url = streamUrl,
+                        behaviorHints = iptvVodBehaviorHints()
                     )
                 }
             }
@@ -5782,6 +5785,17 @@ class IptvRepository @Inject constructor(
         )
     }
 
+    /**
+     * IPTV VOD plays through the generic player, whose default is a browser User-Agent. Panels list the
+     * connection by that string, so send the same StreamNet/VLC one as Live TV (a custom User-Agent from
+     * the settings still wins).
+     */
+    private fun iptvVodBehaviorHints() = StreamBehaviorHints(
+        proxyHeaders = ProxyHeaders(
+            request = mapOf("User-Agent" to OkHttpProvider.userAgentOr(IPTV_USER_AGENT))
+        )
+    )
+
     private fun XtreamVodStream.toMovieVodSource(
         creds: XtreamCredentials,
         fallbackTitle: String
@@ -5796,7 +5810,8 @@ class IptvRepository @Inject constructor(
             addonId = "iptv_xtream_vod",
             quality = inferQuality(sourceName),
             size = "",
-            url = streamUrl
+            url = streamUrl,
+            behaviorHints = iptvVodBehaviorHints()
         )
     }
 
@@ -5814,7 +5829,8 @@ class IptvRepository @Inject constructor(
             addonId = "iptv_xtream_vod",
             quality = inferQuality(sourceName),
             size = "",
-            url = streamUrl
+            url = streamUrl,
+            behaviorHints = iptvVodBehaviorHints()
         )
     }
 

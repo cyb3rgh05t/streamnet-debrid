@@ -7,6 +7,7 @@ import { SignJWT, jwtVerify } from "jose";
 import { normalizeAdminUsername } from "./admin-username.js";
 import { verifyScryptPassword } from "./passwords.js";
 import { payloadMetrics, payloadUpdatedAtMillis } from "./snapshots.js";
+import { recentlyWatched } from "./admin-watched.js";
 import { deleteAccountData } from "./account-deletion.js";
 import { registerCatalogConfigRoutes } from "./catalog-config.js";
 import { profileSettingGroups, normalizeAppSettings } from "./profile-settings-catalog.js";
@@ -386,7 +387,7 @@ async function mdblistListTitle(slug) {
   return title;
 }
 
-export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory }) {
+export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLookup = null }) {
   const globalAccountsQuery = `select a.id as account_id, a.email, a.created_at, s.payload, s.revision, s.updated_at,
       (select max(d.last_seen) from device_presence d where d.account_id = a.id) as last_device_seen_at
     from accounts a left join account_sync_snapshots s on s.account_id = a.id
@@ -1160,6 +1161,35 @@ export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory }) {
           updated_at: row.updated_at,
         };
       }),
+    };
+  });
+
+  // Recently watched movies and series of one account (newest first), from the cloud snapshot's watched marks.
+  // Titles and posters come from TMDB when the backend has a key; otherwise only ids and times are returned.
+  app.get("/admin-api/accounts/:accountId/recently-watched", async (request, reply) => {
+    reply.header("Cache-Control", "no-store");
+    await authenticatedAdmin(request, pool, jwtKey);
+    const accountId = validAccountId(request, reply);
+    if (!accountId) return;
+    const limit = Math.min(Math.max(Number.parseInt(request.query?.limit, 10) || 20, 1), 50);
+    const profileId = String(request.query?.profile_id || "").trim().slice(0, 200);
+    const snapshot = await pool.query(
+      "select payload from account_sync_snapshots where account_id = $1",
+      [accountId],
+    );
+    const { movies, series } = recentlyWatched(snapshot.rows[0]?.payload, { profileId, limit });
+    let details = new Map();
+    if (tmdbLookup) {
+      details = await tmdbLookup.lookupMany([
+        ...movies.map((item) => ({ type: "movie", id: item.tmdb_id })),
+        ...series.map((item) => ({ type: "tv", id: item.tmdb_id })),
+      ]);
+    }
+    const withDetails = (type) => (item) => ({ ...item, ...(details.get(`${type}:${item.tmdb_id}`) ?? {}) });
+    return {
+      tmdb_available: Boolean(tmdbLookup),
+      movies: movies.map(withDetails("movie")),
+      series: series.map(withDetails("tv")),
     };
   });
 

@@ -30,7 +30,7 @@ import { tmdbOriginalBackdropUrl } from "@/lib/mediaImages";
 import { accentColor } from "@/lib/accent";
 import { localize, type UiLanguage } from "@/lib/i18n";
 import { createPendingExternalPlayback } from "@/lib/externalPlayback";
-import { saveWatchedEpisodesState, saveWatchedState } from "@/lib/cloud";
+import { saveWatchedEpisodesState, saveWatchedState, pullCloudWatchHistory } from "@/lib/cloud";
 import {
   copyStreamUrl,
   downloadStreamUrl,
@@ -309,9 +309,18 @@ function DetailsView({ item }: { item: MediaItem }) {
     setSourcePickerVisible(true);
   };
 
-  const openEpisodeSources = async (season: number, episode: number) => {
+  const openEpisodeSources = async (
+    season: number,
+    episode: number,
+    resumePositionSeconds?: number,
+  ) => {
     setSourcePickerVisible(true);
-    const found = await loadEpisodeStreams(displayItem, season, episode);
+    const found = await loadEpisodeStreams(
+      displayItem,
+      season,
+      episode,
+      resumePositionSeconds,
+    );
     if (!found.length)
       setToast(
         localize(
@@ -777,7 +786,9 @@ function DetailsView({ item }: { item: MediaItem }) {
               loadingDetails={detailsLoading}
               selectedEpisode={selectedEpisode}
               isWatched={isWatched}
-              onPlayEpisode={(s, e) => void openEpisodeSources(s, e)}
+              onPlayEpisode={(s, e, resume) =>
+                void openEpisodeSources(s, e, resume)
+              }
             />
           ) : null}
 
@@ -1904,6 +1915,15 @@ function formatMoney(value: number | null | undefined, label: string) {
   return `${label} ${compact}`;
 }
 
+function formatResumeClock(totalSeconds: number) {
+  const seconds = Math.max(0, Math.floor(totalSeconds));
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = seconds % 60;
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+}
+
 function SeasonEpisodes({
   item,
   loadingDetails,
@@ -1919,7 +1939,11 @@ function SeasonEpisodes({
     seasonNumber?: number | null,
     episodeNumber?: number | null,
   ) => boolean;
-  onPlayEpisode: (season: number, episode: number) => void;
+  onPlayEpisode: (
+    season: number,
+    episode: number,
+    resumePositionSeconds?: number,
+  ) => void;
 }) {
   const {
     openContextMenu,
@@ -1973,6 +1997,43 @@ function SeasonEpisodes({
       active = false;
     };
   }, [item.id, metadataContext, priorityConfig, retryNonce, season]);
+
+  // Saved progress per episode (the cloud keeps one row per started episode; finished ones are removed).
+  const [episodeProgress, setEpisodeProgress] = useState<
+    Map<string, { percent: number; position: number }>
+  >(new Map());
+  useEffect(() => {
+    let active = true;
+    if (!authClient.session) {
+      setEpisodeProgress(new Map());
+      return;
+    }
+    void pullCloudWatchHistory(authClient, activeProfile?.id)
+      .then((rows) => {
+        if (!active) return;
+        const next = new Map<string, { percent: number; position: number }>();
+        for (const row of rows) {
+          if (
+            row.media_type !== "tv" ||
+            row.show_tmdb_id !== item.id ||
+            row.season == null ||
+            row.episode == null ||
+            row.progress >= 0.9
+          )
+            continue;
+          const position = Math.max(0, Math.round(row.position_seconds ?? 0));
+          const percent = Math.round(Math.min(1, row.progress) * 100);
+          if (percent < 1 && position < MEANINGFUL_RESUME_POSITION_SECONDS)
+            continue;
+          next.set(`${row.season}:${row.episode}`, { percent, position });
+        }
+        setEpisodeProgress(next);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [item.id, activeProfile?.id, selectedEpisode]);
 
   const updateSeasonWatched = async (seasonNum: number, watched: boolean) => {
     try {
@@ -2224,12 +2285,17 @@ function SeasonEpisodes({
                 : "");
             const episodeArtwork = episode.still || item.backdrop || item.image;
             const watched = isWatched(item, season, episode.episodeNumber);
+            const resume = watched
+              ? undefined
+              : episodeProgress.get(`${season}:${episode.episodeNumber}`);
             return (
               <button
                 type="button"
                 key={episode.id}
                 className={`episode-row ${active ? "is-active" : ""} ${watched ? "is-watched" : ""}`}
-                onClick={() => onPlayEpisode(season, episode.episodeNumber)}
+                onClick={() =>
+                  onPlayEpisode(season, episode.episodeNumber, resume?.position)
+                }
                 onContextMenu={(e) => handleEpisodeContextMenu(e, episode)}
               >
                 <div className="episode-still">
@@ -2262,6 +2328,22 @@ function SeasonEpisodes({
                   <span className="episode-play">
                     <Play size={18} fill="currentColor" />
                   </span>
+                  {resume && (
+                    <span
+                      className="episode-progress"
+                      role="progressbar"
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={resume.percent}
+                    >
+                      <span
+                        style={{
+                          width: `${Math.max(resume.percent, 3)}%`,
+                          backgroundColor: accentColor(settings.accentColor),
+                        }}
+                      />
+                    </span>
+                  )}
                 </div>
                 <div className="episode-info">
                   <strong>{episode.name}</strong>
@@ -2269,6 +2351,15 @@ function SeasonEpisodes({
                     {episode.runtime
                       ? `${episode.runtime}m`
                       : `Episode ${episode.episodeNumber}`}
+                    {resume && (
+                      <em
+                        className="episode-resume"
+                        style={{ color: accentColor(settings.accentColor) }}
+                      >
+                        {localize(settings.uiLanguage, "Fortsetzen", "Continue")}{" "}
+                        {formatResumeClock(resume.position)}
+                      </em>
+                    )}
                     {episodeRating && (
                       <em className="episode-imdb">
                         <img src={IMDB_LOGO} alt="IMDb" loading="lazy" />

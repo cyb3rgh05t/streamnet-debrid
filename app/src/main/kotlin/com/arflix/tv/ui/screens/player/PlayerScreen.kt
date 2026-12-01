@@ -161,6 +161,7 @@ import com.arflix.tv.ui.components.WaveLoadingDots
 import com.arflix.tv.ui.components.PlaybackQualityBadgeRow
 import com.arflix.tv.ui.components.buildPlaybackBadges
 import androidx.compose.ui.text.style.TextOverflow
+import com.arflix.tv.util.Constants
 import com.arflix.tv.util.LocalDeviceType
 import com.arflix.tv.util.settingsDataStore
 import com.arflix.tv.util.weightedSubtitleScore
@@ -2651,7 +2652,12 @@ fun PlayerScreen(
                 val currentSecond = (currentPosition / 1000L).coerceAtLeast(0L)
                 val shouldReport =
                     (!exoPlayer.isPlaying && currentSecond != lastProgressReportSecond) ||
-                        (exoPlayer.isPlaying && (lastProgressReportSecond < 0L || currentSecond - lastProgressReportSecond >= 3L))
+                        (exoPlayer.isPlaying && if (lastProgressReportSecond < 0L) {
+                            // The first save waits for the first full second so it is a real resume position.
+                            currentSecond >= Constants.MEANINGFUL_POSITION_SECONDS
+                        } else {
+                            currentSecond - lastProgressReportSecond >= 3L
+                        })
                 if (shouldReport) {
                     lastProgressReportSecond = currentSecond
                     val progressPercent = (currentPosition.toFloat() / duration.toFloat() * 100).toInt()

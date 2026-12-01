@@ -256,8 +256,8 @@ export function isUnwatchedContinueWatching(
 // Matches the Android app's own "hasMeaningfulPosition" bypass: a rounded
 // percentage can read as 0% early into long content even though the device
 // already saved (and pushed) a real resume position — that must not make the
-// card vanish entirely.
-export const MEANINGFUL_RESUME_POSITION_SECONDS = 10;
+// card vanish entirely. Any playback beyond the first second counts.
+export const MEANINGFUL_RESUME_POSITION_SECONDS = 1;
 
 // Once a session is meaningful, the bar renders at least this wide so a sub-1%
 // resume shows a visible sliver instead of an empty bar.

@@ -14515,6 +14515,21 @@ html {
   border-radius: 2.5px;
 }
 
+/* Saved progress of an episode: a thin bar along the bottom of its still. */
+.episode-still .episode-progress {
+  position: absolute;
+  z-index: 3;
+  inset: auto 0 0;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.22);
+  pointer-events: none;
+}
+
+.episode-still .episode-progress > span {
+  display: block;
+  height: 100%;
+}
+
 /* IMDb badge lives inside the artwork, bottom-right (like the app). */
 .poster .card-imdb {
   position: absolute;

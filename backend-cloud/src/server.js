@@ -22,6 +22,7 @@ import { backendLoggerOptions, registerRequestLogging } from "./logger.js";
 import { deleteAccountData } from "./account-deletion.js";
 import { isValidWatchHistoryIdentity } from "./watch-history.js";
 import { registerAdminRoutes } from "./admin-routes.js";
+import { createTmdbLookup } from "./tmdb-lookup.js";
 import { applyAppSettingValues } from "./admin-snapshots.js";
 import { readAppSettingDefaults } from "./app-setting-defaults.js";
 import { registerPresenceRoutes } from "./presence.js";
@@ -69,7 +70,12 @@ app.addHook("onRequest", async (request, reply) => {
   if (request.method === "OPTIONS") return reply.code(204).send();
 });
 
-registerAdminRoutes(app, { pool, jwtKey, publicDirectory });
+registerAdminRoutes(app, {
+  pool,
+  jwtKey,
+  publicDirectory,
+  tmdbLookup: createTmdbLookup({ apiKey: config.tmdbApiKey }),
+});
 registerPresenceRoutes(app, { pool, authenticatedAccount });
 
 function randomCode(length) {

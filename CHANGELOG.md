@@ -4,6 +4,19 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 1.0.078] - 2026-12-01
+
+- Admin-Panel, Account „Wiedergabe“ > Gesehen: Unter den Zahlen pro Profil stehen jetzt die zuletzt gesehenen Filme und Serien (je bis zu 12, neueste zuerst) mit Poster, Titel, Erscheinungsdatum und dem Zeitpunkt, wann sie zuletzt als gesehen markiert wurden; bei Serien die zuletzt gesehene Folge und die Zahl gesehener Folgen. Die Daten kommen aus den Gesehen-Markierungen im Cloud-Snapshot und deren Änderungszeiten, genau wie die Startseiten-Reihen der App (neue Route `/admin-api/accounts/:id/recently-watched`). Die App speichert keine Titel, deshalb werden Titel und Poster bei TMDB nachgeschlagen und im Speicher zwischengespeichert. Dafür gibt es die neue optionale Umgebungsvariable `TMDB_API_KEY` (v3-Key oder v4-Token, in die `.env` des Servers eintragen, siehe `.env.example`); ohne sie zeigt die Liste die TMDB-IDs und das Panel weist darauf hin. Mit Tests für Auswertung, TMDB-Abruf und Route.
+
+## [Web 1.0.098] - 2026-12-01
+
+- Web-Player, Detailseite einer Serie: Angefangene Folgen zeigen jetzt einen Fortschrittsbalken am Vorschaubild und „Fortsetzen mm:ss“ in der Zeile darunter; ein Klick auf die Folge spielt ab der gespeicherten Position weiter (vorher begann jede Folge von vorn, nur der Einstieg über „Weiterschauen“ auf der Startseite setzte fort). „Folge abspielen“ im Kontextmenü startet weiterhin von vorn. Die Positionen kommen aus dem Cloud-Verlauf (eine Zeile je angefangener Folge). Typen und Tests laufen; im Browser nicht geprüft.
+- Web-Player, Karten: Serien zeigen unter dem Titel keine Minutenangabe mehr (Beispiel „· 43 Min.“ bei „Bull“). Es war die typische Folgenlänge, und sie stand nur an Karten, deren Laufzeit schon geladen war, bei Filmen gab es sie nie.
+- Web-Player, Weiterschauen: Ein gestarteter VOD-Stream erscheint jetzt schon nach 1 Sekunde Wiedergabe in „Weiterschauen“ (vorher 10 Sekunden). Der erste Speicherversuch bei Position 0 verbraucht außerdem nicht mehr das 60-Sekunden-Fenster, die erste echte Position wird sofort gespeichert.
+## [2.6.042] - 2026-12-01
+
+- Android, IPTV VOD: Filme und Serien vom IPTV-Anbieter melden sich beim Panel jetzt mit demselben User-Agent wie Live TV (`StreamNet/<Version> VLC/3.0.20 LibVLC/3.0.20`) statt mit dem Browser-String `Mozilla/5.0 … Chrome/120`. Ursache: VOD läuft über den allgemeinen Player, dessen Standard ein Browser-User-Agent ist (sinnvoll für Addon- und Debrid-Streams, die bleiben unverändert). Ein eigener User-Agent aus den Einstellungen hat weiterhin Vorrang. Kompiliert; nicht gegen ein echtes Panel geprüft.
+- Android, Weiterschauen: Ein gestarteter VOD-Stream erscheint schon nach 1 Sekunde Wiedergabe in „Weiterschauen“ (Anzeigeschwelle vorher 10 Sekunden). Der Player speichert die erste Position erst ab Sekunde 1 und nicht mehr bei 0, damit dieser Versuch nicht das 60-Sekunden-Speicherfenster verbraucht. Unit-Tests laufen; nicht auf einem Gerät geprüft.
 ## [Backend 1.0.077] - 2026-11-30
 
 - Admin-Panel, Account „Wiedergabe“ (vorher „Verlauf“): Der Block „Verlauf“ ist entfernt. Er zeigte die Tabelle `watch_history`, also den Fortschritts-Stand angefangener Titel (inklusive Resten mit 0 %), nicht fertig gesehene Titel: Beim Fertigsehen löscht die App den Eintrag dort. Das war irreführend und doppelte „Weiterschauen“. Stattdessen zeigt der neue Block „Gesehen“ pro Profil, wie viele Filme und Folgen als gesehen markiert sind. Mehr geht nicht, weil die App nur ID-Markierungen ohne Titel und Datum in den Cloud-Snapshot schreibt (die Tabelle `watch_state` bleibt im Cloud-Modus leer, der Schreibweg der App ist dort abgeschaltet). Die Admin-API `/admin-api/accounts/:id/watch-history` bleibt bestehen, wird vom Panel aber nicht mehr aufgerufen.

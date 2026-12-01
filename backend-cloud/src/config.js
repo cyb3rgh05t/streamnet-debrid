@@ -15,4 +15,6 @@ export const config = {
   emailFrom:
     process.env.EMAIL_FROM?.trim() || "StreamNet Cloud <noreply@example.com>",
   passwordResetTtlMinutes: Number(process.env.PASSWORD_RESET_TTL_MINUTES || 30),
+  // Optional: titles and posters for the admin panel's "recently watched" lists. Without it only the counts show.
+  tmdbApiKey: process.env.TMDB_API_KEY?.trim() || "",
 };
