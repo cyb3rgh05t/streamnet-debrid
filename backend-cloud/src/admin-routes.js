@@ -12,6 +12,7 @@ import { deleteAccountData } from "./account-deletion.js";
 import { registerCatalogConfigRoutes } from "./catalog-config.js";
 import { profileSettingGroups, normalizeAppSettings } from "./profile-settings-catalog.js";
 import { appSettingDefaultsId, readAppSettingDefaults } from "./app-setting-defaults.js";
+import { readSyncHealth } from "./sync-health.js";
 import {
   applyAdminSnapshotMutation,
   adminGlobalInventory,
@@ -749,6 +750,12 @@ export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLo
       [Number(days)],
     );
     return { timezone: "UTC", days: result.rows };
+  });
+
+  app.get("/admin-api/sync-health", async (request, reply) => {
+    reply.header("Cache-Control", "no-store");
+    await authenticatedAdmin(request, pool, jwtKey);
+    return readSyncHealth(pool);
   });
 
   app.get("/admin-api/overview", async (request, reply) => {

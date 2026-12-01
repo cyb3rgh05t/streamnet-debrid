@@ -604,6 +604,31 @@ button.metric {
   font-size: 11px;
   line-height: 1.6;
 }
+/* Sync health: the wide table must scroll inside its panel instead of widening the whole dashboard */
+.sync-health-panel {
+  min-width: 0;
+}
+.sync-health-panel .dashboard-facts {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 6px 28px;
+  margin-bottom: 16px;
+}
+.sync-health-panel .dashboard-facts > div {
+  border-bottom: 0;
+  padding: 6px 0;
+}
+.sync-health-panel #sync-health-status {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.sync-health-panel #sync-health-status:empty {
+  display: none;
+}
+.sync-health-panel td:nth-child(8) {
+  min-width: 220px;
+  white-space: normal;
+}
 .device-history-actions {
   display: flex;
   flex-wrap: wrap;

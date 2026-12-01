@@ -830,7 +830,82 @@ async function loadDashboard() {
     hour: "2-digit",
     minute: "2-digit",
   }).format(new Date());
-  await Promise.all([loadLiveVersions(), loadDeviceActivity()]);
+  await Promise.all([loadLiveVersions(), loadDeviceActivity(), loadSyncHealth()]);
+}
+
+// Which accounts push the most; the data comes from the push log, so it starts with migration 015/016.
+async function loadSyncHealth() {
+  const status = byId("sync-health-status");
+  const facts = byId("sync-health-facts");
+  const table = byId("sync-health-table");
+  const token = state.token;
+  let health;
+  try {
+    health = await api("/admin-api/sync-health");
+  } catch (error) {
+    if (token !== state.token) return;
+    facts.replaceChildren();
+    table.classList.add("hidden");
+    status.textContent = `Sync-Gesundheit konnte nicht geladen werden: ${error.message}`;
+    return;
+  }
+  if (token !== state.token) return;
+  facts.replaceChildren();
+  byId("sync-health-body").replaceChildren();
+  if (!health.available) {
+    table.classList.add("hidden");
+    status.textContent = "Noch keine Messdaten: Die Migrationen 015 und 016 (Push-Log) müssen auf dem Server gelaufen sein.";
+    return;
+  }
+  status.textContent = health.demo ? "Demo-Daten · simulierte Pushes" : "";
+  const { totals } = health;
+  const percent = (value) => `${(value * 100).toLocaleString("de-DE", { maximumFractionDigits: 0 })} %`;
+  renderDashboardFacts("sync-health-facts", [
+    ["Pushes", totals.pushes],
+    ["Davon ohne Änderung", totals.pushes ? `${totals.unchanged.toLocaleString("de-DE")} (${percent(totals.unchanged / totals.pushes)})` : 0],
+    ["Konflikte (409)", totals.conflicts],
+    ["Upload gesamt", formatBytes(totals.bytes)],
+    ["Accounts mit Pushes", totals.accounts],
+    ["Anteil der 10 häufigsten Accounts", totals.pushes ? percent(totals.topShare) : "—"],
+  ]);
+  const levels = {
+    ok: ["normal", "count-badge is-ok"],
+    high: ["hoch", "changed-badge"],
+    flood: ["sehr hoch", "count-badge is-danger"],
+  };
+  const rows = health.accounts.map((account) => {
+    const row = document.createElement("tr");
+    const [levelLabel, levelClass] = levels[account.level] ?? levels.ok;
+    const badge = document.createElement("span");
+    badge.className = levelClass;
+    badge.textContent = levelLabel;
+    const level = document.createElement("td");
+    level.append(badge);
+    const devices = [...account.appVersions];
+    if (account.withoutDevice) devices.push(`${account.withoutDevice.toLocaleString("de-DE")} Pushes ohne Geräte-Id`);
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "text-button";
+    open.textContent = "Öffnen";
+    open.addEventListener("click", () => void openAccount(account.accountId));
+    const action = document.createElement("td");
+    action.append(open);
+    row.append(
+      textCell(account.email || account.accountId),
+      level,
+      textCell(account.pushes.toLocaleString("de-DE")),
+      textCell(account.peakPerHour.toLocaleString("de-DE")),
+      textCell(account.unchanged.toLocaleString("de-DE")),
+      textCell(account.conflicts.toLocaleString("de-DE")),
+      textCell(formatBytes(account.bytes)),
+      textCell(devices.join(" · ") || "—"),
+      action,
+    );
+    return row;
+  });
+  byId("sync-health-body").replaceChildren(...rows);
+  table.classList.toggle("hidden", rows.length === 0);
+  if (!rows.length) status.textContent = "In den letzten 24 Stunden gab es keine Pushes.";
 }
 
 let deviceActivityDays = 7;

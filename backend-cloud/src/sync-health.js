@@ -1,0 +1,121 @@
+// Cloud sync traffic of the last day for the admin dashboard: how many snapshot pushes there were, which accounts
+// push the most and from which app versions. Reads the push log (migrations 015/016); nothing is stored here.
+export const syncHealthWindowHours = 24;
+
+// Rule-of-thumb levels for the busiest hour of an account. An account that is just in use pushes a few times an
+// hour; 40 is one push every 90 seconds, 120 one every 30 seconds. They flag accounts worth a look, they do not
+// prove a fault.
+export const pushRateLevels = Object.freeze({ high: 40, flood: 120 });
+
+export function classifyPushRate(peakPerHour) {
+  if (peakPerHour >= pushRateLevels.flood) return "flood";
+  if (peakPerHour >= pushRateLevels.high) return "high";
+  return "ok";
+}
+
+const recentDeviceDays = 14;
+const maxAppVersions = 4;
+
+/** "android tv 2.6.031"-style labels of the devices an account used lately, newest first, without repeats. */
+export function summarizeDevices(rows) {
+  const cutoff = Date.now() - recentDeviceDays * 86_400_000;
+  const labels = [];
+  for (const row of [...rows].sort((a, b) => new Date(b.last_seen) - new Date(a.last_seen))) {
+    if (!(new Date(row.last_seen).getTime() >= cutoff)) continue;
+    const label = [row.platform, row.device_type, row.app_version || "?"].filter(Boolean).join(" ");
+    if (!labels.includes(label)) labels.push(label);
+  }
+  return labels.slice(0, maxAppVersions);
+}
+
+const totalsSql = `
+  select count(*)::int as pushes,
+         count(*) filter (where outcome = 'accepted')::int as accepted,
+         count(*) filter (where outcome = 'unchanged')::int as unchanged,
+         count(*) filter (where outcome = 'conflict')::int as conflicts,
+         coalesce(sum(payload_bytes), 0)::bigint as bytes,
+         count(distinct account_id)::int as accounts
+    from sync_push_log
+   where created_at > now() - interval '${syncHealthWindowHours} hours'`;
+
+const topSql = `
+  with per_hour as (
+    select account_id, date_trunc('hour', created_at) as hour, count(*)::int as pushes
+      from sync_push_log
+     where created_at > now() - interval '${syncHealthWindowHours} hours'
+     group by 1, 2
+  ), per_account as (
+    select account_id,
+           count(*)::int as pushes,
+           count(*) filter (where outcome = 'unchanged')::int as unchanged,
+           count(*) filter (where outcome = 'conflict')::int as conflicts,
+           coalesce(sum(payload_bytes), 0)::bigint as bytes,
+           count(distinct source_device_id)::int as devices,
+           count(*) filter (where source_device_id is null)::int as without_device
+      from sync_push_log
+     where created_at > now() - interval '${syncHealthWindowHours} hours'
+     group by account_id
+  )
+  select per_account.*, accounts.email,
+         (select max(pushes) from per_hour where per_hour.account_id = per_account.account_id) as peak_hour
+    from per_account
+    join accounts on accounts.id = per_account.account_id
+   order by per_account.pushes desc
+   limit 10`;
+
+const devicesSql = `
+  select account_id, platform, device_type, app_version, last_seen
+    from device_presence
+   where account_id = any($1::uuid[])`;
+
+export async function readSyncHealth(pool) {
+  let totals;
+  let top;
+  try {
+    [totals, top] = await Promise.all([pool.query(totalsSql), pool.query(topSql)]);
+  } catch (error) {
+    // 42P01: no push log yet (migration 015); 42703: no device column yet (migration 016).
+    if (error?.code === "42P01" || error?.code === "42703") {
+      return { available: false, windowHours: syncHealthWindowHours };
+    }
+    throw error;
+  }
+  const devices = top.rows.length
+    ? await pool.query(devicesSql, [top.rows.map((row) => row.account_id)])
+    : { rows: [] };
+  const summary = totals.rows[0] ?? {};
+  const number = (value) => Number(value ?? 0);
+  const accounts = top.rows.map((row) => {
+    const peakPerHour = number(row.peak_hour);
+    return {
+      accountId: row.account_id,
+      email: row.email,
+      pushes: number(row.pushes),
+      peakPerHour,
+      unchanged: number(row.unchanged),
+      conflicts: number(row.conflicts),
+      bytes: number(row.bytes),
+      devices: number(row.devices),
+      withoutDevice: number(row.without_device),
+      appVersions: summarizeDevices(devices.rows.filter((device) => device.account_id === row.account_id)),
+      level: classifyPushRate(peakPerHour),
+    };
+  });
+  const totalPushes = number(summary.pushes);
+  const topPushes = accounts.reduce((sum, account) => sum + account.pushes, 0);
+  return {
+    available: true,
+    windowHours: syncHealthWindowHours,
+    thresholds: pushRateLevels,
+    totals: {
+      pushes: totalPushes,
+      accepted: number(summary.accepted),
+      unchanged: number(summary.unchanged),
+      conflicts: number(summary.conflicts),
+      bytes: number(summary.bytes),
+      accounts: number(summary.accounts),
+      topShare: totalPushes ? topPushes / totalPushes : 0,
+    },
+    accounts,
+  };
+}

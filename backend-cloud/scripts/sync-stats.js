@@ -1,6 +1,7 @@
 // Read-only measurement for the sync redesign: how big the per-account snapshots are, which sections make
 // them big, and how large the row tables already are. Prints sizes and counts only, never content or emails.
 //   docker compose exec streamnet-backend node scripts/sync-stats.js
+import { gzipSync } from "node:zlib";
 import pg from "pg";
 import { config } from "../src/config.js";
 
@@ -37,6 +38,28 @@ try {
   )).rows;
   console.log("\nGrößte Abschnitte im Snapshot (Summe über alle Accounts):");
   for (const row of sections) console.log(`  ${row.key.padEnd(40)} ${kb(row.bytes).padStart(12)}  (${row.accounts} Accounts)`);
+
+  // What gzip would do to a push body: each stored snapshot compressed the way an upload would be (compact JSON,
+  // default level). It decides whether compressing uploads is worth building. Sizes only.
+  const compressed = [];
+  let rawTotal = 0;
+  let gzipTotal = 0;
+  for (const row of (await pool.query("select payload from account_sync_snapshots")).rows) {
+    const body = Buffer.from(JSON.stringify(row.payload));
+    const gz = gzipSync(body).length;
+    compressed.push({ raw: body.length, gz, ratio: gz / body.length });
+    rawTotal += body.length;
+    gzipTotal += gz;
+  }
+  if (compressed.length) {
+    const gzSizes = compressed.map((item) => item.gz).sort((a, b) => a - b);
+    const ratios = compressed.map((item) => item.ratio).sort((a, b) => a - b);
+    const pctText = (value) => `${(value * 100).toFixed(0)} %`;
+    console.log("\nKompression der Snapshots (gzip, wie ein Push-Body):");
+    console.log(`  Größe nach gzip  Median ${kb(pct(gzSizes, 0.5))} · p90 ${kb(pct(gzSizes, 0.9))} · max ${kb(gzSizes.at(-1))}`);
+    console.log(`  Anteil der Originalgröße  Median ${pctText(pct(ratios, 0.5))} · bester ${pctText(ratios[0])} · schlechtester ${pctText(ratios.at(-1))}`);
+    console.log(`  Gesamt ${kb(rawTotal)} → ${kb(gzipTotal)} (${pctText(gzipTotal / rawTotal)})`);
+  }
 
   const tables = [
     ["watch_history", "account_id"],
@@ -93,14 +116,19 @@ try {
     // Accounts that push far more often than the rest. Short ids only, no emails or content.
     // The device columns stay empty until migration 016 ran and devices send their id.
     const top = (await pool.query(
-      `select left(account_id::text, 8) as id,
+      `with per_hour as (
+         select account_id, date_trunc('hour', created_at) as hour, count(*)::int as pushes
+           from sync_push_log where created_at > now() - interval '24 hours' group by 1, 2
+       )
+       select left(account_id::text, 8) as id,
               count(*) as pushes,
               count(*) filter (where outcome = 'conflict') as conflicts,
               count(*) filter (where outcome = 'unchanged') as unchanged,
               count(distinct source_device_id) as devices,
               coalesce(sum(payload_bytes), 0) as bytes,
               min(created_at) as first_at,
-              max(created_at) as last_at
+              max(created_at) as last_at,
+              (select max(pushes) from per_hour where per_hour.account_id = sync_push_log.account_id) as peak_hour
          from sync_push_log
         where created_at > now() - interval '24 hours'
         group by account_id
@@ -109,13 +137,11 @@ try {
     ).catch((error) => (error.code === "42703" ? { rows: [] } : Promise.reject(error)))).rows;
     if (top.length) {
       console.log("\nAuffällige Accounts, letzte 24 Stunden (nach Anzahl Pushes):");
-      console.log("  ID        Pushes  pro Std.  409  leer  Geräte  Upload        erster → letzter Push (UTC)");
+      console.log("  ID        Pushes  Spitze/Std.  409  leer  Geräte  Upload        erster → letzter Push (UTC)");
       for (const row of top) {
-        const spanHours = Math.max((new Date(row.last_at) - new Date(row.first_at)) / 3_600_000, 1);
-        const perHour = Number(row.pushes) / spanHours;
         const time = (value) => new Date(value).toISOString().slice(11, 16);
         console.log(
-          `  ${row.id}  ${String(row.pushes).padStart(6)}  ${perHour.toFixed(1).padStart(8)}  ` +
+          `  ${row.id}  ${String(row.pushes).padStart(6)}  ${String(row.peak_hour).padStart(11)}  ` +
           `${String(row.conflicts).padStart(3)}  ${String(row.unchanged).padStart(4)}  ${String(row.devices).padStart(6)}  ` +
           `${kb(row.bytes).padStart(10)}   ${time(row.first_at)} → ${time(row.last_at)}`,
         );

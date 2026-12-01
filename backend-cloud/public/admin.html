@@ -367,6 +367,40 @@
               </p>
             </section>
           </div>
+          <section class="version-panel sync-health-panel" aria-labelledby="sync-health-title">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">CLOUD-SYNC</p>
+                <h2 id="sync-health-title">Sync-Gesundheit · letzte 24 Stunden</h2>
+              </div>
+            </div>
+            <p id="sync-health-status" role="status"></p>
+            <dl id="sync-health-facts" class="dashboard-facts"></dl>
+            <div id="sync-health-table" class="table-wrap hidden">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Account</th>
+                    <th>Einstufung</th>
+                    <th>Pushes</th>
+                    <th>Spitze / Std.</th>
+                    <th>Ohne Änderung</th>
+                    <th>Konflikte</th>
+                    <th>Upload</th>
+                    <th>Geräte (zuletzt 14 Tage)</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="sync-health-body"></tbody>
+              </table>
+            </div>
+            <p class="dashboard-note">
+              Ein Push lädt den ganzen Snapshot hoch und weckt die anderen Geräte des Accounts. „Spitze / Std.“ ist
+              die größte Zahl Pushes in einer vollen Stunde; ab 40 gilt „hoch“, ab 120 „sehr hoch“. Das sind
+              Richtwerte, kein Beleg für einen Fehler. „Ohne Geräte-Id“ stammt vom Web-Player oder einer sehr
+              alten App.
+            </p>
+          </section>
           <div class="dashboard-detail-grid dashboard-activity-grid">
             <section
               class="version-panel"
