@@ -231,6 +231,23 @@ function textCell(value, className) {
   return cell;
 }
 
+// A table row that opens an account, like the rows of the account list: click, or Enter / Space on the focused row.
+// The look (pointer, hover, focus ring) comes from the tbody tr[data-account-id] rules in admin.css.
+function makeAccountRow(row, accountId) {
+  row.dataset.accountId = accountId;
+  row.tabIndex = 0;
+  const open = () => openAccount(accountId).catch((error) => showToast(error.message, true));
+  row.addEventListener("click", open);
+  row.addEventListener("keydown", (event) => {
+    if (event.target !== row) return;
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      open();
+    }
+  });
+  return row;
+}
+
 function formatDate(value) {
   if (!value) return "—";
   return new Intl.DateTimeFormat("de-DE", {
@@ -940,15 +957,8 @@ async function renderSyncHealth(ids, onlyConspicuous) {
     if (!devices.hasChildNodes()) devices.textContent = "—";
     const devicesCell = document.createElement("td");
     devicesCell.append(devices);
-    const open = document.createElement("button");
-    open.type = "button";
-    open.className = "text-button";
-    open.textContent = "Öffnen";
-    open.addEventListener("click", () => openAccount(account.accountId).catch((error) => showToast(error.message, true)));
-    const action = document.createElement("td");
-    action.append(open);
     row.append(
-      textCell(account.email || account.accountId),
+      textCell(account.email || account.accountId, "account-primary"),
       level,
       textCell(account.pushes.toLocaleString("de-DE")),
       textCell(account.peakPerHour.toLocaleString("de-DE")),
@@ -956,9 +966,8 @@ async function renderSyncHealth(ids, onlyConspicuous) {
       textCell(account.conflicts.toLocaleString("de-DE")),
       textCell(formatBytes(account.bytes)),
       devicesCell,
-      action,
     );
-    return row;
+    return makeAccountRow(row, account.accountId);
   });
   byId(ids.body).replaceChildren(...rows);
   table.classList.toggle("hidden", rows.length === 0);
@@ -1044,36 +1053,24 @@ function renderVersionStatusTables() {
     noneTable.classList.add("hidden");
     return;
   }
-  const openButton = (accountId) => {
-    const open = document.createElement("button");
-    open.type = "button";
-    open.className = "text-button";
-    open.textContent = "Öffnen";
-    open.addEventListener("click", () => openAccount(accountId).catch((error) => showToast(error.message, true)));
-    const cell = document.createElement("td");
-    cell.append(open);
-    return cell;
-  };
   const outdatedRows = data.accounts.map((account) => {
     const row = document.createElement("tr");
     const devices = document.createElement("td");
     devices.append(versionChipsFor(account.devices));
     row.append(
-      textCell(account.email || account.accountId),
+      textCell(account.email || account.accountId, "account-primary"),
       devices,
       textCell(formatDate(account.lastSeen)),
-      openButton(account.accountId),
     );
-    return row;
+    return makeAccountRow(row, account.accountId);
   });
   const noneRows = data.withoutDevice.map((account) => {
     const row = document.createElement("tr");
     row.append(
-      textCell(account.email || account.accountId),
+      textCell(account.email || account.accountId, "account-primary"),
       textCell(account.lastSync ? formatDate(account.lastSync) : "Nie synchronisiert"),
-      openButton(account.accountId),
     );
-    return row;
+    return makeAccountRow(row, account.accountId);
   });
   byId("version-outdated-body").replaceChildren(...outdatedRows);
   byId("version-none-body").replaceChildren(...noneRows);

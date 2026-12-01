@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.047] - 2026-12-01
+
+- Backend, Admin-Panel: In den Tabellen von Dashboard („Auffällige Syncs“), „Sync Stats“ und „Version Stats“ (beide Reiter) gibt es keine Spalte „Öffnen“ mehr. Stattdessen ist die ganze Zeile klickbar und öffnet den Account, genau wie in der Account-Liste: Hand-Cursor, Hervorhebung beim Überfahren, der Name wird beim Überfahren akzentfarben, und mit der Tastatur geht es per Tab und Enter oder Leertaste. Die E-Mail steht dafür fett wie in der Account-Liste.
+
 ## [Backend 2.6.046] - 2026-12-01
 
 - Backend, Admin-Panel: Im Account-Bereich „Wiedergabe“ stehen unter „Weiterschauen“ und „Gesehen“ keine Beschreibungstexte mehr, nur noch die Überschrift mit der Anzahl. Fehlt der `TMDB_API_KEY` im Backend, weist die Liste weiterhin selbst darauf hin.
