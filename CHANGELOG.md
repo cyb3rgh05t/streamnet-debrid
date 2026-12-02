@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.053] - 2026-12-02
+
+- Backend, Admin-Panel: Fix für den Account-Bereich „Danger Zone → Erweitert“. Die Rubrik **Wartung** (2.6.050) benutzte denselben CSS-Klassennamen `maintenance-actions` wie dieser Bereich und hat dessen Anordnung verschoben (Text und Knöpfe lagen nebeneinander und versetzt). Die neue Rubrik heißt jetzt `maint-actions`; beide Seiten sehen wieder aus wie vorher. Nach dem Update Strg+F5.
+
 ## [Backend 2.6.052] - 2026-12-02
 
 - Backend, Admin-Panel: Die Toasts erscheinen jetzt **oben rechts** statt unten rechts und haben einen **halbtransparenten Farbhintergrund** (grün, gelb, rot, grau) über einem leicht unscharfen Seitenhintergrund. Sie gleiten von rechts herein. Der Container steckt jetzt direkt in der Seite und nicht mehr im Dashboard, gilt also überall, auch auf dem Anmeldebildschirm.

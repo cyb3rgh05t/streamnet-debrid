@@ -2378,19 +2378,19 @@ pre {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
-.maintenance-actions {
+.maint-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
 }
-.maintenance-actions .button {
+.maint-actions .button {
   align-self: center;
 }
-.maintenance-actions .button:disabled {
+.maint-actions .button:disabled {
   cursor: not-allowed;
 }
-.maintenance-actions .dashboard-note {
+.maint-actions .dashboard-note {
   flex: 1 1 280px;
   margin: 0;
 }
