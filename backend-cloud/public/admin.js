@@ -585,6 +585,9 @@ function formatAuditOperation(operation) {
     catalog_overrides_save: "Default-Listen gespeichert",
     set_app_settings: "App-Einstellungen gesetzt",
     app_defaults_save: "App-Einstellungen: Default für neue Accounts gespeichert",
+    maintenance_run: "Wartung: Aufräumen",
+    maintenance_vacuum: "Wartung: VACUUM FULL",
+    maintenance_backup: "Wartung: Backup heruntergeladen",
   };
   const global = typeof operation === "string" && operation.startsWith("global_");
   const key = global ? operation.slice(7) : operation;
@@ -1193,13 +1196,13 @@ function renderVersionOverview(data, ids) {
       label: "Aktuelle Version",
       lines: ["android", "web"].map((name) => `${versionPlatformNames[name]} ${latest[name] ?? "—"}`),
     },
-    { label: `Aktive Geräte · ${data.windowDays} Tage`, value: number(totals.devices) },
+    { label: `In der Geräteliste · ${data.windowDays} Tage`, hint: "ohne entfernte Geräte", value: number(totals.devices) },
     { label: "Auf aktueller Version", value: number(totals.current), sub: share(totals.current), tone: "ok" },
     { label: "Veraltet", value: number(totals.outdated), sub: share(totals.outdated), tone: totals.outdated ? "warn" : "" },
     { label: "Accounts mit veralteten Geräten", value: number(totals.accountsOutdated), sub: `von ${number(totals.accounts)}`, tone: totals.accountsOutdated ? "warn" : "" },
     { label: "Version unbekannt", value: number(totals.unknown) },
     { label: "Neuer als das Release", value: number(totals.ahead) },
-    { label: `Über ${data.windowDays} Tage nicht gesehen`, value: number(totals.staleDevices) },
+    { label: `Über ${data.windowDays} Tage nicht gesehen`, hint: "noch in der Liste, aber still", value: number(totals.staleDevices) },
   ];
   for (const tile of tileData) {
     const node = document.createElement("div");
@@ -1207,6 +1210,12 @@ function renderVersionOverview(data, ids) {
     const label = document.createElement("span");
     label.className = "stat-tile-label";
     label.textContent = tile.label;
+    if (tile.hint) {
+      const hint = document.createElement("small");
+      hint.className = "stat-tile-hint";
+      hint.textContent = tile.hint;
+      label.append(hint);
+    }
     node.append(label);
     if (tile.lines) {
       const lines = document.createElement("div");
@@ -1311,7 +1320,8 @@ async function loadVersionStatus() {
     "Aktuell heißt: gleiche Version wie das veröffentlichte APK-Release beziehungsweise der laufende Web-Player; " +
     "Entwicklungs-Builds mit Zusatz wie „-debug“ zählen nach ihrer Versionsnummer. " +
     "„Ohne Geräte-Meldung“ sind Accounts, deren Geräte sich nie mit Live-Status gemeldet haben (zum Beispiel sehr alte App-Versionen); " +
-    "ihre Version ist unbekannt." +
+    "ihre Version ist unbekannt. " +
+    "„In der Geräteliste“ zählt nur Geräte, die jetzt in der Geräteliste stehen. Geräte, die entfernt wurden (Offline-Geräte entfernen, Wartung), fehlen hier, bis sie sich wieder melden; das Diagramm „Aktive Geräte pro Tag“ im Dashboard behält sie, deshalb ist dessen Zahl größer." +
     (data.accountsTruncated ? ` Angezeigt werden die ersten ${data.accounts.length} Accounts.` : "");
   if (versionStatusState.view === "none" && !totals.accountsWithoutDevice) versionStatusState.view = "outdated";
   renderVersionStatusTables();
@@ -1347,7 +1357,7 @@ async function loadDeviceActivity() {
       const column = document.createElement("div");
       column.className = "device-activity-column";
       column.tabIndex = 0;
-      column.title = `${label} (UTC): ${day.devices} aktive Geräte`;
+      column.title = `${label} (UTC): ${day.devices} ${day.devices === 1 ? "Gerät" : "Geräte"} an diesem Tag aktiv`;
       column.setAttribute("aria-label", column.title);
       const value = document.createElement("span");
       value.className = "device-activity-value";
@@ -1365,13 +1375,20 @@ async function loadDeviceActivity() {
       columns.push(column);
     });
     chart.replaceChildren(...columns);
-    renderDeviceMix(result.mix || []);
+    renderDeviceMix(result.mix || [], result.days.length);
+    const distinct = (result.mix || []).reduce((sum, row) => sum + row.devices, 0);
+    byId("device-activity-note").textContent = total
+      ? `Jeder Balken zählt die Geräte, die an diesem Tag aktiv waren; ein Gerät, das an mehreren Tagen läuft, steht in jedem dieser Balken (Summe der Balken: ${total.toLocaleString("de-DE")}). ` +
+        `Der Kreis rechts zählt jedes Gerät nur einmal im ganzen Zeitraum (${distinct.toLocaleString("de-DE")}). ` +
+        "Beides stammt aus dem Aktivitätsverlauf und enthält auch Geräte, die später aus der Geräteliste entfernt wurden. Der heutige Tag ist noch nicht vorbei."
+      : "";
   } catch (error) {
     if (request !== deviceActivityRequest || token !== state.token) return;
     chart.replaceChildren();
     byId("device-mix-donut").replaceChildren();
     byId("device-mix-legend").replaceChildren();
     byId("device-mix-note").textContent = "";
+    byId("device-activity-note").textContent = "";
     status.textContent = `Geräteaktivität konnte nicht geladen werden: ${error.message}`;
     showToast(error.message, "error");
   }
@@ -1387,7 +1404,7 @@ function deviceMixLabel(platform, deviceType) {
   return [name, type].filter(Boolean).join(" ");
 }
 
-function renderDeviceMix(rows) {
+function renderDeviceMix(rows, days) {
   const donut = byId("device-mix-donut");
   const legend = byId("device-mix-legend");
   const note = byId("device-mix-note");
@@ -1404,7 +1421,7 @@ function renderDeviceMix(rows) {
     note.textContent = "Noch keine Geräte im Zeitraum.";
     return;
   }
-  note.textContent = `${total.toLocaleString("de-DE")} verschiedene Geräte im gewählten Zeitraum.`;
+  note.textContent = `${total.toLocaleString("de-DE")} verschiedene Geräte in den letzten ${days} Tagen, jedes nur einmal gezählt.`;
   const ns = "http://www.w3.org/2000/svg";
   const radius = 15.915; // circumference 100, so dash lengths are percentages
   const svg = document.createElementNS(ns, "svg");
@@ -4673,6 +4690,478 @@ document.addEventListener("keydown", event => {
 });
 window.matchMedia("(max-width: 720px)").addEventListener("change", () => setMobileMenuOpen(false));
 
+// ---- Wartung -------------------------------------------------------------------------------------------------
+
+const maintenanceState = { data: null, dryRun: null, running: false, measuring: false };
+const maintenanceAutomaticLabels = {
+  logins: "Logins",
+  tvPairings: "TV-Kopplungen",
+  discordLogins: "Discord-Logins",
+  passwordResets: "Passwort-Reset-Tokens",
+};
+
+function maintenanceSelection() {
+  const steps = [];
+  const params = {};
+  document.querySelectorAll("#maintenance-steps [data-step]").forEach((box) => {
+    if (box.checked) steps.push(box.dataset.step);
+  });
+  document.querySelectorAll("#maintenance-steps [data-param]").forEach((input) => {
+    params[input.dataset.param] = Number(input.value);
+  });
+  return { steps, params };
+}
+
+// Only the parameters of the chosen steps matter: a changed period for accounts must not void a dry run that does not include them.
+function maintenanceSignature({ steps, params }) {
+  const used = (maintenanceState.data?.steps ?? []).filter((step) => steps.includes(step.key) && step.param).map((step) => step.param);
+  return JSON.stringify([[...steps].sort(), used.sort().map((name) => [name, params[name]])]);
+}
+
+function maintenanceConfirmation(steps) {
+  const dangerous = (maintenanceState.data?.steps ?? []).filter((step) => step.danger && steps.includes(step.key));
+  return dangerous.find((step) => step.key === "accounts")?.confirmation ?? dangerous[0]?.confirmation ?? null;
+}
+
+function updateMaintenanceButtons() {
+  const selection = maintenanceSelection();
+  const ready = maintenanceState.dryRun && maintenanceState.dryRun.signature === maintenanceSignature(selection);
+  byId("maintenance-dry-run").disabled = maintenanceState.running || !selection.steps.length;
+  byId("maintenance-apply").disabled = maintenanceState.running || !selection.steps.length || !ready;
+  const note = byId("maintenance-run-note");
+  if (!selection.steps.length) note.textContent = "Bitte mindestens einen Schritt wählen.";
+  else if (ready) note.textContent = "Der Probelauf stimmt mit der Auswahl überein. Jetzt kann ausgeführt werden.";
+  else note.textContent = "Der Probelauf ändert nichts und zeigt genau die Zahlen des echten Laufs. „Ausführen“ ist erst nach einem Probelauf mit denselben Einstellungen möglich.";
+}
+
+// One switch row of the maintenance page: the toggle, its title (with a "gefährlich" badge if asked for) and a description.
+function maintenanceSwitchRow({ dataName, key, label: titleText, description: text, checked, danger = false }) {
+  const label = document.createElement("label");
+  label.className = `maintenance-step${danger ? " is-danger" : ""}`;
+  const box = document.createElement("input");
+  box.type = "checkbox";
+  box.className = "rc-switch";
+  box.setAttribute("role", "switch");
+  box.dataset[dataName] = key;
+  box.checked = checked;
+  const body = document.createElement("span");
+  body.className = "maintenance-step-body";
+  const title = document.createElement("strong");
+  title.textContent = titleText;
+  if (danger) {
+    const badge = document.createElement("span");
+    badge.className = "count-badge is-danger";
+    badge.textContent = "gefährlich";
+    title.append(" ", badge);
+  }
+  const description = document.createElement("span");
+  description.className = "maintenance-step-description";
+  description.textContent = text;
+  body.append(title, description);
+  label.append(box, body);
+  return label;
+}
+
+function renderMaintenanceSteps(steps, defaults) {
+  const container = byId("maintenance-steps");
+  // The selection survives a refresh of the page data.
+  if (container.hasChildNodes()) return;
+  for (const step of steps) {
+    const label = maintenanceSwitchRow({
+      dataName: "step", key: step.key, label: step.label, description: step.description, checked: step.defaultOn, danger: step.danger,
+    });
+    if (step.param) {
+      const field = document.createElement("span");
+      field.className = "maintenance-step-param";
+      const input = document.createElement("input");
+      input.type = "number";
+      input.min = "1";
+      input.max = "3650";
+      input.step = "1";
+      input.value = String(defaults[step.param]);
+      input.dataset.param = step.param;
+      input.setAttribute("aria-label", `${step.label}: ${step.paramLabel}`);
+      const unit = document.createElement("span");
+      unit.textContent = step.paramLabel;
+      field.append(input, unit);
+      // The number sits inside the label; clicking it must not toggle the step.
+      field.addEventListener("click", (event) => event.stopPropagation());
+      label.append(field);
+    }
+    container.append(label);
+  }
+}
+
+function formatMaintenanceAutomatic(automatic) {
+  const lastRun = automatic.lastRun;
+  if (!automatic.enabled) return ["Aus (MAINTENANCE_ENABLED=false)", "Seit dem Start noch kein Lauf", "—"];
+  const interval = `An, alle ${Math.round(automatic.intervalMs / 3_600_000)} Stunden`;
+  if (!lastRun) return [interval, "Seit dem Start noch kein Lauf", automatic.nextRunAt ? formatDate(automatic.nextRunAt) : "—"];
+  let outcome;
+  if (lastRun.error) outcome = `Fehler: ${lastRun.error}`;
+  else {
+    const parts = Object.entries(lastRun.removed)
+      .filter(([, count]) => count > 0)
+      .map(([key, count]) => `${count.toLocaleString("de-DE")} ${maintenanceAutomaticLabels[key] ?? key}`);
+    outcome = parts.length ? `entfernt: ${parts.join(", ")}` : "nichts zu löschen";
+  }
+  return [interval, `${formatDate(lastRun.at)} · ${outcome}`, automatic.nextRunAt ? formatDate(automatic.nextRunAt) : "—"];
+}
+
+function maintenanceRunSummary(run) {
+  const details = run.details ?? {};
+  if (run.operation === "maintenance_vacuum") {
+    return `${details.table}: ${formatBytes(details.sizeBefore)} → ${details.sizeAfter == null ? "?" : formatBytes(details.sizeAfter)}`;
+  }
+  if (run.operation === "maintenance_backup") return formatBytes(details.sizeBytes);
+  const primary = {
+    sessions: (counts) => counts.rows,
+    pairing: (counts) => (counts.tvPairings ?? 0) + (counts.discordLogins ?? 0) + (counts.passwordResets ?? 0),
+    devices: (counts) => counts.presence,
+    events: (counts) => counts.rows,
+    orphans: (counts) => counts.accounts,
+    duplicates: (counts) => counts.logins,
+    accounts: (counts) => counts.deleted,
+  };
+  const labels = Object.fromEntries((maintenanceState.data?.steps ?? []).map((step) => [step.key, step.label]));
+  return Object.entries(details.results ?? {})
+    .map(([key, counts]) => (counts.error ? `${labels[key] ?? key}: Fehler` : `${labels[key] ?? key}: ${Number(primary[key]?.(counts) ?? 0).toLocaleString("de-DE")}`))
+    .join(" · ") || "—";
+}
+
+function renderMaintenance(data) {
+  maintenanceState.data = data;
+  const [automatic, lastRun, nextRun] = formatMaintenanceAutomatic(data.automatic);
+  renderDashboardFacts("maintenance-facts", [
+    ["Größe der Datenbank", formatBytes(data.database.sizeBytes)],
+    ["Automatische Wartung", automatic],
+    ["Letzter automatischer Lauf", lastRun],
+    ["Nächster automatischer Lauf", nextRun],
+    ["Backup-Werkzeug", data.backup.available ? data.backup.version : "nicht vorhanden"],
+  ]);
+  const backupButton = byId("maintenance-backup-button");
+  backupButton.disabled = !data.backup.available;
+  byId("maintenance-backup-note").textContent = data.backup.available
+    ? "Lädt die ganze Datenbank als Datei herunter (Format wie pg_dump --format=custom). Sie enthält alle Daten, auch Passwort-Hashes und Logins: sicher aufbewahren. Vor jedem „Ausführen“ ein Backup zu machen ist eine gute Idee."
+    : "pg_dump ist in diesem Backend-Image nicht vorhanden. Bitte das Image aktualisieren oder das Backup per Befehl auf dem Server erstellen (siehe MAINTENANCE.md).";
+  renderMaintenanceSteps(data.steps, data.defaults);
+  renderMeasureSteps(data.measurements ?? []);
+
+  const tables = data.database.tables.map((table) => {
+    const row = document.createElement("tr");
+    const action = document.createElement("td");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "button secondary maintenance-vacuum";
+    button.textContent = "VACUUM FULL";
+    button.addEventListener("click", () => vacuumTable(table, button));
+    action.append(button);
+    row.append(textCell(table.name, "account-primary"), textCell(table.rows.toLocaleString("de-DE")), textCell(formatBytes(table.sizeBytes)), action);
+    return row;
+  });
+  byId("maintenance-tables").replaceChildren(...tables);
+
+  const runs = data.runs.map((run) => {
+    const row = document.createElement("tr");
+    row.append(
+      textCell(formatDate(run.created_at)),
+      textCell(run.admin_email),
+      textCell(formatAuditOperation(run.operation)),
+      textCell(maintenanceRunSummary(run)),
+    );
+    return row;
+  });
+  byId("maintenance-runs").replaceChildren(...runs);
+  byId("maintenance-runs-wrap").classList.toggle("hidden", runs.length === 0);
+  byId("maintenance-runs-empty").classList.toggle("hidden", runs.length !== 0);
+  updateMaintenanceButtons();
+}
+
+async function loadMaintenance() {
+  const token = state.token;
+  const status = byId("maintenance-status");
+  try {
+    const data = await api("/admin-api/maintenance");
+    if (token !== state.token) return;
+    status.textContent = data.demo ? "Demo-Daten · es wird nichts verändert" : "";
+    renderMaintenance(data);
+  } catch (error) {
+    if (token !== state.token) return;
+    status.textContent = `Wartung konnte nicht geladen werden: ${error.message}`;
+  }
+}
+
+function maintenanceFactsList(facts) {
+  const list = document.createElement("dl");
+  list.className = "dashboard-facts";
+  for (const fact of facts) {
+    const row = document.createElement("div");
+    const term = document.createElement("dt");
+    term.textContent = fact.label;
+    const value = document.createElement("dd");
+    value.textContent = fact.text;
+    row.append(term, value);
+    list.append(row);
+  }
+  return list;
+}
+
+function renderMaintenanceResults(outcome) {
+  const container = byId("maintenance-results");
+  const heading = document.createElement("p");
+  heading.className = `maintenance-results-heading${outcome.apply ? " is-applied" : ""}`;
+  heading.textContent = outcome.apply ? "Ausgeführt – die Änderungen sind gespeichert." : "Probelauf – es wurde nichts verändert.";
+  const items = outcome.results.map((result) => {
+    const article = document.createElement("article");
+    article.className = `maintenance-result${result.ok ? "" : " is-error"}`;
+    const title = document.createElement("h3");
+    title.textContent = result.title;
+    article.append(title);
+    if (!result.ok) {
+      const error = document.createElement("p");
+      error.className = "maintenance-result-error";
+      error.textContent = `Fehler: ${result.error} (dieser Schritt wurde zurückgenommen)`;
+      article.append(error);
+      return article;
+    }
+    if (result.facts.length) article.append(maintenanceFactsList(result.facts));
+    for (const note of result.notes) {
+      const line = document.createElement("p");
+      line.className = "dashboard-note";
+      line.textContent = note;
+      article.append(line);
+    }
+    if (result.hint && !outcome.apply) {
+      const line = document.createElement("p");
+      line.className = "dashboard-note";
+      line.textContent = result.hint;
+      article.append(line);
+    }
+    return article;
+  });
+  container.replaceChildren(heading, ...items);
+}
+
+async function runMaintenance(apply) {
+  const selection = maintenanceSelection();
+  if (!selection.steps.length || maintenanceState.running) return;
+  const signature = maintenanceSignature(selection);
+  const button = byId(apply ? "maintenance-apply" : "maintenance-dry-run");
+  let confirmation;
+  if (apply) {
+    const labels = (maintenanceState.data?.steps ?? []).filter((step) => selection.steps.includes(step.key)).map((step) => step.label);
+    const needed = maintenanceConfirmation(selection.steps);
+    const message = `Folgende Schritte werden jetzt wirklich ausgeführt: ${labels.join(", ")}. Die Zahlen stehen im Probelauf. Ein Backup vorher ist empfehlenswert.`;
+    if (needed) {
+      confirmation = await openAdminDialog({
+        title: "Wartung ausführen",
+        eyebrow: "GEFÄHRLICH",
+        message,
+        inputLabel: `Zur Bestätigung „${needed}“ eintippen`,
+        placeholder: needed,
+        requiredText: needed,
+        requiredTextError: `Bitte genau „${needed}“ eintippen.`,
+        confirmLabel: "Ausführen",
+        danger: true,
+      });
+      if (!confirmation) return;
+    } else if (!(await confirmAction({ title: "Wartung ausführen", eyebrow: "BESTÄTIGUNG", message, confirmLabel: "Ausführen" }))) {
+      return;
+    }
+  }
+  maintenanceState.running = true;
+  updateMaintenanceButtons();
+  setButtonBusy(button, true, apply ? "Wird ausgeführt…" : "Probelauf läuft…");
+  try {
+    const outcome = await api("/admin-api/maintenance/run", {
+      method: "POST",
+      body: JSON.stringify({ ...selection, apply, confirmation }),
+    });
+    renderMaintenanceResults(outcome);
+    if (apply) {
+      maintenanceState.dryRun = null;
+      showToast(outcome.failed ? "Wartung ausgeführt, aber mindestens ein Schritt ist fehlgeschlagen." : "Wartung ausgeführt.", outcome.failed ? "warning" : "success");
+      await loadMaintenance();
+    } else {
+      maintenanceState.dryRun = { signature, outcome };
+      showToast(outcome.failed ? "Probelauf fertig, mindestens ein Schritt ist fehlgeschlagen." : "Probelauf fertig. Es wurde nichts verändert.", outcome.failed ? "warning" : "info");
+    }
+  } catch (error) {
+    showApiError(error);
+  } finally {
+    maintenanceState.running = false;
+    setButtonBusy(button, false);
+    updateMaintenanceButtons();
+  }
+}
+
+async function vacuumTable(table, button) {
+  const confirmed = await confirmAction({
+    title: `VACUUM FULL ${table.name}`,
+    eyebrow: "WARTUNG",
+    message: `Die Tabelle „${table.name}“ (${formatBytes(table.sizeBytes)}) wird neu geschrieben und für die Dauer gesperrt. Anfragen, die sie brauchen, warten so lange. Es wird kurz Platz in der Größe der Tabelle gebraucht.`,
+    confirmLabel: "VACUUM FULL starten",
+    danger: true,
+  });
+  if (!confirmed) return;
+  setButtonBusy(button, true, "Läuft…");
+  try {
+    const result = await api("/admin-api/maintenance/vacuum", { method: "POST", body: JSON.stringify({ table: table.name }) });
+    showToast(`${result.table}: ${formatBytes(result.sizeBefore)} → ${formatBytes(result.sizeAfter)}`);
+    await loadMaintenance();
+  } catch (error) {
+    showApiError(error);
+  } finally {
+    setButtonBusy(button, false);
+  }
+}
+
+async function downloadBackup() {
+  const confirmed = await confirmAction({
+    title: "Backup herunterladen",
+    eyebrow: "WARTUNG",
+    message: "Das Backup enthält alle Daten der Datenbank, auch Passwort-Hashes und Logins. Bitte sicher aufbewahren und nicht weitergeben. Das Erstellen dauert je nach Größe einige Sekunden.",
+    confirmLabel: "Backup erstellen",
+  });
+  if (!confirmed) return;
+  const button = byId("maintenance-backup-button");
+  setButtonBusy(button, true, "Backup wird erstellt…");
+  try {
+    // A file download, so this cannot use api(), which expects JSON.
+    const response = await fetch("/admin-api/maintenance/backup", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${state.token}` },
+      body: "{}",
+    });
+    if (response.status === 401) {
+      logout();
+      throw new Error("Admin-Sitzung abgelaufen");
+    }
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      throw Object.assign(new Error(body.error || `HTTP ${response.status}`), { status: response.status });
+    }
+    const blob = await response.blob();
+    const name = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") || "")?.[1] || "streamnet-backup.dump";
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = name;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    showToast(`Backup „${name}“ heruntergeladen (${formatBytes(blob.size)}).`);
+    await loadMaintenance();
+  } catch (error) {
+    showApiError(error);
+  } finally {
+    setButtonBusy(button, false);
+  }
+}
+
+function measureSelection() {
+  return [...document.querySelectorAll("#maintenance-measure-steps [data-measure]")].filter((box) => box.checked).map((box) => box.dataset.measure);
+}
+
+function updateMeasureButton() {
+  const none = !measureSelection().length;
+  byId("maintenance-measure-run").disabled = maintenanceState.measuring || none;
+  byId("maintenance-measure-note").textContent = none ? "Bitte mindestens eine Messung wählen." : "";
+}
+
+function renderMeasureSteps(measurements) {
+  const container = byId("maintenance-measure-steps");
+  if (container.hasChildNodes()) return;
+  for (const entry of measurements) {
+    container.append(maintenanceSwitchRow({ dataName: "measure", key: entry.key, label: entry.label, description: entry.description, checked: true }));
+  }
+  updateMeasureButton();
+}
+
+function renderMeasureResults(outcome) {
+  const heading = document.createElement("p");
+  heading.className = "maintenance-results-heading";
+  heading.textContent = `Gemessen am ${formatDate(outcome.generatedAt)}. Es wurde nichts verändert.`;
+  const items = outcome.results.map((result) => {
+    const article = document.createElement("article");
+    article.className = `maintenance-result${result.error ? " is-error" : ""}`;
+    const title = document.createElement("h3");
+    title.textContent = result.title;
+    article.append(title);
+    if (result.error) {
+      const error = document.createElement("p");
+      error.className = "maintenance-result-error";
+      error.textContent = `Fehler: ${result.error}`;
+      article.append(error);
+      return article;
+    }
+    if (result.facts.length) article.append(maintenanceFactsList(result.facts));
+    for (const note of result.notes) {
+      const line = document.createElement("p");
+      line.className = "dashboard-note";
+      line.textContent = note;
+      article.append(line);
+    }
+    for (const entry of result.tables) {
+      const caption = document.createElement("p");
+      caption.className = "maintenance-table-title";
+      caption.textContent = entry.title;
+      const wrap = document.createElement("div");
+      wrap.className = "table-wrap";
+      const table = document.createElement("table");
+      const head = document.createElement("tr");
+      for (const column of entry.columns) {
+        const cell = document.createElement("th");
+        cell.textContent = column;
+        head.append(cell);
+      }
+      const thead = document.createElement("thead");
+      thead.append(head);
+      const tbody = document.createElement("tbody");
+      for (const cells of entry.rows) {
+        const row = document.createElement("tr");
+        cells.forEach((cell, index) => row.append(textCell(cell, index === 0 ? "account-primary" : "")));
+        tbody.append(row);
+      }
+      table.append(thead, tbody);
+      wrap.append(table);
+      article.append(caption, wrap);
+    }
+    return article;
+  });
+  byId("maintenance-measure-results").replaceChildren(heading, ...items);
+}
+
+async function runMeasurement() {
+  const sections = measureSelection();
+  if (!sections.length || maintenanceState.measuring) return;
+  const button = byId("maintenance-measure-run");
+  maintenanceState.measuring = true;
+  updateMeasureButton();
+  setButtonBusy(button, true, "Wird gemessen…");
+  try {
+    const outcome = await api("/admin-api/maintenance/measure", { method: "POST", body: JSON.stringify({ sections }) });
+    renderMeasureResults(outcome);
+    const failed = outcome.results.filter((result) => result.error).length;
+    showToast(failed ? `Messung fertig, ${failed} Teil${failed === 1 ? "" : "e"} fehlgeschlagen.` : "Messung fertig.", failed ? "warning" : "success");
+  } catch (error) {
+    showApiError(error);
+  } finally {
+    maintenanceState.measuring = false;
+    setButtonBusy(button, false);
+    updateMeasureButton();
+  }
+}
+
+byId("maintenance-steps").addEventListener("input", updateMaintenanceButtons);
+byId("maintenance-steps").addEventListener("change", updateMaintenanceButtons);
+byId("maintenance-dry-run").addEventListener("click", () => runMaintenance(false));
+byId("maintenance-apply").addEventListener("click", () => runMaintenance(true));
+byId("maintenance-backup-button").addEventListener("click", downloadBackup);
+byId("maintenance-measure-steps").addEventListener("change", updateMeasureButton);
+byId("maintenance-measure-run").addEventListener("click", runMeasurement);
+
 function selectView(view) {
   if (byId("mobile-menu-toggle").getAttribute("aria-expanded") === "true") {
     byId("mobile-menu-toggle").focus();
@@ -4694,11 +5183,13 @@ function selectView(view) {
   byId("audits-view").classList.toggle("hidden", view !== "audits");
   byId("sync-stats-view").classList.toggle("hidden", view !== "sync");
   byId("version-stats-view").classList.toggle("hidden", view !== "versions");
+  byId("maintenance-view").classList.toggle("hidden", view !== "maintenance");
   const viewTitles = {
     dashboard: "Dashboard",
     accounts: "Accounts",
     sync: "Sync Stats",
     versions: "Version Stats",
+    maintenance: "Wartung",
     global: "Remote Config",
     audits: "Audit-Protokoll",
   };
@@ -4707,6 +5198,7 @@ function selectView(view) {
     accounts: loadAccounts,
     sync: loadSyncHealth,
     versions: loadVersionStatus,
+    maintenance: loadMaintenance,
     global: loadGlobal,
     audits: loadAudits,
   };
@@ -4766,6 +5258,7 @@ for (const [id, load] of [
   ["refresh-button", loadAccounts],
   ["sync-stats-refresh", loadSyncHealth],
   ["version-stats-refresh", loadVersionStatus],
+  ["maintenance-refresh", loadMaintenance],
   ["account-refresh-button", () => openAccount(state.selectedAccount.account.id)],
 ]) {
   byId(id).addEventListener("click", async (event) => {
@@ -5026,7 +5519,7 @@ document.querySelectorAll("select").forEach(enhanceSelect);
 if (state.token) {
   showDashboard();
   const nav = readNav();
-  selectView(["dashboard", "accounts", "sync", "versions", "global", "audits"].includes(nav.view) ? nav.view : "dashboard");
+  selectView(["dashboard", "accounts", "sync", "versions", "maintenance", "global", "audits"].includes(nav.view) ? nav.view : "dashboard");
   if (nav.view === "global" && document.querySelector(`[data-rc-tab="${nav.rcTab}"]`)) selectRcTab(nav.rcTab);
   if (nav.view === "accounts" && nav.accountId) {
     openAccount(nav.accountId)

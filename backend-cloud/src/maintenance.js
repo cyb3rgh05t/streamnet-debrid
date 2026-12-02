@@ -12,7 +12,16 @@ export const deadLoginCondition = `(revoked_at is not null or expires_at <= now(
 export const expiredPairingCondition = `expires_at < now() - interval '1 day'`;
 
 export const deadLoginGraceDays = 7;
-const advisoryLockKey = 7_203_041;
+// One lock for everything that cleans up: the automatic run, db-cleanup.js and the maintenance page of the admin
+// panel never overlap.
+export const maintenanceLockKey = 7_203_041;
+const advisoryLockKey = maintenanceLockKey;
+
+// What the admin panel shows about the automatic runs. It lives in memory, so it starts empty after a restart.
+const status = { enabled: false, intervalMs: 0, nextRunAt: null, lastRun: null };
+export function getMaintenanceStatus() {
+  return { ...status, lastRun: status.lastRun && { ...status.lastRun, removed: { ...status.lastRun.removed } } };
+}
 
 const tasks = [
   { key: "logins", table: "account_sessions", condition: deadLoginCondition, params: [deadLoginGraceDays] },
@@ -49,9 +58,11 @@ export async function runMaintenance(pool, log, { batchSize = 2000, maxBatches =
     }
     const total = Object.values(removed).reduce((sum, count) => sum + count, 0);
     if (total > 0) log?.info({ removed }, "Maintenance removed dead rows");
+    status.lastRun = { at: new Date().toISOString(), removed, error: null };
     return { skipped: false, removed };
   } catch (error) {
     log?.warn({ err: error }, "Maintenance run failed; it will try again later");
+    status.lastRun = { at: new Date().toISOString(), removed, error: String(error?.message || error) };
     return { skipped: false, removed, error };
   } finally {
     if (client) {
@@ -64,9 +75,14 @@ export async function runMaintenance(pool, log, { batchSize = 2000, maxBatches =
 /** Runs once shortly after start and then every few hours. Returns a function that stops it. */
 export function startMaintenance(pool, log, { enabled = true, firstDelayMs = 5 * 60_000, intervalMs = 6 * 3_600_000 } = {}) {
   if (!enabled) {
+    status.enabled = false;
+    status.nextRunAt = null;
     log?.info("Automatic maintenance is switched off");
     return () => {};
   }
+  status.enabled = true;
+  status.intervalMs = intervalMs;
+  status.nextRunAt = new Date(Date.now() + firstDelayMs).toISOString();
   let running = false;
   const run = async () => {
     if (running) return;
@@ -75,6 +91,7 @@ export function startMaintenance(pool, log, { enabled = true, firstDelayMs = 5 *
       await runMaintenance(pool, log);
     } finally {
       running = false;
+      status.nextRunAt = new Date(Date.now() + intervalMs).toISOString();
     }
   };
   const first = setTimeout(run, firstDelayMs);

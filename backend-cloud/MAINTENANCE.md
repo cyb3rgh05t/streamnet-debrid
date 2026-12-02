@@ -6,7 +6,7 @@ Alle Befehle laufen auf dem Server im Ordner `/opt/appdata/streamnet-backend`:
 cd /opt/appdata/streamnet-backend
 ```
 
-Inhalt: [Automatik](#was-automatisch-passiert) · [Skript `db-cleanup.js`](#von-hand-aufräumen-db-cleanupjs) · [Alle Optionen](#alle-optionen) · [Alle Schritte](#alle-schritte) · [Rezepte](#rezepte) · [Panel-Buttons vs. Skript](#panel-buttons-und-skript) · [Backup](#backup-und-wiederherstellen) · [Dateien verkleinern](#dateien-verkleinern-optional) · [Messen](#messen) · [Updates und Migrationen](#updates-und-migrationen) · [Zahlen im Panel](#warum-zahlen-im-panel-verschieden-sind)
+Inhalt: [Automatik](#was-automatisch-passiert) · [Admin-Panel](#im-admin-panel-rubrik-wartung) · [Skript `db-cleanup.js`](#von-hand-aufräumen-db-cleanupjs) · [Alle Optionen](#alle-optionen) · [Alle Schritte](#alle-schritte) · [Rezepte](#rezepte) · [Panel-Buttons vs. Skript](#panel-buttons-und-skript) · [Backup](#backup-und-wiederherstellen) · [Dateien verkleinern](#dateien-verkleinern-optional) · [Messen](#messen) · [Updates und Migrationen](#updates-und-migrationen) · [Zahlen im Panel](#warum-zahlen-im-panel-verschieden-sind)
 
 ## Was automatisch passiert
 
@@ -24,6 +24,19 @@ docker compose logs streamnet-backend --since 24h | grep -i maintenance
 ```
 
 Abschalten: in der `.env` `MAINTENANCE_ENABLED=false` setzen, dann `docker compose up -d`. Standard ist an.
+
+## Im Admin-Panel (Rubrik „Wartung“)
+
+Alles, was das Skript kann, gibt es auch in der Seitenleiste unter **Wartung**, ohne Terminal:
+
+- **Zustand:** Größe der Datenbank, ob die Automatik an ist, was ihr letzter Lauf entfernt hat (seit dem Start des Backends) und wann der nächste kommt.
+- **Aufräumen:** alle sieben Schritte des Skripts als Auswahl, mit den Fristen als Zahlenfelder. „Probelauf“ zeigt die Zahlen, ändert nichts und ist dasselbe wie der Trockenlauf des Skripts. „Ausführen“ ist erst nach einem Probelauf mit **denselben** Einstellungen möglich und fragt noch einmal nach.
+- **Gefährliche Schritte** („Doppelte gültige Logins“ und „Inaktive Accounts löschen“) sind nie vorgewählt. Zum Ausführen muss ein Wort eingetippt werden: `LOGINS ABMELDEN` bzw. `ACCOUNTS LÖSCHEN` (bei beiden zusammen das stärkere). Das prüft auch das Backend, nicht nur die Seite.
+- **Tabellen:** Größe und Zeilenzahl je Tabelle mit einem Knopf „VACUUM FULL“ pro Tabelle.
+- **Backup:** „Backup herunterladen“ erstellt mit `pg_dump` (Format `custom`, wie der Befehl unten) eine Datei und lädt sie herunter. Sie enthält alle Daten, auch Passwort-Hashes und Logins: sicher aufbewahren. Das Backup-Werkzeug steckt ab Backend 2.6.050 im Image; ist es nicht vorhanden, zeigt die Seite das an.
+- **Verlauf:** die letzten Läufe von dieser Seite (Aufräumen, VACUUM FULL, Backup) mit Admin und Ergebnis. Probeläufe werden nicht protokolliert. Jeder echte Lauf steht auch im Audit-Protokoll.
+
+Es läuft immer nur eine Wartung gleichzeitig (auch zusammen mit der Automatik und dem Skript); ein zweiter Versuch bekommt „Gerade läuft schon eine andere Wartung“. Die Regeln der Schritte sind dieselben wie im Skript, beide benutzen denselben Code (`src/db-cleanup.js`).
 
 ## Von Hand aufräumen (`db-cleanup.js`)
 
@@ -154,7 +167,7 @@ Der Grund für die Frist: Bei allen Accounts auf einmal „alle Offline-Geräte�
 
 ## Backup und Wiederherstellen
 
-Backup (Dateien liegen in `backups/`):
+Am einfachsten im Admin-Panel unter **Wartung → Backup herunterladen**. Oder auf dem Server per Befehl (Dateien liegen in `backups/`):
 
 ```
 docker compose exec -T postgres sh -lc 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom' > backups/streamnet-$(date +%Y%m%d-%H%M%S).dump
@@ -172,7 +185,7 @@ Alte Backups bleiben liegen; räume sie von Hand auf, wenn der Platz knapp wird.
 
 ## Dateien verkleinern (optional)
 
-Gelöschte Zeilen gibt PostgreSQL nur zur Wiederverwendung frei. Die Dateien schrumpfen erst nach `VACUUM FULL`. Das sperrt die Tabelle kurz (bei diesen Größen Sekunden), am besten zu einer ruhigen Zeit:
+Gelöschte Zeilen gibt PostgreSQL nur zur Wiederverwendung frei. Die Dateien schrumpfen erst nach `VACUUM FULL`. Das sperrt die Tabelle kurz (bei diesen Größen Sekunden), am besten zu einer ruhigen Zeit. Im Admin-Panel gibt es dafür unter **Wartung → Tabellen** einen Knopf je Tabelle, oder per Befehl:
 
 ```
 docker compose exec postgres psql -U streamnet -d streamnet -c "vacuum full account_sessions"
@@ -187,13 +200,27 @@ docker compose exec postgres psql -U streamnet -d streamnet -c "select relname, 
 
 ## Messen
 
-Zahlen zu Snapshots, Pushes und auffälligen Accounts, ohne etwas zu ändern:
+Zahlen zu Snapshots, Pushes und auffälligen Accounts, ohne etwas zu ändern. Es werden nur Größen und Anzahlen ausgegeben, nie Inhalte oder E-Mails (Accounts nur mit dem Anfang ihrer ID):
 
 ```
 docker compose exec streamnet-backend node scripts/sync-stats.js
 ```
 
-Dasselbe, laufend aktualisiert, zeigen im Admin-Panel die Rubriken „Sync Stats“ und „Version Stats“.
+Das Skript hat fünf Teile; mit `--only=` (Komma ohne Leerzeichen) wählst du einzelne:
+
+| Teil | Was gemessen wird |
+|---|---|
+| `snapshots` | Größe der Snapshots (Median, p90, p99, Maximum), Snapshots über 1 MB, Revisionen je Account |
+| `sections` | die größten Abschnitte der Snapshots, summiert über alle Accounts |
+| `compression` | was gzip einem Push sparen würde (rechnet jeden Snapshot einmal durch, der aufwendigste Teil bei vielen Accounts) |
+| `tables` | Zeilen, Accounts und Größe von Wiedergabeverlauf, Gesehen-Markierungen, Geräteliste und App-Start-Ereignissen, dazu `watch_state` nach Typ |
+| `pushes` | Pushes der letzten 7 Tage (angenommen, ohne Änderung, Konflikte) und die 10 Accounts mit den meisten Pushes der letzten 24 Stunden (braucht die Migrationen 015 und 016) |
+
+```
+docker compose exec streamnet-backend node scripts/sync-stats.js --only=pushes,tables
+```
+
+Im Admin-Panel gibt es dieselben fünf Messungen unter **Wartung → Messen** als Schalter mit „Messung starten“; ein fehlgeschlagener Teil wird für sich gemeldet, die anderen laufen weiter. Laufend aktualisiert zeigen die Rubriken „Sync Stats“ und „Version Stats“ die wichtigsten Zahlen.
 
 ## Updates und Migrationen
 
@@ -213,12 +240,18 @@ Danach im Browser Strg+F5, damit das Panel neu geladen wird.
 
 ## Warum Zahlen im Panel verschieden sind
 
-**„Genutzte Geräte“ (Donut) und „Aktive Geräte · 30 Tage“ (Versionsstand) zeigen verschiedene Zahlen.** Beide sind richtig, sie zählen Verschiedenes:
+Im Dashboard stehen drei Zahlen zu Geräten, die sich bewusst unterscheiden:
 
-- Der Donut und die Balken zählen jedes Gerät, das in den letzten 30 Tagen **irgendwann aktiv war**, aus dem Tagesverlauf. Der Verlauf bleibt erhalten, auch wenn ein Gerät später aus der Geräteliste entfernt wird.
-- Der Versionsstand zählt nur Geräte, die **jetzt in der Geräteliste** stehen und sich in den letzten 30 Tagen gemeldet haben.
+| Wo | Beispiel | Was gezählt wird |
+|---|---|---|
+| Balken „Aktive Geräte pro Tag“ | 37, 42, 62, 65, 37, 43, 11 | Geräte, die an **diesem Tag** aktiv waren. Ein Gerät, das an mehreren Tagen läuft, steht in jedem dieser Balken. |
+| Kreis „Genutzte Geräte“ | 112 | **verschiedene** Geräte im ganzen Zeitraum, jedes nur einmal |
+| Versionsstand „In der Geräteliste · 30 Tage“ | 39 | Geräte, die **jetzt in der Geräteliste** stehen und sich in den letzten 30 Tagen gemeldet haben |
 
-Die Differenz sind Geräte, die entfernt wurden („Offline-Geräte entfernen“, `devices`). Auf der Kopie vom 01.12. waren es 362 im Donut gegen 296 in der Karte; die 66 Unterschied standen alle nur im Donut, keines nur in der Karte. Webplayer-Browser zählen als eigenes Gerät, und löscht ein Browser seine Daten, entsteht eine neue Kennung. Das erhöht beide Zahlen.
+- Die Balken und der Kreis kommen aus dem Aktivitätsverlauf. Er bleibt erhalten, auch wenn ein Gerät später aus der Geräteliste entfernt wird. Die Summe der Balken ist deshalb größer als der Kreis. Der heutige Tag ist noch nicht vorbei, sein Balken ist kleiner.
+- Der Versionsstand liest nur die Geräteliste, weil nur dort die App-Version steht. Geräte, die entfernt wurden („Offline-Geräte entfernen“, Schritt `devices`), fehlen dort, bis sie sich wieder melden. Das passiert beim nächsten Start der App von selbst. Beispiel vom 02.12.: 112 Geräte im Kreis, 39 davon noch in der Liste, 73 entfernt.
+- Deshalb ist die Massen-Bereinigung der Geräteliste mit sehr kurzen Fristen nicht zu empfehlen, solange du die Versionszahlen nutzt: Die Karte sieht danach leer aus, ohne dass etwas Echtes fehlt.
+- Webplayer-Browser zählen als eigenes Gerät, und löscht ein Browser seine Daten, entsteht eine neue Kennung. Das erhöht die Zahlen im Verlauf.
 
 Tage im Diagramm sind UTC-Tage (der Tag beginnt um 01:00 Uhr MEZ bzw. 02:00 Uhr MESZ).
 

@@ -376,6 +376,112 @@ const server = createServer(async (request, reply) => {
     if (url.pathname === "/admin-api/info") {
       return json(reply, 200, { version: "2.6.043" });
     }
+    if (url.pathname === "/admin-api/maintenance" && request.method === "GET") {
+      const ago = (hours) => new Date(Date.now() - hours * 3_600_000).toISOString();
+      const step = (key, label, description, param, paramLabel, defaultOn, danger, confirmation) => ({ key, label, description, param, paramLabel, defaultOn, danger, confirmation });
+      return json(reply, 200, {
+        demo: true,
+        database: {
+          sizeBytes: 22_020_096,
+          tables: [
+            { name: "account_sync_snapshots", sizeBytes: 4_874_240, rows: 136 },
+            { name: "account_sessions", sizeBytes: 2_768_896, rows: 7074 },
+            { name: "sync_push_log", sizeBytes: 2_719_744, rows: 15148 },
+            { name: "watch_history", sizeBytes: 1_400_832, rows: 684 },
+            { name: "admin_audit_logs", sizeBytes: 712_704, rows: 1289 },
+            { name: "device_activity_daily", sizeBytes: 475_136, rows: 1534 },
+            { name: "app_usage_events", sizeBytes: 122_880, rows: 178 },
+          ],
+        },
+        automatic: {
+          enabled: true,
+          intervalMs: 6 * 3_600_000,
+          nextRunAt: new Date(Date.now() + 3 * 3_600_000).toISOString(),
+          lastRun: { at: ago(3), removed: { logins: 912, tvPairings: 4, discordLogins: 0, passwordResets: 0 }, error: null },
+        },
+        steps: [
+          step("sessions", "Tote Logins", "Logins, die widerrufen oder abgelaufen sind. Jede Erneuerung eines Logins hinterlässt eine solche Zeile.", "sessionDays", "Tage tot", true, false, null),
+          step("pairing", "Abgelaufene Kopplungen und Tokens", "TV-Kopplungscodes, Discord-Logins und Passwort-Reset-Tokens, die seit mehr als einem Tag abgelaufen sind.", null, null, true, false, null),
+          step("devices", "Lange stille Geräte", "Geräte, die sich lange nicht gemeldet haben, samt Live-Status und App-Start-Ereignissen. Sie erscheinen beim nächsten Start der App neu.", "deviceDays", "Tage still", true, false, null),
+          step("events", "Alte App-Start-Ereignisse", "Ereignisse, die älter als die Frist sind. Je Gerät bleibt das neueste.", "eventDays", "Tage alt", true, false, null),
+          step("orphans", "Verwaiste Profildaten", "Daten gelöschter Profile in den Cloud-Snapshots. Jeder betroffene Account bekommt eine neue Revision und einen Audit-Eintrag.", null, null, true, false, null),
+          step("duplicates", "Doppelte gültige Logins", "Gleicher Account, Client, Gerätetyp, Browser-Kennung und IP: der neueste Login bleibt, die älteren werden abgemeldet. Zwei gleich aussehende Geräte eines Accounts zählen als eins; das ältere muss sich neu anmelden.", null, null, false, true, "LOGINS ABMELDEN"),
+          step("accounts", "Inaktive Accounts löschen", "Accounts ohne Gerätemeldung, Login, Sync und Wiedergabe in der Frist werden samt allen Daten endgültig gelöscht. Das lässt sich nicht rückgängig machen.", "accountDays", "Tage inaktiv", false, true, "ACCOUNTS LÖSCHEN"),
+        ],
+        defaults: { sessionDays: 7, deviceDays: 30, eventDays: 7, accountDays: 90 },
+        measurements: [
+          { key: "snapshots", label: "Snapshot-Größen", description: "Wie groß die Cloud-Snapshots der Accounts sind (Median, p90, p99, Maximum) und wie oft sie schon geschrieben wurden." },
+          { key: "sections", label: "Größte Abschnitte im Snapshot", description: "Welche Bereiche eines Snapshots (Profile, Add-ons, Playlists …) zusammen am meisten Platz brauchen." },
+          { key: "compression", label: "Kompression (gzip)", description: "Was gzip einem Push sparen würde. Rechnet jeden Snapshot einmal durch, am rechenintensivsten bei vielen Accounts." },
+          { key: "tables", label: "Zeilen-Tabellen", description: "Zeilen, Accounts und Größe von Wiedergabeverlauf, Gesehen-Markierungen, Geräteliste und App-Start-Ereignissen, dazu die Gesehen-Markierungen nach Typ." },
+          { key: "pushes", label: "Sync-Pushes", description: "Pushes der letzten 7 Tage (angenommen, ohne Änderung, Konflikte) und die Accounts mit den meisten Pushes der letzten 24 Stunden." },
+        ],
+        runs: [
+          { id: "demo-run-1", operation: "maintenance_run", admin_email: "preview", created_at: ago(26), details: { results: { sessions: { rows: 33 }, devices: { presence: 12 }, orphans: { accounts: 19 } } } },
+          { id: "demo-run-2", operation: "maintenance_vacuum", admin_email: "preview", created_at: ago(26.2), details: { table: "account_sessions", sizeBefore: 9_437_184, sizeAfter: 2_768_896 } },
+          { id: "demo-run-3", operation: "maintenance_backup", admin_email: "preview", created_at: ago(50), details: { sizeBytes: 3_145_728 } },
+        ],
+        backup: { available: true, version: "pg_dump (PostgreSQL) 16.16" },
+      });
+    }
+    if (url.pathname === "/admin-api/maintenance/run" && request.method === "POST") {
+      const body = await readBody(request);
+      const demoResults = {
+        sessions: { facts: [["Zeilen", 33]], notes: [] },
+        pairing: { facts: [["TV-Kopplungen", 0], ["Discord-Logins", 0], ["Passwort-Reset-Tokens", 0]], notes: [] },
+        devices: { facts: [["App-Start-Ereignisse dieser Geräte", 0], ["Geräteeinträge (Live-Status)", 0], ["Ereignisse von Geräten ohne Live-Status, zuletzt vor mehr als der Frist gesehen", 0]], notes: [] },
+        events: { facts: [["Zeilen", 0]], notes: [] },
+        orphans: { facts: [], notes: ["Keine verwaisten Profildaten gefunden."] },
+        duplicates: { facts: [["Logins abgemeldet", 209], ["Betroffene Accounts", 57]], notes: ["Diese Geräte müssen sich einmal neu anmelden, falls sie wirklich eigene Geräte sind."] },
+        accounts: { facts: [], notes: ["Keine Accounts, die seit 90 Tagen ohne Gerät, Login, Sync und Wiedergabe sind."] },
+      };
+      const titles = {
+        sessions: "Logins (widerrufen oder abgelaufen, seit mehr als 7 Tagen)",
+        pairing: "Abgelaufene Kopplungen und Tokens (seit mehr als 1 Tag)",
+        devices: "Geräte, die seit 30 Tagen nicht gemeldet haben",
+        events: "Alte App-Start-Ereignisse (älter als 7 Tage, je Gerät bleibt das neueste)",
+        orphans: "Verwaiste Profildaten in den Cloud-Snapshots",
+        duplicates: "Doppelte gültige Logins (der neueste je Client, Browser-Kennung und IP bleibt)",
+        accounts: "Inaktive Accounts (seit 90 Tagen)",
+      };
+      const results = (body.steps ?? []).filter((key) => demoResults[key]).map((key) => ({
+        key,
+        title: titles[key],
+        ok: true,
+        facts: demoResults[key].facts.map(([label, value]) => ({ key: label, label, value, text: String(value) })),
+        notes: demoResults[key].notes,
+        hint: null,
+        counts: {},
+      }));
+      return json(reply, 200, { apply: body.apply === true, demo: true, results, failed: false, steps: body.steps, params: body.params });
+    }
+    if (url.pathname === "/admin-api/maintenance/measure" && request.method === "POST") {
+      const body = await readBody(request);
+      const demo = {
+        snapshots: { facts: [["Accounts", "136"], ["Accounts mit Snapshot", "136"], ["Snapshot-Größe, Median", "34,8 KB"], ["Snapshot-Größe, p90", "71,2 KB"], ["Snapshot-Größe, p99", "212,4 KB"], ["Snapshot-Größe, Maximum", "412,0 KB (Limit je Push: 2048 KB)"], ["Snapshots über 1 MB", "0"], ["Revisionen je Account, Median", "41"], ["Revisionen je Account, Maximum", "2.310"]] },
+        sections: { tables: [{ title: "Summe über alle Accounts", columns: ["Abschnitt", "Größe", "Accounts"], rows: [["profiles", "3.912,4 KB", "136"], ["addons", "402,1 KB", "98"], ["playlists", "188,0 KB", "41"]] }] },
+        compression: { facts: [["Größe nach gzip, Median", "6,1 KB"], ["Größe nach gzip, p90", "12,9 KB"], ["Größe nach gzip, Maximum", "58,3 KB"], ["Anteil der Originalgröße, Median", "18 %"], ["Anteil der Originalgröße, bester", "9 %"], ["Anteil der Originalgröße, schlechtester", "41 %"], ["Gesamt", "4.746,3 KB → 902,8 KB (19 %)"]] },
+        tables: { tables: [{ title: "Zeilen-Tabellen", columns: ["Tabelle", "Zeilen", "Accounts", "Größe"], rows: [["watch_history", "684", "35", "1.368,0 KB"], ["watch_state", "2.114", "52", "512,0 KB"], ["device_presence", "39", "30", "96,0 KB"], ["app_usage_events", "178", "21", "120,0 KB"]] }, { title: "watch_state nach Typ", columns: ["Typ", "Zeilen"], rows: [["episode_watched", "1.402"], ["movie_watched", "712"]] }] },
+        pushes: { facts: [["Seit", "2026-11-25 07:00 UTC"], ["Pushes", "9.842 von 41 Accounts"], ["Angenommen", "8.700"], ["Ohne Änderung (keine neue Revision, ab Migration 016)", "1.020"], ["Konflikte (409)", "122 = 1,2 %"], ["Ø Push-Größe", "232,4 KB"], ["Hochgeladen gesamt", "2.236.800,0 KB"]], tables: [{ title: "Accounts mit den meisten Pushes, letzte 24 Stunden", columns: ["ID", "Pushes", "Spitze/Std.", "409", "leer", "Geräte", "Upload", "Erster → letzter Push (UTC)"], rows: [["c13f4770", "812", "96", "4", "30", "3", "190.000,0 KB", "00:02 → 06:41"], ["b05de72c", "301", "40", "0", "12", "2", "70.100,0 KB", "00:10 → 06:30"]] }] },
+      };
+      return json(reply, 200, {
+        generatedAt: new Date().toISOString(),
+        demo: true,
+        results: (body.sections ?? []).filter((key) => demo[key]).map((key) => ({
+          key,
+          title: { snapshots: "Snapshot-Größen", sections: "Größte Abschnitte im Snapshot", compression: "Kompression (gzip)", tables: "Zeilen-Tabellen", pushes: "Sync-Pushes" }[key],
+          facts: (demo[key].facts ?? []).map(([label, text]) => ({ label, text })),
+          tables: demo[key].tables ?? [],
+          notes: [],
+        })),
+      });
+    }
+    if (url.pathname === "/admin-api/maintenance/vacuum" && request.method === "POST") {
+      return json(reply, 200, { accepted: true, table: (await readBody(request)).table, sizeBefore: 2_768_896, sizeAfter: 1_048_576 });
+    }
+    if (url.pathname === "/admin-api/maintenance/backup" && request.method === "POST") {
+      return json(reply, 501, { error: "Demo: Im Demo-Modus gibt es kein Backup." });
+    }
     if (url.pathname === "/admin-api/sync-health") {
       const account = (accountId, email, pushes, peakPerHour, unchanged, conflicts, bytes, devices, withoutDevice, appVersions) => ({
         accountId, email, pushes, peakPerHour, unchanged, conflicts, bytes, devices, withoutDevice, appVersions,

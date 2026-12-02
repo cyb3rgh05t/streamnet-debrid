@@ -75,6 +75,7 @@ registerAdminRoutes(app, {
   pool,
   jwtKey,
   publicDirectory,
+  databaseUrl: config.databaseUrl,
   tmdbLookup: createTmdbLookup({ apiKey: config.tmdbApiKey }),
 });
 registerPresenceRoutes(app, { pool, authenticatedAccount });

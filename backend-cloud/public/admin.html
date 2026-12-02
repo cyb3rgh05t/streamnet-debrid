@@ -129,6 +129,12 @@
               </svg>
               Version Stats
             </button>
+            <button class="nav-item" data-view="maintenance">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+              </svg>
+              Wartung
+            </button>
             <button class="nav-item" data-view="global">
               <svg
                 width="16"
@@ -364,6 +370,7 @@
                 <p id="device-mix-note" class="device-mix-note"></p>
               </div>
             </div>
+            <p id="device-activity-note" class="dashboard-note"></p>
           </section>
           <section class="version-panel version-status-panel version-summary-panel" aria-labelledby="version-summary-title">
             <div class="device-activity-heading">
@@ -579,6 +586,128 @@
               </table>
             </div>
             <p id="version-status-note" class="dashboard-note"></p>
+          </section>
+        </section>
+
+        <section id="maintenance-view" class="hidden">
+          <header class="dashboard-panel-header">
+            <div>
+              <h2 class="dashboard-panel-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+                </svg>
+                Wartung
+              </h2>
+              <p class="dashboard-panel-description">Datenbank aufräumen, verkleinern und sichern. Dieselben Schritte wie das Skript <code>db-cleanup.js</code>, mit Probelauf vor jeder Änderung.</p>
+            </div>
+            <div class="dashboard-header-actions">
+              <button id="maintenance-refresh" class="button secondary" type="button">
+                <svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M20 7v5h-5" />
+                  <path d="M4 17v-5h5" />
+                  <path d="M5.6 9a7 7 0 0 1 11.6-2L20 12" />
+                  <path d="M18.4 15a7 7 0 0 1-11.6 2L4 12" />
+                </svg>
+                <span>Aktualisieren</span>
+              </button>
+            </div>
+          </header>
+
+          <section class="version-panel maintenance-panel" aria-labelledby="maintenance-state-title">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">DATENBANK</p>
+                <h2 id="maintenance-state-title">Zustand, Automatik und Backup</h2>
+              </div>
+            </div>
+            <p id="maintenance-status" role="status"></p>
+            <dl id="maintenance-facts" class="dashboard-facts"></dl>
+            <div class="maintenance-actions">
+              <button id="maintenance-backup-button" class="button secondary" type="button">Backup herunterladen</button>
+              <p id="maintenance-backup-note" class="dashboard-note"></p>
+            </div>
+          </section>
+
+          <section class="version-panel maintenance-panel" aria-labelledby="maintenance-steps-title">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">AUFRÄUMEN</p>
+                <h2 id="maintenance-steps-title">Schritte wählen</h2>
+              </div>
+            </div>
+            <div id="maintenance-steps" class="maintenance-steps"></div>
+            <div class="maintenance-actions">
+              <button id="maintenance-dry-run" class="button secondary" type="button">Probelauf</button>
+              <button id="maintenance-apply" class="button primary" type="button" disabled>Ausführen</button>
+              <p id="maintenance-run-note" class="dashboard-note">Der Probelauf ändert nichts und zeigt genau die Zahlen des echten Laufs. „Ausführen“ ist erst nach einem Probelauf mit denselben Einstellungen möglich.</p>
+            </div>
+            <div id="maintenance-results" class="maintenance-results" aria-live="polite"></div>
+          </section>
+
+          <section class="version-panel maintenance-panel" aria-labelledby="maintenance-measure-title">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">MESSEN</p>
+                <h2 id="maintenance-measure-title">Snapshots und Sync messen</h2>
+              </div>
+            </div>
+            <p class="dashboard-note maintenance-intro">Nur lesen: Größen und Anzahlen, nie Inhalte oder E-Mails (Accounts erscheinen nur mit dem Anfang ihrer ID). Dasselbe wie das Skript <code>sync-stats.js</code>.</p>
+            <div id="maintenance-measure-steps" class="maintenance-steps"></div>
+            <div class="maintenance-actions">
+              <button id="maintenance-measure-run" class="button primary" type="button">Messung starten</button>
+              <p id="maintenance-measure-note" class="dashboard-note"></p>
+            </div>
+            <div id="maintenance-measure-results" class="maintenance-results" aria-live="polite"></div>
+          </section>
+
+          <section class="version-panel maintenance-panel" aria-labelledby="maintenance-tables-title">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">TABELLEN</p>
+                <h2 id="maintenance-tables-title">Größe und VACUUM FULL</h2>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Tabelle</th>
+                    <th>Zeilen (geschätzt)</th>
+                    <th>Größe mit Indizes</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="maintenance-tables"></tbody>
+              </table>
+            </div>
+            <p class="dashboard-note">
+              Gelöschte Zeilen gibt PostgreSQL nur zur Wiederverwendung frei. Die Dateien schrumpfen erst nach
+              „VACUUM FULL“. Das sperrt die Tabelle für die Dauer (bei diesen Größen Sekunden) und braucht kurz
+              Platz in der Größe der Tabelle. Am besten zu einer ruhigen Zeit.
+            </p>
+          </section>
+
+          <section class="version-panel maintenance-panel" aria-labelledby="maintenance-runs-title">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">VERLAUF</p>
+                <h2 id="maintenance-runs-title">Letzte Wartungsläufe auf dieser Seite</h2>
+              </div>
+            </div>
+            <p id="maintenance-runs-empty" class="dashboard-note hidden">Noch keine Läufe. Probeläufe werden nicht protokolliert.</p>
+            <div id="maintenance-runs-wrap" class="table-wrap hidden">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Zeitpunkt</th>
+                    <th>Admin</th>
+                    <th>Aktion</th>
+                    <th>Ergebnis</th>
+                  </tr>
+                </thead>
+                <tbody id="maintenance-runs"></tbody>
+              </table>
+            </div>
           </section>
         </section>
 

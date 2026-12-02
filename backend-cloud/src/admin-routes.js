@@ -10,6 +10,7 @@ import { payloadMetrics, payloadUpdatedAtMillis } from "./snapshots.js";
 import { recentlyWatched } from "./admin-watched.js";
 import { deleteAccountData } from "./account-deletion.js";
 import { registerCatalogConfigRoutes } from "./catalog-config.js";
+import { registerMaintenanceRoutes } from "./admin-maintenance-routes.js";
 import { profileSettingGroups, normalizeAppSettings } from "./profile-settings-catalog.js";
 import { appSettingDefaultsId, readAppSettingDefaults } from "./app-setting-defaults.js";
 import { readSyncHealth } from "./sync-health.js";
@@ -389,7 +390,7 @@ async function mdblistListTitle(slug) {
   return title;
 }
 
-export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLookup = null }) {
+export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLookup = null, databaseUrl = "", maintenanceOptions = {} }) {
   const globalAccountsQuery = `select a.id as account_id, a.email, a.created_at, s.payload, s.revision, s.updated_at,
       (select max(d.last_seen) from device_presence d where d.account_id = a.id) as last_device_seen_at
     from accounts a left join account_sync_snapshots s on s.account_id = a.id
@@ -672,6 +673,13 @@ export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLo
     pool,
     authenticateAdmin: (request) => authenticatedAdmin(request, pool, jwtKey),
     listTitle: mdblistListTitle,
+  });
+
+  registerMaintenanceRoutes(app, {
+    pool,
+    authenticateAdmin: (request) => authenticatedAdmin(request, pool, jwtKey),
+    databaseUrl,
+    ...maintenanceOptions,
   });
 
   app.get("/admin", async (_request, reply) => {

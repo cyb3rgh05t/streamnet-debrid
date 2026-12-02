@@ -1,6 +1,6 @@
 FROM node:24-alpine
 
-RUN apk add --no-cache tzdata
+RUN apk add --no-cache tzdata postgresql16-client
 ENV TZ=Europe/Berlin
 
 WORKDIR /app
