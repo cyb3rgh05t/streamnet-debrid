@@ -342,7 +342,7 @@ const server = createServer(async (request, reply) => {
         windowDays: 30,
         latest: { android: "2.6.042", web: "1.0.099" },
         lookupErrors: {},
-        totals: { devices: 143, current: 96, outdated: 41, ahead: 1, unknown: 5, accounts: 88, accountsOutdated: 29, staleDevices: 212, accountsWithoutDevice: 14 },
+        totals: { devices: 143, current: 96, outdated: 41, ahead: 1, unknown: 5, accounts: 88, accountsOutdated: 29, staleDevices: 212, accountsWithoutDevice: 40, accountsTotal: 128 },
         platforms: {},
         spread: {
           android: [

@@ -4,6 +4,12 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.051] - 2026-12-02
+
+- Backend, Admin-Panel: Die Karten im Versionsstand (Dashboard und „Version Stats“) sind neu geordnet und beschriftet, weil sie nicht zu den Account-Zahlen passten: Die **obere Reihe zählt Accounts** („Accounts gesamt“, „Version bekannt“ = Accounts, von denen sich in 30 Tagen ein Gerät gemeldet hat, „Version unbekannt“ = Accounts ohne Gerätemeldung), die **untere Reihe zählt Geräte** („Geräte mit bekannter Version“, „Davon auf aktueller Version“, „Davon veraltet“) und die Accounts mit veralteten Geräten. Jede Karte hat einen kurzen Erklärsatz. Seltene Zahlen (Geräte mit unbekannter Version, neuer als das Release, über 30 Tage still) stehen nur noch als Zeile „Zusätzlich: …“, wenn sie nicht 0 sind. Der Erklärtext unter „Version Stats“ beschreibt, woher die Zahlen kommen und warum Accounts „Version unbekannt“ sein können (sehr alte App ohne Live-Status, oder Eintrag entfernt und kommt beim nächsten App-Start zurück).
+- Dafür liefert `/admin-api/version-status` jetzt zusätzlich `totals.accountsTotal` (alle Accounts).
+- Nach `docker compose pull && docker compose up -d` braucht es keine Migration. Strg+F5 im Browser.
+
 ## [Backend 2.6.050] - 2026-12-02
 
 - Backend, Admin-Panel: Neue Rubrik **Wartung** in der Seitenleiste. Sie bringt alles, was das Skript `db-cleanup.js` kann, als Knöpfe ins Panel:

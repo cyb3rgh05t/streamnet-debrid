@@ -1191,19 +1191,32 @@ function renderVersionOverview(data, ids) {
 
   const share = (value) => (totals.devices ? `${Math.round(value / totals.devices * 100)} %` : "—");
   const number = (value) => value.toLocaleString("de-DE");
+  const accountsTotal = totals.accountsTotal ?? totals.accounts + totals.accountsWithoutDevice;
+  // Top row counts accounts (all 136, say), bottom row counts devices of the accounts whose version is known.
   const tileData = [
     {
       label: "Aktuelle Version",
       lines: ["android", "web"].map((name) => `${versionPlatformNames[name]} ${latest[name] ?? "—"}`),
     },
-    { label: `In der Geräteliste · ${data.windowDays} Tage`, hint: "ohne entfernte Geräte", value: number(totals.devices) },
-    { label: "Auf aktueller Version", value: number(totals.current), sub: share(totals.current), tone: "ok" },
-    { label: "Veraltet", value: number(totals.outdated), sub: share(totals.outdated), tone: totals.outdated ? "warn" : "" },
-    { label: "Accounts mit veralteten Geräten", value: number(totals.accountsOutdated), sub: `von ${number(totals.accounts)}`, tone: totals.accountsOutdated ? "warn" : "" },
-    { label: "Version unbekannt", value: number(totals.unknown) },
-    { label: "Neuer als das Release", value: number(totals.ahead) },
-    { label: `Über ${data.windowDays} Tage nicht gesehen`, hint: "noch in der Liste, aber still", value: number(totals.staleDevices) },
+    { label: "Accounts gesamt", hint: "alle registrierten Konten", value: number(accountsTotal) },
+    { label: "Version bekannt", hint: `Accounts mit Gerätemeldung in ${data.windowDays} Tagen`, value: number(totals.accounts), sub: accountsTotal ? `${Math.round(totals.accounts / accountsTotal * 100)} %` : "" },
+    {
+      label: "Version unbekannt",
+      hint: "Accounts ohne Gerätemeldung: sehr alte App oder Gerät entfernt, meldet sich beim nächsten App-Start wieder",
+      value: number(totals.accountsWithoutDevice),
+      sub: accountsTotal ? `${Math.round(totals.accountsWithoutDevice / accountsTotal * 100)} %` : "",
+    },
+    { label: "Geräte mit bekannter Version", hint: `in der Geräteliste, gemeldet in ${data.windowDays} Tagen`, value: number(totals.devices) },
+    { label: "Davon auf aktueller Version", value: number(totals.current), sub: share(totals.current), tone: "ok" },
+    { label: "Davon veraltet", value: number(totals.outdated), sub: share(totals.outdated), tone: totals.outdated ? "warn" : "" },
+    { label: "Accounts mit veralteten Geräten", hint: "von den Accounts mit bekannter Version", value: number(totals.accountsOutdated), sub: `von ${number(totals.accounts)}`, tone: totals.accountsOutdated ? "warn" : "" },
   ];
+  const extras = [
+    totals.unknown ? `${number(totals.unknown)} Geräte mit unbekannter Version` : "",
+    totals.ahead ? `${number(totals.ahead)} ${totals.ahead === 1 ? "Gerät" : "Geräte"} neuer als das Release` : "",
+    totals.staleDevices ? `${number(totals.staleDevices)} ${totals.staleDevices === 1 ? "Gerät" : "Geräte"} in der Liste, aber seit über ${data.windowDays} Tagen still` : "",
+  ].filter(Boolean);
+  if (extras.length) status.textContent = [status.textContent, `Zusätzlich: ${extras.join(", ")}.`].filter(Boolean).join(" · ");
   for (const tile of tileData) {
     const node = document.createElement("div");
     node.className = `stat-tile${tile.tone ? ` is-${tile.tone}` : ""}`;
@@ -1316,12 +1329,13 @@ async function loadVersionStatus() {
   byId("version-count-outdated").textContent = totals.accountsOutdated.toLocaleString("de-DE");
   byId("version-count-none").textContent = totals.accountsWithoutDevice.toLocaleString("de-DE");
   byId("version-status-note").textContent =
-    `Die Version stammt aus dem Live-Status der Geräte (letzte Meldung innerhalb von ${data.windowDays} Tagen). ` +
+    "So lesen sich die Karten: Die obere Reihe zählt Accounts, die untere Geräte. " +
+    `Die Version eines Geräts kennt das Panel nur aus dessen Live-Status (Meldung alle 30 Sekunden, solange die App offen ist). ` +
+    `„Version bekannt“ sind Accounts, von denen sich in den letzten ${data.windowDays} Tagen ein Gerät gemeldet hat; die Geräte darunter sind genau deren Geräte. ` +
+    "„Version unbekannt“ sind alle übrigen Accounts: entweder läuft dort eine sehr alte App (Live-Status gibt es ab App 2.5.084) oder ihr Eintrag wurde entfernt (Offline-Geräte entfernen, Wartung) und kommt beim nächsten App-Start von selbst zurück. Diese Accounts sind nicht inaktiv. " +
     "Aktuell heißt: gleiche Version wie das veröffentlichte APK-Release beziehungsweise der laufende Web-Player; " +
     "Entwicklungs-Builds mit Zusatz wie „-debug“ zählen nach ihrer Versionsnummer. " +
-    "„Ohne Geräte-Meldung“ sind Accounts, deren Geräte sich nie mit Live-Status gemeldet haben (zum Beispiel sehr alte App-Versionen); " +
-    "ihre Version ist unbekannt. " +
-    "„In der Geräteliste“ zählt nur Geräte, die jetzt in der Geräteliste stehen. Geräte, die entfernt wurden (Offline-Geräte entfernen, Wartung), fehlen hier, bis sie sich wieder melden; das Diagramm „Aktive Geräte pro Tag“ im Dashboard behält sie, deshalb ist dessen Zahl größer." +
+    "Das Diagramm „Aktive Geräte pro Tag“ im Dashboard behält entfernte Geräte, deshalb ist dessen Zahl größer." +
     (data.accountsTruncated ? ` Angezeigt werden die ersten ${data.accounts.length} Accounts.` : "");
   if (versionStatusState.view === "none" && !totals.accountsWithoutDevice) versionStatusState.view = "outdated";
   renderVersionStatusTables();

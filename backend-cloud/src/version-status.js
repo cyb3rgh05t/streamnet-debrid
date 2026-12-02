@@ -62,17 +62,21 @@ const withoutDeviceSql = `
    order by snapshots.updated_at desc nulls last
    limit ${maxAccountRows}`;
 
+const accountsTotalSql = "select count(*)::int as accounts from accounts";
+
 const emptyCounts = () => ({ devices: 0, current: 0, outdated: 0, ahead: 0, unknown: 0 });
 
 export async function readVersionStatus(pool, latest) {
   let devices;
   let stale;
   let withoutDevice;
+  let accountsTotal;
   try {
-    [devices, stale, withoutDevice] = await Promise.all([
+    [devices, stale, withoutDevice, accountsTotal] = await Promise.all([
       pool.query(devicesSql),
       pool.query(staleSql),
       pool.query(withoutDeviceSql),
+      pool.query(accountsTotalSql),
     ]);
   } catch (error) {
     if (error?.code === "42P01") return { available: false, windowDays: versionStatusWindowDays };
@@ -149,6 +153,7 @@ export async function readVersionStatus(pool, latest) {
     latest,
     totals: {
       ...totals,
+      accountsTotal: Number(accountsTotal.rows[0]?.accounts ?? 0),
       accounts: accounts.size,
       accountsOutdated: outdatedAccounts.length,
       staleDevices: Number(stale.rows[0]?.devices ?? 0),
