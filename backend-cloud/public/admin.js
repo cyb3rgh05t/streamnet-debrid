@@ -4991,12 +4991,22 @@ async function runMaintenance(apply) {
       method: "POST",
       body: JSON.stringify({ ...selection, apply, confirmation }),
     });
-    renderMaintenanceResults(outcome);
     if (apply) {
       maintenanceState.dryRun = null;
-      showToast(outcome.failed ? "Wartung ausgeführt, aber mindestens ein Schritt ist fehlgeschlagen." : "Wartung ausgeführt.", outcome.failed ? "warning" : "success");
+      // The numbers go into the toast; the result list on the page disappears once it has been carried out.
+      byId("maintenance-results").replaceChildren();
+      const summary = maintenanceRunSummary({
+        operation: "maintenance_run",
+        details: { results: Object.fromEntries(outcome.results.map((result) => [result.key, result.ok ? result.counts : { error: result.error }])) },
+      });
+      const changed = summary.split(" · ").filter((part) => !/: 0$/.test(part));
+      showToast(
+        `${outcome.failed ? "Wartung ausgeführt, aber mindestens ein Schritt ist fehlgeschlagen" : "Wartung ausgeführt"}: ${changed.length ? changed.join(" · ") : "es gab nichts zu entfernen"}`,
+        outcome.failed ? "warning" : "success",
+      );
       await loadMaintenance();
     } else {
+      renderMaintenanceResults(outcome);
       maintenanceState.dryRun = { signature, outcome };
       showToast(outcome.failed ? "Probelauf fertig, mindestens ein Schritt ist fehlgeschlagen." : "Probelauf fertig. Es wurde nichts verändert.", outcome.failed ? "warning" : "info");
     }

@@ -2106,8 +2106,8 @@ pre {
 }
 .toast-stack {
   position: fixed;
+  top: 18px;
   right: 22px;
-  bottom: 22px;
   z-index: 130;
   display: flex;
   flex-direction: column;
@@ -2117,7 +2117,6 @@ pre {
 }
 .toast {
   --toast-color: var(--muted);
-  --toast-soft: var(--surface-raised);
   position: relative;
   display: grid;
   grid-template-columns: auto 1fr auto;
@@ -2125,8 +2124,11 @@ pre {
   gap: 12px;
   padding: 13px 12px 13px 14px;
   color: var(--text);
-  background: linear-gradient(var(--toast-soft), var(--toast-soft)), var(--surface-raised);
-  border: 1px solid color-mix(in srgb, var(--toast-color) 45%, transparent);
+  /* Half-transparent tint of the toast's colour over a blurred page. */
+  background: color-mix(in srgb, var(--toast-color) 24%, rgba(24, 21, 18, 0.55));
+  -webkit-backdrop-filter: blur(12px) saturate(1.2);
+  backdrop-filter: blur(12px) saturate(1.2);
+  border: 1px solid color-mix(in srgb, var(--toast-color) 50%, transparent);
   border-left: 3px solid var(--toast-color);
   border-radius: var(--radius);
   box-shadow: var(--shadow-md);
@@ -2135,15 +2137,12 @@ pre {
 }
 .toast.success {
   --toast-color: var(--ok);
-  --toast-soft: var(--ok-soft);
 }
 .toast.warning {
   --toast-color: var(--warn);
-  --toast-soft: var(--warn-soft);
 }
 .toast.error {
   --toast-color: var(--danger);
-  --toast-soft: var(--danger-soft);
 }
 .toast.leaving {
   animation: toast-out 0.2s var(--ease) forwards;
@@ -2199,8 +2198,8 @@ pre {
 }
 @media (max-width: 600px) {
   .toast-stack {
+    top: 12px;
     right: 12px;
-    bottom: 12px;
     width: calc(100vw - 24px);
   }
 }
@@ -2262,11 +2261,11 @@ pre {
 @keyframes toast-in {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateX(28px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateX(0);
   }
 }
 @keyframes spin {

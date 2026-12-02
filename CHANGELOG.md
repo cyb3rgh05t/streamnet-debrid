@@ -4,6 +4,12 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.052] - 2026-12-02
+
+- Backend, Admin-Panel: Die Toasts erscheinen jetzt **oben rechts** statt unten rechts und haben einen **halbtransparenten Farbhintergrund** (grün, gelb, rot, grau) über einem leicht unscharfen Seitenhintergrund. Sie gleiten von rechts herein. Der Container steckt jetzt direkt in der Seite und nicht mehr im Dashboard, gilt also überall, auch auf dem Anmeldebildschirm.
+- Backend, Admin-Panel (Wartung): Nach „Ausführen“ verschwindet die Ergebnisliste von der Seite. Die Zahlen stehen stattdessen im Toast („Wartung ausgeführt: Doppelte gültige Logins: 1“, oder „es gab nichts zu entfernen“), und im Verlauf weiter unten und im Audit-Protokoll. Die Liste des Probelaufs bleibt stehen, bis ausgeführt wird.
+- Nach `docker compose pull && docker compose up -d` braucht es keine Migration. Strg+F5 im Browser.
+
 ## [Backend 2.6.051] - 2026-12-02
 
 - Backend, Admin-Panel: Die Karten im Versionsstand (Dashboard und „Version Stats“) sind neu geordnet und beschriftet, weil sie nicht zu den Account-Zahlen passten: Die **obere Reihe zählt Accounts** („Accounts gesamt“, „Version bekannt“ = Accounts, von denen sich in 30 Tagen ein Gerät gemeldet hat, „Version unbekannt“ = Accounts ohne Gerätemeldung), die **untere Reihe zählt Geräte** („Geräte mit bekannter Version“, „Davon auf aktueller Version“, „Davon veraltet“) und die Accounts mit veralteten Geräten. Jede Karte hat einen kurzen Erklärsatz. Seltene Zahlen (Geräte mit unbekannter Version, neuer als das Release, über 30 Tage still) stehen nur noch als Zeile „Zusätzlich: …“, wenn sie nicht 0 sind. Der Erklärtext unter „Version Stats“ beschreibt, woher die Zahlen kommen und warum Accounts „Version unbekannt“ sein können (sehr alte App ohne Live-Status, oder Eintrag entfernt und kommt beim nächsten App-Start zurück).
