@@ -4,6 +4,11 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.049] - 2026-12-02
+
+- Backend, Wartung: `scripts/db-cleanup.js` hat einen neuen Schritt `duplicates`, der doppelte gültige Logins bei allen Accounts auf einmal abmeldet (gleicher Account, Client, Gerätetyp, Browser-Kennung und IP, der neueste bleibt). Das ist dieselbe Regel wie der Button „Ereignisse & Logins bereinigen“ im Account-Bereich. Der Schritt läuft nie von allein, sondern nur mit `--only=duplicates`, und wie alles im Skript zuerst als Trockenlauf. Auf einer Kopie der echten Daten (Stand 01.12.) fand der Probelauf 209 doppelte von 543 gültigen Logins in 57 Accounts, änderte im Trockenlauf nichts, meldete sie mit `--apply` ab, und ein zweiter Lauf fand 0.
+- Doku: `backend-cloud/MAINTENANCE.md` neu gegliedert: alle Optionen und Schritte als Tabellen, Rezepte, Vergleich der Panel-Buttons mit dem Skript, Backup und Wiederherstellen, Updates und Migrationen sowie eine Erklärung, warum „Genutzte Geräte“ und „Aktive Geräte · 30 Tage“ unterschiedliche Zahlen zeigen.
+
 ## [Backend 2.6.048] - 2026-12-01
 
 - Backend, Admin-Panel: Alle Rückmeldungen laufen jetzt über ein einheitliches Toast-System mit drei Arten: grün „Erfolg“, gelb „Warnung“ und rot „Fehler“ (dazu grau „Hinweis“ für reine Erklärungen). Toasts stapeln sich unten rechts (höchstens vier), lassen sich mit × schließen, bleiben beim Überfahren oder Fokussieren stehen und verschwinden von selbst (Erfolg nach 5 s, Warnung nach 9 s, Fehler nach 12 s). Dieselbe Meldung mehrfach hintereinander erscheint einmal mit Zähler („×2“). Fehler werden Screenreadern als Alarm gemeldet, alles andere als Status.

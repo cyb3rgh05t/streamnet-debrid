@@ -1,10 +1,12 @@
 # StreamNet Backend – Wartung
 
-Alle Befehle auf dem Server, im Ordner `/opt/appdata/streamnet-backend`:
+Alle Befehle laufen auf dem Server im Ordner `/opt/appdata/streamnet-backend`:
 
 ```
 cd /opt/appdata/streamnet-backend
 ```
+
+Inhalt: [Automatik](#was-automatisch-passiert) · [Skript `db-cleanup.js`](#von-hand-aufräumen-db-cleanupjs) · [Alle Optionen](#alle-optionen) · [Alle Schritte](#alle-schritte) · [Rezepte](#rezepte) · [Panel-Buttons vs. Skript](#panel-buttons-und-skript) · [Backup](#backup-und-wiederherstellen) · [Dateien verkleinern](#dateien-verkleinern-optional) · [Messen](#messen) · [Updates und Migrationen](#updates-und-migrationen) · [Zahlen im Panel](#warum-zahlen-im-panel-verschieden-sind)
 
 ## Was automatisch passiert
 
@@ -13,19 +15,19 @@ Das Backend räumt selbst auf: fünf Minuten nach dem Start und danach alle sech
 - Logins, die widerrufen oder abgelaufen sind, seit mehr als **7 Tagen**
 - TV-Kopplungscodes, Discord-Logins und Passwort-Reset-Tokens, die seit mehr als **1 Tag** abgelaufen sind
 
-Gültige Logins, Geräte, Ereignisse, Snapshots und Accounts fasst die Automatik nie an.
+Gültige Logins, Geräte, Ereignisse, Snapshots und Accounts fasst die Automatik nie an. Es wird in kleinen Stücken gelöscht (2000 Zeilen je Befehl, höchstens 50 Stücke je Tabelle und Lauf), und nur ein Lauf gleichzeitig arbeitet.
 
-Prüfen, ob und was gelöscht wurde:
+Prüfen, ob und was gelöscht wurde (es steht nur dann eine Zeile im Log, wenn etwas gelöscht wurde):
 
 ```
 docker compose logs streamnet-backend --since 24h | grep -i maintenance
 ```
 
-Abschalten: in der `.env` `MAINTENANCE_ENABLED=false` setzen, dann `docker compose up -d`.
+Abschalten: in der `.env` `MAINTENANCE_ENABLED=false` setzen, dann `docker compose up -d`. Standard ist an.
 
-## Von Hand aufräumen (Geräte, Ereignisse, verwaiste Profildaten)
+## Von Hand aufräumen (`db-cleanup.js`)
 
-Das Skript `db-cleanup.js` ist **immer erst ein Trockenlauf** und ändert nichts. Alle Zahlen im Trockenlauf sind genau die des echten Laufs.
+Das Skript ist **immer erst ein Trockenlauf** und ändert nichts. Alle Schritte laufen in einer Transaktion, die am Ende zurückgenommen wird, die Zahlen des Trockenlaufs sind also genau die des echten Laufs. Das Skript gibt nur Zahlen und ID-Anfänge aus, nie E-Mails oder Inhalte.
 
 **1. Trockenlauf**
 
@@ -33,44 +35,140 @@ Das Skript `db-cleanup.js` ist **immer erst ein Trockenlauf** und ändert nichts
 docker compose exec streamnet-backend node scripts/db-cleanup.js --only=devices,events,orphans
 ```
 
-**2. Backup** (vor jedem `--apply`)
+**2. Backup** (vor jedem `--apply`, siehe [Backup](#backup-und-wiederherstellen))
 
 ```
 docker compose exec -T postgres sh -lc 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom' > backups/streamnet-$(date +%Y%m%d-%H%M%S).dump
 ```
 
-**3. Ausführen**
+**3. Ausführen** (derselbe Befehl plus `--apply`)
 
 ```
 docker compose exec streamnet-backend node scripts/db-cleanup.js --only=devices,events,orphans --apply
 ```
 
-| Schritt | Was entfernt wird |
-|---|---|
-| `sessions` | tote Logins (macht auch die Automatik) |
-| `pairing` | abgelaufene Kopplungen und Tokens (macht auch die Automatik) |
-| `devices` | Geräte, die seit 30 Tagen nichts gemeldet haben, samt Ereignissen |
-| `events` | alte App-Start-Ereignisse; je Gerät bleibt das neueste |
-| `orphans` | Daten gelöschter Profile in den Cloud-Snapshots (neue Revision und Audit-Eintrag je Account) |
-| `accounts` | inaktive Accounts, **nur auf ausdrücklichen Wunsch** |
+Ein Schritt, der einen Fehler hat, wird für sich zurückgenommen, die anderen laufen weiter; das Skript endet dann mit Fehlercode 1.
 
-Ohne `--only` laufen `sessions`, `pairing`, `devices`, `events` und `orphans`, aber **nie** `accounts`.
+## Alle Optionen
 
-Fristen ändern (Standard in Klammern): `--session-days=7`, `--device-days=30`, `--event-days=7`, `--account-days=90`.
+| Option | Bedeutung | Standard |
+|---|---|---|
+| `--apply` | Änderungen wirklich speichern. Ohne die Option ist es ein Trockenlauf. | aus |
+| `--only=a,b,c` | Nur diese Schritte ausführen (Komma ohne Leerzeichen). | `sessions,pairing,devices,events,orphans` |
+| `--session-days=N` | Logins zählen als tot, wenn sie seit mehr als N Tagen widerrufen oder abgelaufen sind. | 7 |
+| `--device-days=N` | Geräte entfernen, die seit mehr als N Tagen nichts gemeldet haben. | 30 |
+| `--event-days=N` | App-Start-Ereignisse entfernen, die älter als N Tage sind (das neueste je Gerät bleibt). | 7 |
+| `--account-days=N` | Accounts gelten als inaktiv nach N Tagen ohne jede Aktivität. | 90 |
 
-### Inaktive Accounts löschen
+Die Zahlen müssen ganze Zahlen ab 1 sein. Ein unbekannter Schrittname bricht sofort ab, bevor etwas angefasst wird.
 
-Das ist endgültig und löscht den Account mit allen Daten. Erst der Trockenlauf, er listet nur ID-Anfänge, Anlegedatum und letzten Sync:
+## Alle Schritte
+
+| Schritt | Was entfernt wird | Standard | Auch durch Automatik |
+|---|---|---|---|
+| `sessions` | tote Logins (widerrufen oder abgelaufen, älter als `--session-days`) | ja | ja |
+| `pairing` | abgelaufene TV-Kopplungen, Discord-Logins, Passwort-Reset-Tokens (älter als 1 Tag) | ja | ja |
+| `devices` | Geräte, die länger als `--device-days` nichts gemeldet haben, samt Live-Status und Ereignissen | ja | nein |
+| `events` | alte App-Start-Ereignisse; je Gerät bleibt das neueste | ja | nein |
+| `orphans` | Daten gelöschter Profile in den Cloud-Snapshots (neue Revision und Audit-Eintrag je Account) | ja | nein |
+| `duplicates` | doppelte **gültige** Logins: gleicher Account, Client, Gerätetyp, Browser-Kennung und IP; der neueste bleibt. Die älteren werden abgemeldet. | **nein** | nein |
+| `accounts` | inaktive Accounts samt allen Daten | **nein** | nein |
+
+`duplicates` und `accounts` laufen nie von allein und nie ohne ausdrückliches `--only=`.
+
+### `duplicates` genauer
+
+- Die Logins werden **abgemeldet**, nicht gelöscht. Gelöscht werden sie später von `sessions` oder der Automatik.
+- Zwei verschiedene Geräte desselben Accounts, die für den Server gleich aussehen (gleiche App, gleiche Kennung, gleiche IP, zum Beispiel zwei gleiche Fernseher im selben Haushalt), zählen als ein Client. Das ältere muss sich einmal neu anmelden.
+- Im Probelauf auf einer Kopie der echten Daten (Stand 01.12.) waren es 209 von 543 gültigen Logins in 57 Accounts. Das sind meist Geräte, die sich mehrfach neu angemeldet haben, ohne dass der alte Login abgemeldet wurde. Ein zweiter Lauf fand danach 0.
+
+### `accounts` genauer
+
+Das ist endgültig und löscht den Account mit allen Daten. Der Trockenlauf listet nur ID-Anfänge, Anlegedatum und letzten Sync:
 
 ```
 docker compose exec streamnet-backend node scripts/db-cleanup.js --only=accounts
 ```
 
-Ein Account zählt nur dann als inaktiv, wenn er seit `--account-days` weder Gerätemeldung noch Login, Sync oder Wiedergabe hatte. Accounts, die auf einer alten App-Version laufen und deshalb kein Gerät melden, sind trotzdem aktiv und werden **nicht** erfasst, solange sie synchronisieren. Nach einem Backup:
+Ein Account zählt nur dann als inaktiv, wenn er seit `--account-days` weder Gerätemeldung noch Login, Sync oder Wiedergabe hatte. Accounts auf einer alten App-Version, die deshalb kein Gerät melden, sind trotzdem aktiv und werden **nicht** erfasst, solange sie synchronisieren. Nach einem Backup:
 
 ```
 docker compose exec streamnet-backend node scripts/db-cleanup.js --only=accounts --apply
 ```
+
+Jede Löschung steht im Audit-Protokoll.
+
+## Rezepte
+
+Immer erst ohne `--apply` ausführen, dann Backup, dann mit `--apply`.
+
+**Regelmäßig (alle paar Wochen)**: alles Standardmäßige
+
+```
+docker compose exec streamnet-backend node scripts/db-cleanup.js
+```
+
+**Nur Geräte und Ereignisse, mit den Standardfristen**
+
+```
+docker compose exec streamnet-backend node scripts/db-cleanup.js --only=devices,events
+```
+
+**Strenger: Geräte nach 7 Tagen, Ereignisse nach 1 Tag**
+
+```
+docker compose exec streamnet-backend node scripts/db-cleanup.js --only=devices,events --device-days=7 --event-days=1
+```
+
+Vorsicht bei `--device-days` mit sehr kleinen Zahlen: Geräte, die nur einmal pro Woche benutzt werden, verschwinden dann aus der Geräteliste und aus „Version Stats“, bis sie sich wieder melden. Beim Test auf der Kopie vom 01.12. wären es mit `--device-days=1` 285 Geräteeinträge gewesen. Das schadet den Geräten nicht (sie erscheinen beim nächsten Start neu), macht aber die Zahlen der Panel-Karten leer.
+
+**Doppelte Logins bei allen Accounts**
+
+```
+docker compose exec streamnet-backend node scripts/db-cleanup.js --only=duplicates
+docker compose exec streamnet-backend node scripts/db-cleanup.js --only=duplicates --apply
+```
+
+**Nur verwaiste Profildaten**
+
+```
+docker compose exec streamnet-backend node scripts/db-cleanup.js --only=orphans
+```
+
+**Alles Übliche plus doppelte Logins**
+
+```
+docker compose exec streamnet-backend node scripts/db-cleanup.js --only=sessions,pairing,devices,events,orphans,duplicates
+```
+
+## Panel-Buttons und Skript
+
+Im Account-Bereich „Danger Zone“ gibt es zwei Buttons für **einen** Account. Das Skript macht dasselbe für **alle** Accounts, aber vorsichtiger:
+
+| Panel-Button (ein Account) | Entsprechung im Skript (alle Accounts) |
+|---|---|
+| „Offline-Geräte entfernen“ löscht jedes Gerät, das gerade nicht online ist (kein Lebenszeichen seit 90 Sekunden) | `devices` mit `--device-days=N`. Die engste Frist ist 1 Tag; eine Entsprechung für „sofort“ gibt es bewusst nicht. |
+| „Ereignisse & Logins bereinigen“ löscht alte Ereignisse (je Gerät bleibt das neueste) und meldet doppelte Logins ab | `events` mit `--event-days=1` und `duplicates` |
+
+Der Grund für die Frist: Bei allen Accounts auf einmal „alle Offline-Geräte“ zu löschen, leert die Geräteliste, „Version Stats“ und die Geräte-Chips bis sich alle Geräte neu melden.
+
+## Backup und Wiederherstellen
+
+Backup (Dateien liegen in `backups/`):
+
+```
+docker compose exec -T postgres sh -lc 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom' > backups/streamnet-$(date +%Y%m%d-%H%M%S).dump
+```
+
+Wiederherstellen (überschreibt die Datenbank; Backend vorher stoppen):
+
+```
+docker compose stop streamnet-backend
+docker compose exec -T postgres sh -lc 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner' < backups/DATEINAME.dump
+docker compose start streamnet-backend
+```
+
+Alte Backups bleiben liegen; räume sie von Hand auf, wenn der Platz knapp wird.
 
 ## Dateien verkleinern (optional)
 
@@ -97,7 +195,37 @@ docker compose exec streamnet-backend node scripts/sync-stats.js
 
 Dasselbe, laufend aktualisiert, zeigen im Admin-Panel die Rubriken „Sync Stats“ und „Version Stats“.
 
+## Updates und Migrationen
+
+Neue Backend-Version einspielen:
+
+```
+docker compose pull && docker compose up -d
+```
+
+Der Container wendet Datenbank-Migrationen **nicht** von allein an. Enthält ein Update eine Migration (im `CHANGELOG.md` genannt), danach einmal:
+
+```
+docker compose exec streamnet-backend npm run migrate
+```
+
+Danach im Browser Strg+F5, damit das Panel neu geladen wird.
+
+## Warum Zahlen im Panel verschieden sind
+
+**„Genutzte Geräte“ (Donut) und „Aktive Geräte · 30 Tage“ (Versionsstand) zeigen verschiedene Zahlen.** Beide sind richtig, sie zählen Verschiedenes:
+
+- Der Donut und die Balken zählen jedes Gerät, das in den letzten 30 Tagen **irgendwann aktiv war**, aus dem Tagesverlauf. Der Verlauf bleibt erhalten, auch wenn ein Gerät später aus der Geräteliste entfernt wird.
+- Der Versionsstand zählt nur Geräte, die **jetzt in der Geräteliste** stehen und sich in den letzten 30 Tagen gemeldet haben.
+
+Die Differenz sind Geräte, die entfernt wurden („Offline-Geräte entfernen“, `devices`). Auf der Kopie vom 01.12. waren es 362 im Donut gegen 296 in der Karte; die 66 Unterschied standen alle nur im Donut, keines nur in der Karte. Webplayer-Browser zählen als eigenes Gerät, und löscht ein Browser seine Daten, entsteht eine neue Kennung. Das erhöht beide Zahlen.
+
+Tage im Diagramm sind UTC-Tage (der Tag beginnt um 01:00 Uhr MEZ bzw. 02:00 Uhr MESZ).
+
+**Geräte unter „Unbekannt“** sind Geräte, die weder in der Geräteliste noch in einem App-Start-Ereignis bekannt sind. Seit Migration 017 speichert der Verlauf Plattform und Gerätetyp, sodass entfernte Geräte nicht mehr dort landen.
+
 ## Wie oft?
 
 - Automatik: nichts zu tun.
 - `db-cleanup.js`: alle paar Wochen, zuerst als Trockenlauf. Sind die Zahlen klein, ist nichts nötig.
+- `VACUUM FULL`: nur wenn die Datenbank spürbar gewachsen ist.

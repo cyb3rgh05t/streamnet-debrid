@@ -12,6 +12,9 @@
 //   devices   devices not seen for --device-days (default 30) together with their app-start events
 //   events    old app-start events: only the newest per device is kept (--event-days, default 7)
 //   orphans   data of deleted profiles inside the cloud snapshots (what "Verwaiste Profildaten entfernen" does)
+//   duplicates  valid logins that repeat the same client, browser id and IP of the same account; the newest stays
+//               (what "Ereignisse & Logins bereinigen" does). Only when asked for explicitly: two devices of one
+//               account that look identical to the server count as one, the older one has to log in again.
 //   accounts  inactive accounts, only when asked for explicitly (--account-days, default 90)
 import crypto from "node:crypto";
 import pg from "pg";
@@ -38,7 +41,7 @@ const sessionDays = numberArg("session-days", 7);
 const deviceDays = numberArg("device-days", 30);
 const eventDays = numberArg("event-days", 7);
 const accountDays = numberArg("account-days", 90);
-const knownSteps = ["sessions", "pairing", "devices", "events", "orphans", "accounts"];
+const knownSteps = ["sessions", "pairing", "devices", "events", "orphans", "duplicates", "accounts"];
 for (const name of only) if (!knownSteps.includes(name)) throw new Error(`Unbekannter Schritt: ${name}`);
 
 const { Pool } = pg;
@@ -137,6 +140,31 @@ async function cleanOrphans(client) {
     `Snapshots schrumpfen um zusammen ${kb(savedBytes)}`,
   ];
   if (skipped.length) lines.push(`Übersprungen: ${skipped.join(", ")}`);
+  return lines;
+}
+
+// Same rule as the account page's "Ereignisse & Logins bereinigen", for every account at once. The logins are
+// revoked, not deleted; the "sessions" step (or the automatic maintenance) removes them after the grace period.
+async function cleanDuplicateLogins(client) {
+  const result = await client.query(
+    `with ranked as (
+       select id, account_id,
+              row_number() over (
+                partition by account_id, coalesce(client_type, ''), coalesce(device_type, ''),
+                             coalesce(user_agent, ''), coalesce(request_ip, '')
+                order by created_at desc, id desc
+              ) as rank
+         from account_sessions
+        where revoked_at is null and expires_at > now()
+     )
+     update account_sessions s set revoked_at = now()
+       from ranked r
+      where s.id = r.id and r.rank > 1
+     returning s.account_id`,
+  );
+  const accounts = new Set(result.rows.map((row) => row.account_id));
+  const lines = [`Logins abgemeldet: ${number(result.rowCount)}`, `Betroffene Accounts: ${number(accounts.size)}`];
+  if (result.rowCount) lines.push("Diese Geräte müssen sich einmal neu anmelden, falls sie wirklich eigene Geräte sind.");
   return lines;
 }
 
@@ -248,6 +276,7 @@ try {
   }
 
   if (only.has("orphans")) await step("Verwaiste Profildaten in den Cloud-Snapshots", cleanOrphans);
+  if (only.has("duplicates")) await step("Doppelte gültige Logins (der neueste je Client, Browser-Kennung und IP bleibt)", cleanDuplicateLogins);
   if (only.has("accounts")) await step(`Inaktive Accounts (seit ${accountDays} Tagen)`, cleanAccounts);
 
   await client.query(apply ? "commit" : "rollback");
