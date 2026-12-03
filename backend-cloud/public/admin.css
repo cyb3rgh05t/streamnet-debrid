@@ -2125,10 +2125,10 @@ pre {
   padding: 13px 12px 13px 14px;
   color: var(--text);
   /* Half-transparent tint of the toast's colour over a blurred page. */
-  background: color-mix(in srgb, var(--toast-color) 24%, rgba(24, 21, 18, 0.55));
+  background: color-mix(in srgb, var(--toast-color) 16%, rgba(24, 21, 18, 0.32));
   -webkit-backdrop-filter: blur(12px) saturate(1.2);
-  backdrop-filter: blur(12px) saturate(1.2);
-  border: 1px solid color-mix(in srgb, var(--toast-color) 50%, transparent);
+  backdrop-filter: blur(14px) saturate(1.2);
+  border: 1px solid color-mix(in srgb, var(--toast-color) 45%, transparent);
   border-left: 3px solid var(--toast-color);
   border-radius: var(--radius);
   box-shadow: var(--shadow-md);

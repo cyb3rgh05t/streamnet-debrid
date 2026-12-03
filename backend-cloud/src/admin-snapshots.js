@@ -546,9 +546,23 @@ function fieldStampProfileId(key) {
   return match ? match[1] : null;
 }
 
+// When a profile's data was last touched: its deletion marker (what the apps write when a profile is deleted)
+// or the newest field timestamp of the profile, whichever is later.
+function orphanLastTouchedAt(payload, id) {
+  let latest = Number(payload.profileDeletedAtById?.[id]) || 0;
+  if (isPlainObject(payload.fieldUpdatedAt)) {
+    for (const [key, value] of Object.entries(payload.fieldUpdatedAt)) {
+      if (fieldStampProfileId(key) === id) latest = Math.max(latest, Number(value) || 0);
+    }
+  }
+  return latest;
+}
+
 // Profile ids that still have data in the snapshot although the profile itself is gone.
 // Without any profile the list itself is suspect, so nothing counts as orphaned then.
-export function orphanProfileData(payload) {
+// With `minAgeDays` only profiles that were deliberately deleted (deletion marker present) and not touched for that
+// long are listed: data without a marker may just be a profile a device dropped by mistake.
+export function orphanProfileData(payload, { minAgeDays = null, now = Date.now() } = {}) {
   const known = profileIds(payload);
   if (!known.size) return [];
   const counts = new Map();
@@ -563,7 +577,10 @@ export function orphanProfileData(payload) {
       if (id && !known.has(id)) count(id);
     }
   }
-  return [...counts].map(([id, items]) => ({ id, items }));
+  const orphans = [...counts].map(([id, items]) => ({ id, items }));
+  if (minAgeDays === null) return orphans;
+  const cutoff = now - minAgeDays * 86_400_000;
+  return orphans.filter(({ id }) => Number(payload.profileDeletedAtById?.[id]) > 0 && orphanLastTouchedAt(payload, id) <= cutoff);
 }
 
 function removeProfileData(payload, ids) {
@@ -713,7 +730,7 @@ export function applyAdminSnapshotMutation(
       payload.activeProfileId = String(payload.profiles[0]?.id || "") || null;
     }
   } else if (operation === "cleanup_orphan_profiles") {
-    const orphans = orphanProfileData(payload);
+    const orphans = orphanProfileData(payload, { minAgeDays: request.minAgeDays ?? null, now });
     if (!orphans.length) throw new Error("No orphaned profile data");
     removeProfileData(payload, orphans.map((orphan) => orphan.id));
   } else if (operation === "set_profile_field") {

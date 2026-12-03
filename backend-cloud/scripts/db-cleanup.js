@@ -6,12 +6,13 @@
 //   docker compose exec streamnet-backend node scripts/db-cleanup.js            (dry run)
 //   docker compose exec streamnet-backend node scripts/db-cleanup.js --apply
 //
-// Steps (default: all except "accounts"; pick some with --only=sessions,pairing,devices,events,orphans,accounts):
+// Steps (default: all except "orphans" and "accounts"; pick some with --only=sessions,pairing,devices,events,orphans,accounts):
 //   sessions  logins that were revoked or expired (a refresh token rotation leaves one behind every time)
 //   pairing   expired TV pairing codes, Discord logins and password reset tokens
 //   devices   devices not seen for --device-days (default 30) together with their app-start events
 //   events    old app-start events: only the newest per device is kept (--event-days, default 7)
-//   orphans   data of deleted profiles inside the cloud snapshots (what "Verwaiste Profildaten entfernen" does)
+//   orphans   data of profiles deleted in the app at least --orphan-days ago (default 30), only when asked for explicitly;
+//             data without a deletion marker is never touched
 //   accounts  inactive accounts, only when asked for explicitly (--account-days, default 90)
 //
 // The same steps are available on the "Wartung" page of the admin panel (src/db-cleanup.js).
@@ -33,6 +34,7 @@ const params = {
   sessionDays: parseCleanupDays(args["session-days"], cleanupDefaults.sessionDays, "--session-days"),
   deviceDays: parseCleanupDays(args["device-days"], cleanupDefaults.deviceDays, "--device-days"),
   eventDays: parseCleanupDays(args["event-days"], cleanupDefaults.eventDays, "--event-days"),
+  orphanDays: parseCleanupDays(args["orphan-days"], cleanupDefaults.orphanDays, "--orphan-days"),
   accountDays: parseCleanupDays(args["account-days"], cleanupDefaults.accountDays, "--account-days"),
 };
 

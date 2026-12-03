@@ -4,6 +4,12 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.056] - 2026-12-03
+
+- Backend, Wartung: **„Verwaiste Profildaten“ ist vorsichtiger und standardmäßig aus.** Der Schritt entfernte bisher alle Profil-Daten (Live-TV-Gruppen, Einstellungen, Playlists), deren Profil in der Profilliste fehlte, sofort und bei jedem Lauf. Fehlte ein Profil dort nur wegen eines Sync-Fehlers eines Geräts, waren seine Daten damit weg. Jetzt gilt: Der Schritt ist weder im Skript noch im Panel vorausgewählt (`orphans` läuft nur mit `--only=orphans` bzw. eingeschaltetem Schalter), und er entfernt nur Profile, die die App als gelöscht markiert hat (`profileDeletedAtById`) und an denen seit mindestens **30 Tagen** nichts mehr geschrieben wurde (`--orphan-days`, im Panel „Tage gelöscht“). Daten ohne Löschmarkierung bleiben immer; der Probelauf nennt, wie viele Profile aus diesem Grund bleiben. Die automatische Wartung fasst Snapshots weiterhin nicht an. Der Knopf „Verwaiste Profildaten entfernen“ im Account-Bereich bleibt für den bewussten Einzelfall unverändert. Getestet gegen eine echte Datenbank und eine Kopie der Produktionsdaten (dort nichts betroffen).
+- Admin-Panel: Die Toast-Meldungen oben rechts sind noch durchsichtiger (der Hintergrund lässt die Seite durchscheinen, bleibt aber unscharf und lesbar).
+- Nach `docker compose pull && docker compose up -d` braucht es keine Migration. Strg+F5 im Browser.
+
 ## [Backend 2.6.055] - 2026-12-03
 
 - Backend, Wartung: **VACUUM für die ganze Datenbank.** Unter Wartung → Größe und VACUUM gibt es zwei neue Knöpfe: „Ganze Datenbank: VACUUM“ (`vacuum (analyze)`, sperrt nichts) und „Ganze Datenbank: VACUUM FULL“ (schreibt jede Tabelle neu, jede ist dabei kurz gesperrt). Die Knöpfe je Tabelle bleiben. `POST /admin-api/maintenance/vacuum` nimmt dafür `table` (leer = ganze Datenbank) und `mode` (`full` oder `plain`, Standard `full`; anderes ergibt 400). Größe vorher und nachher stehen in der Meldung, im Verlauf und im Audit-Protokoll (`maintenance_vacuum`, jetzt mit Modus). An einer Kopie der echten Datenbank (21 MB) gemessen: 0,4 s bzw. 2,5 s, Zeilenzahlen und Inhalte unverändert, 21 MB → 19 MB. MAINTENANCE.md nennt die Befehle für die ganze Datenbank.

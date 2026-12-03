@@ -105,6 +105,8 @@ test("only deleting accounts needs a typed confirmation and is never on by defau
   assert.equal(requiredConfirmation(["accounts", "sessions"]), "ACCOUNTS LÖSCHEN");
   assert.deepEqual(cleanupSteps.filter((step) => step.danger).map((step) => step.key), ["accounts"]);
   assert.ok(cleanupSteps.filter((step) => step.danger).every((step) => step.defaultOn === false));
+  // Removing profile data is the one other step that must be asked for.
+  assert.deepEqual(cleanupSteps.filter((step) => !step.defaultOn).map((step) => step.key), ["orphans", "accounts"]);
 });
 
 test("no step can log a device out: logins are only ever removed once they are dead", () => {
@@ -146,4 +148,40 @@ test("against a real database every step leaves all valid logins alone, however 
   const outcome = await runCleanup(pool, { steps: ["sessions", "pairing", "devices", "events"], apply: true });
   assert.equal(outcome.failed, false);
   assert.deepEqual(await left(), { validA: false, validB: false, validIdleForWeeks: false });
+});
+
+test("against a real database the orphan step only removes profiles deleted on purpose long ago", { skip: !databaseUrl && "TEST_DATABASE_URL is not set" }, async (t) => {
+  const pool = new pg.Pool({ connectionString: databaseUrl });
+  const tag = crypto.randomUUID().slice(0, 8);
+  const day = 86_400_000;
+  const now = Date.now();
+  const accountId = (await pool.query("insert into accounts (email, email_normalized) values ($1, $1) returning id", [`orphans-${tag}@example.test`])).rows[0].id;
+  const adminId = (await pool.query("insert into admin_accounts (email, email_normalized, password_hash) values ($1, $1, 'x') returning id", [`admin-${tag}@example.test`])).rows[0].id;
+  t.after(async () => {
+    await pool.query("delete from admin_audit_logs where admin_id = $1", [adminId]);
+    await pool.query("delete from admin_accounts where id = $1", [adminId]);
+    await pool.query("delete from accounts where id = $1", [accountId]);
+    await pool.end();
+  });
+  const snapshot = {
+    profiles: [{ id: "main" }],
+    iptvByProfile: { main: { m3uUrl: "keep" }, old: { m3uUrl: "x" }, recent: { m3uUrl: "x" }, unmarked: { m3uUrl: "x" } },
+    profileDeletedAtById: { old: now - 40 * day, recent: now - 2 * day },
+    fieldUpdatedAt: { "i:main:m3uUrl": now, "i:old:m3uUrl": now - 41 * day },
+  };
+  await pool.query("insert into account_sync_snapshots (account_id, payload, revision) values ($1, $2::jsonb, 7)", [accountId, JSON.stringify(snapshot)]);
+  const stored = async () => (await pool.query("select payload, revision from account_sync_snapshots where account_id = $1", [accountId])).rows[0];
+
+  const dry = await runCleanup(pool, { steps: ["orphans"], params: { orphanDays: 30 }, actor: { adminId } });
+  assert.equal(dry.failed, false);
+  assert.equal(dry.results[0].counts.profiles, 1);
+  assert.deepEqual(Object.keys((await stored()).payload.iptvByProfile).sort(), ["main", "old", "recent", "unmarked"], "a dry run changes nothing");
+
+  const real = await runCleanup(pool, { steps: ["orphans"], params: { orphanDays: 30 }, apply: true, actor: { adminId } });
+  assert.equal(real.failed, false);
+  assert.ok(real.results[0].notes.some((note) => note.startsWith("2 Profile bleiben unberührt")));
+  const after = await stored();
+  assert.deepEqual(Object.keys(after.payload.iptvByProfile).sort(), ["main", "recent", "unmarked"]);
+  assert.equal(after.payload.iptvByProfile.main.m3uUrl, "keep");
+  assert.equal(Number(after.revision), 8);
 });

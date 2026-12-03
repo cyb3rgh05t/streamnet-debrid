@@ -65,7 +65,7 @@ test("the page data lists sizes, steps with their confirmation words, past runs 
     ["sessions", false, null], ["pairing", false, null], ["devices", false, null], ["events", false, null],
     ["orphans", false, null], ["accounts", true, "ACCOUNTS LÖSCHEN"],
   ]);
-  assert.deepEqual(body.defaults, { sessionDays: 7, deviceDays: 30, eventDays: 7, accountDays: 90 });
+  assert.deepEqual(body.defaults, { sessionDays: 7, deviceDays: 30, eventDays: 7, orphanDays: 30, accountDays: 90 });
   assert.equal(body.runs[0].admin_email, "admin@example.test");
   assert.deepEqual(body.backup, { available: true, version: "pg_dump (PostgreSQL) 16.16" });
   assert.equal(typeof body.automatic.enabled, "boolean");

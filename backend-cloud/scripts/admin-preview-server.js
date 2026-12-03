@@ -404,10 +404,10 @@ const server = createServer(async (request, reply) => {
           step("pairing", "Abgelaufene Kopplungen und Tokens", "TV-Kopplungscodes, Discord-Logins und Passwort-Reset-Tokens, die seit mehr als einem Tag abgelaufen sind.", null, null, true, false, null),
           step("devices", "Lange stille Geräte", "Geräte, die sich lange nicht gemeldet haben, samt Live-Status und App-Start-Ereignissen. Sie erscheinen beim nächsten Start der App neu.", "deviceDays", "Tage still", true, false, null),
           step("events", "Alte App-Start-Ereignisse", "Ereignisse, die älter als die Frist sind. Je Gerät bleibt das neueste.", "eventDays", "Tage alt", true, false, null),
-          step("orphans", "Verwaiste Profildaten", "Daten gelöschter Profile in den Cloud-Snapshots. Jeder betroffene Account bekommt eine neue Revision und einen Audit-Eintrag.", null, null, true, false, null),
+          step("orphans", "Verwaiste Profildaten", "Daten von Profilen, die in der App gelöscht wurden (Löschmarkierung vorhanden) und seit der Frist unberührt sind. Daten ohne Löschmarkierung bleiben immer. Jeder betroffene Account bekommt eine neue Revision und einen Audit-Eintrag.", "orphanDays", "Tage gelöscht", false, false, null),
           step("accounts", "Inaktive Accounts löschen", "Accounts ohne Gerätemeldung, Login, Sync und Wiedergabe in der Frist werden samt allen Daten endgültig gelöscht. Das lässt sich nicht rückgängig machen.", "accountDays", "Tage inaktiv", false, true, "ACCOUNTS LÖSCHEN"),
         ],
-        defaults: { sessionDays: 7, deviceDays: 30, eventDays: 7, accountDays: 90 },
+        defaults: { sessionDays: 7, deviceDays: 30, eventDays: 7, orphanDays: 30, accountDays: 90 },
         measurements: [
           { key: "snapshots", label: "Snapshot-Größen", description: "Wie groß die Cloud-Snapshots der Accounts sind (Median, p90, p99, Maximum) und wie oft sie schon geschrieben wurden." },
           { key: "sections", label: "Größte Abschnitte im Snapshot", description: "Welche Bereiche eines Snapshots (Profile, Add-ons, Playlists …) zusammen am meisten Platz brauchen." },
@@ -430,7 +430,7 @@ const server = createServer(async (request, reply) => {
         pairing: { facts: [["TV-Kopplungen", 0], ["Discord-Logins", 0], ["Passwort-Reset-Tokens", 0]], notes: [] },
         devices: { facts: [["App-Start-Ereignisse dieser Geräte", 0], ["Geräteeinträge (Live-Status)", 0], ["Ereignisse von Geräten ohne Live-Status, zuletzt vor mehr als der Frist gesehen", 0]], notes: [] },
         events: { facts: [["Zeilen", 0]], notes: [] },
-        orphans: { facts: [], notes: ["Keine verwaisten Profildaten gefunden."] },
+        orphans: { facts: [], notes: ["Keine verwaisten Profildaten, die alt genug sind.", "2 Profile bleiben unberührt: nicht 30 Tage gelöscht oder ohne Löschmarkierung."] },
         accounts: { facts: [], notes: ["Keine Accounts, die seit 90 Tagen ohne Gerät, Login, Sync und Wiedergabe sind."] },
       };
       const titles = {
@@ -438,7 +438,7 @@ const server = createServer(async (request, reply) => {
         pairing: "Abgelaufene Kopplungen und Tokens (seit mehr als 1 Tag)",
         devices: "Geräte, die seit 30 Tagen nicht gemeldet haben",
         events: "Alte App-Start-Ereignisse (älter als 7 Tage, je Gerät bleibt das neueste)",
-        orphans: "Verwaiste Profildaten in den Cloud-Snapshots",
+        orphans: "Daten gelöschter Profile (seit 30 Tagen gelöscht)",
         accounts: "Inaktive Accounts (seit 90 Tagen)",
       };
       const results = (body.steps ?? []).filter((key) => demoResults[key]).map((key) => ({

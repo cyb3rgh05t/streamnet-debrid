@@ -45,7 +45,7 @@ Das Skript ist **immer erst ein Trockenlauf** und ändert nichts. Alle Schritte 
 **1. Trockenlauf**
 
 ```
-docker compose exec streamnet-backend node scripts/db-cleanup.js --only=devices,events,orphans
+docker compose exec streamnet-backend node scripts/db-cleanup.js --only=devices,events
 ```
 
 **2. Backup** (vor jedem `--apply`, siehe [Backup](#backup-und-wiederherstellen))
@@ -57,7 +57,7 @@ docker compose exec -T postgres sh -lc 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRE
 **3. Ausführen** (derselbe Befehl plus `--apply`)
 
 ```
-docker compose exec streamnet-backend node scripts/db-cleanup.js --only=devices,events,orphans --apply
+docker compose exec streamnet-backend node scripts/db-cleanup.js --only=devices,events --apply
 ```
 
 Ein Schritt, der einen Fehler hat, wird für sich zurückgenommen, die anderen laufen weiter; das Skript endet dann mit Fehlercode 1.
@@ -67,10 +67,11 @@ Ein Schritt, der einen Fehler hat, wird für sich zurückgenommen, die anderen l
 | Option | Bedeutung | Standard |
 |---|---|---|
 | `--apply` | Änderungen wirklich speichern. Ohne die Option ist es ein Trockenlauf. | aus |
-| `--only=a,b,c` | Nur diese Schritte ausführen (Komma ohne Leerzeichen). | `sessions,pairing,devices,events,orphans` |
+| `--only=a,b,c` | Nur diese Schritte ausführen (Komma ohne Leerzeichen). | `sessions,pairing,devices,events` |
 | `--session-days=N` | Logins zählen als tot, wenn sie seit mehr als N Tagen widerrufen oder abgelaufen sind. | 7 |
 | `--device-days=N` | Geräte entfernen, die seit mehr als N Tagen nichts gemeldet haben. | 30 |
 | `--event-days=N` | App-Start-Ereignisse entfernen, die älter als N Tage sind (das neueste je Gerät bleibt). | 7 |
+| `--orphan-days=N` | Nur mit `--only=orphans`: Profildaten entfernen, die seit mindestens N Tagen als gelöscht markiert und unberührt sind. | 30 |
 | `--account-days=N` | Accounts gelten als inaktiv nach N Tagen ohne jede Aktivität. | 90 |
 
 Die Zahlen müssen ganze Zahlen ab 1 sein. Ein unbekannter Schrittname bricht sofort ab, bevor etwas angefasst wird.
@@ -83,10 +84,10 @@ Die Zahlen müssen ganze Zahlen ab 1 sein. Ein unbekannter Schrittname bricht so
 | `pairing` | abgelaufene TV-Kopplungen, Discord-Logins, Passwort-Reset-Tokens (älter als 1 Tag) | ja | ja |
 | `devices` | Geräte, die länger als `--device-days` nichts gemeldet haben, samt Live-Status und Ereignissen | ja | nein |
 | `events` | alte App-Start-Ereignisse; je Gerät bleibt das neueste | ja | nein |
-| `orphans` | Daten gelöschter Profile in den Cloud-Snapshots (neue Revision und Audit-Eintrag je Account) | ja | nein |
+| `orphans` | Daten gelöschter Profile in den Cloud-Snapshots, nur wenn die App das Profil als gelöscht markiert hat und seit `--orphan-days` nichts mehr daran geschrieben wurde (neue Revision und Audit-Eintrag je Account) | **nein** | nein |
 | `accounts` | inaktive Accounts samt allen Daten | **nein** | nein |
 
-`accounts` läuft nie von allein und nie ohne ausdrückliches `--only=`.
+`orphans` und `accounts` laufen nie von allein und nie ohne ausdrückliches `--only=`.
 
 ### Was es bewusst nicht gibt: Logins abmelden
 
@@ -132,11 +133,13 @@ docker compose exec streamnet-backend node scripts/db-cleanup.js --only=devices,
 
 Vorsicht bei `--device-days` mit sehr kleinen Zahlen: Geräte, die nur einmal pro Woche benutzt werden, verschwinden dann aus der Geräteliste und aus „Version Stats“, bis sie sich wieder melden. Beim Test auf der Kopie vom 01.12. wären es mit `--device-days=1` 285 Geräteeinträge gewesen. Das schadet den Geräten nicht (sie erscheinen beim nächsten Start neu), macht aber die Zahlen der Panel-Karten leer.
 
-**Nur verwaiste Profildaten**
+**Nur verwaiste Profildaten** (nie im Standardlauf)
 
 ```
-docker compose exec streamnet-backend node scripts/db-cleanup.js --only=orphans
+docker compose exec streamnet-backend node scripts/db-cleanup.js --only=orphans --orphan-days=30
 ```
+
+Entfernt werden nur Daten von Profilen, die in der App gelöscht wurden (die Löschmarkierung `profileDeletedAtById` steht im Snapshot) und an denen seit mindestens 30 Tagen nichts mehr geschrieben wurde. Daten ohne Löschmarkierung bleiben immer: ein Gerät kann ein Profil aus der Liste verloren haben, und dann sind Live-TV-Gruppen und Einstellungen genau diese Daten. Der Trockenlauf nennt, wie viele Profile aus diesem Grund bleiben. Einzelne Reste ohne Markierung lassen sich im Account-Bereich von Hand entfernen.
 
 ## Panel-Buttons und Skript
 

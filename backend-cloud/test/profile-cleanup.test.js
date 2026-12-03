@@ -56,3 +56,21 @@ test("orphaned profile data is found and removed on request, never the data of e
 test("without any profile nothing counts as orphaned", () => {
   assert.deepEqual(orphanProfileData({ profiles: [], iptvByProfile: { x: {} } }), []);
 });
+
+test("with a minimum age only profiles deleted on purpose and untouched for long are orphaned", () => {
+  const day = 86_400_000;
+  const now = 100 * day;
+  const leftovers = {
+    profiles: [{ id: "main" }],
+    iptvByProfile: { main: {}, old: {}, recent: {}, unmarked: {}, touched: {} },
+    profileDeletedAtById: { old: now - 40 * day, recent: now - 5 * day, touched: now - 40 * day },
+    // "touched" was deleted long ago, but a device wrote to it ten days ago, so it is not left alone yet.
+    fieldUpdatedAt: { "p:old:a": now - 41 * day, "p:touched:a": now - 10 * day, "p:unmarked:a": now - 90 * day },
+  };
+  assert.deepEqual(orphanProfileData(leftovers, { minAgeDays: 30, now }).map((orphan) => orphan.id), ["old"]);
+  assert.deepEqual(orphanProfileData(leftovers, { minAgeDays: 1, now }).map((orphan) => orphan.id), ["old", "recent", "touched"]);
+  assert.deepEqual(orphanProfileData(leftovers).map((orphan) => orphan.id).sort(), ["old", "recent", "touched", "unmarked"]);
+
+  const cleaned = applyAdminSnapshotMutation(leftovers, { operation: "cleanup_orphan_profiles", minAgeDays: 30 }, now);
+  assert.deepEqual(Object.keys(cleaned.iptvByProfile).sort(), ["main", "recent", "touched", "unmarked"]);
+});

@@ -110,6 +110,7 @@ export function registerMaintenanceRoutes(
         sessionDays: parseCleanupDays(given.sessionDays, cleanupDefaults.sessionDays, "Tage für tote Logins"),
         deviceDays: parseCleanupDays(given.deviceDays, cleanupDefaults.deviceDays, "Tage für stille Geräte"),
         eventDays: parseCleanupDays(given.eventDays, cleanupDefaults.eventDays, "Tage für alte Ereignisse"),
+        orphanDays: parseCleanupDays(given.orphanDays, cleanupDefaults.orphanDays, "Tage für gelöschte Profile"),
         accountDays: parseCleanupDays(given.accountDays, cleanupDefaults.accountDays, "Tage für inaktive Accounts"),
       };
     } catch (error) {

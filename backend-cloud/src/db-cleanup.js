@@ -7,7 +7,7 @@ import { applyAdminSnapshotMutation, orphanProfileData } from "./admin-snapshots
 import { deadLoginCondition, expiredPairingCondition, maintenanceLockKey } from "./maintenance.js";
 import { payloadUpdatedAtMillis } from "./snapshots.js";
 
-export const cleanupDefaults = { sessionDays: 7, deviceDays: 30, eventDays: 7, accountDays: 90 };
+export const cleanupDefaults = { sessionDays: 7, deviceDays: 30, eventDays: 7, orphanDays: 30, accountDays: 90 };
 export const maxCleanupDays = 3650;
 
 // `danger` steps never run by default and need an explicit typed confirmation in the admin panel.
@@ -50,9 +50,11 @@ export const cleanupSteps = [
   {
     key: "orphans",
     label: "Verwaiste Profildaten",
-    description: "Daten gelöschter Profile in den Cloud-Snapshots. Jeder betroffene Account bekommt eine neue Revision und einen Audit-Eintrag.",
-    param: null,
-    defaultOn: true,
+    description:
+      "Daten von Profilen, die in der App gelöscht wurden (Löschmarkierung vorhanden) und seit der Frist unberührt sind. Daten ohne Löschmarkierung bleiben immer. Jeder betroffene Account bekommt eine neue Revision und einen Audit-Eintrag.",
+    param: "orphanDays",
+    paramLabel: "Tage gelöscht",
+    defaultOn: false,
     danger: false,
   },
   {
@@ -116,10 +118,13 @@ function auditInsert(client, { adminId, accountId, operation, reason, details, r
   );
 }
 
-async function cleanOrphans(client, { actor }) {
-  const candidates = (await client.query("select account_id, payload from account_sync_snapshots")).rows
-    .filter((row) => orphanProfileData(row.payload).length > 0);
-  if (!candidates.length) return { facts: [], notes: ["Keine verwaisten Profildaten gefunden."] };
+async function cleanOrphans(client, { actor, params }) {
+  const rows = (await client.query("select account_id, payload from account_sync_snapshots")).rows;
+  const options = { minAgeDays: params.orphanDays, now: Date.now() };
+  const candidates = rows.filter((row) => orphanProfileData(row.payload, options).length > 0);
+  const kept = rows.reduce((sum, row) => sum + orphanProfileData(row.payload).length - orphanProfileData(row.payload, options).length, 0);
+  const keptNote = kept ? [`${number(kept)} Profile bleiben unberührt: nicht ${params.orphanDays} Tage gelöscht oder ohne Löschmarkierung.`] : [];
+  if (!candidates.length) return { facts: [], notes: ["Keine verwaisten Profildaten, die alt genug sind.", ...keptNote] };
   const adminId = actor.adminId ?? (await firstAdminId(client));
   const profiles = new Set();
   let entries = 0;
@@ -132,11 +137,11 @@ async function cleanOrphans(client, { actor }) {
       "select payload, revision from account_sync_snapshots where account_id = $1 for update",
       [accountId],
     )).rows[0];
-    const orphans = orphanProfileData(current.payload);
+    const orphans = orphanProfileData(current.payload, options);
     if (!orphans.length) continue;
     let nextPayload;
     try {
-      nextPayload = applyAdminSnapshotMutation(current.payload, { operation: "cleanup_orphan_profiles" });
+      nextPayload = applyAdminSnapshotMutation(current.payload, { operation: "cleanup_orphan_profiles", minAgeDays: params.orphanDays }, options.now);
     } catch (error) {
       skipped.push(`${String(accountId).slice(0, 8)} (${error.message})`);
       continue;
@@ -173,7 +178,7 @@ async function cleanOrphans(client, { actor }) {
       { key: "profiles", label: "Verwaiste Profile", value: profiles.size, text: `${number(profiles.size)} (${number(entries)} Einträge)` },
       { key: "savedBytes", label: "Snapshots schrumpfen um zusammen", value: savedBytes, text: kb(savedBytes) },
     ],
-    notes: skipped.length ? [`Übersprungen: ${skipped.join(", ")}`] : [],
+    notes: [...keptNote, ...(skipped.length ? [`Übersprungen: ${skipped.join(", ")}`] : [])],
   };
 }
 
@@ -300,7 +305,7 @@ const stepRunners = {
       }],
     }),
   },
-  orphans: { title: () => "Verwaiste Profildaten in den Cloud-Snapshots", run: cleanOrphans },
+  orphans: { title: ({ orphanDays }) => `Daten gelöschter Profile (seit ${orphanDays} Tagen gelöscht)`, run: cleanOrphans },
   accounts: { title: ({ accountDays }) => `Inaktive Accounts (seit ${accountDays} Tagen)`, run: cleanAccounts },
 };
 
