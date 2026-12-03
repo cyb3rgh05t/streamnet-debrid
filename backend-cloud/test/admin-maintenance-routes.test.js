@@ -169,15 +169,42 @@ test("VACUUM FULL only runs for a table that exists and is logged with before an
 
   const ok = await post("/admin-api/maintenance/vacuum", { table: 'we"ird' });
   assert.equal(ok.statusCode, 200);
-  assert.deepEqual(ok.json(), { accepted: true, table: 'we"ird', sizeBefore: 100, sizeAfter: 100 });
+  assert.deepEqual(ok.json(), { accepted: true, table: 'we"ird', mode: "full", sizeBefore: 100, sizeAfter: 100 });
   assert.ok(statements.some(({ sql }) => sql === 'vacuum full "we""ird"'));
   const [audit] = audits(statements);
   assert.equal(audit.params[2], "maintenance_vacuum");
-  assert.deepEqual(JSON.parse(audit.params[4]), { table: 'we"ird', sizeBefore: 100, sizeAfter: 100 });
+  assert.deepEqual(JSON.parse(audit.params[4]), { table: 'we"ird', mode: "full", sizeBefore: 100, sizeAfter: 100 });
   assert.ok(statements.some(({ sql }) => sql.includes("pg_advisory_unlock")));
   assert.equal(state.released, 1);
 });
 
+test("VACUUM without a table covers the whole database, in plain or full mode, and says what it did", async (t) => {
+  const { post, statements } = fixture(t);
+  const plain = await post("/admin-api/maintenance/vacuum", { mode: "plain" });
+  assert.equal(plain.statusCode, 200);
+  assert.deepEqual(plain.json(), { accepted: true, table: null, mode: "plain", sizeBefore: 4096, sizeAfter: 4096 });
+  assert.ok(statements.some(({ sql }) => sql === "vacuum (analyze)"));
+
+  const full = await post("/admin-api/maintenance/vacuum", { table: null, mode: "full" });
+  assert.equal(full.statusCode, 200);
+  assert.ok(statements.some(({ sql }) => sql === "vacuum full"));
+  const logged = audits(statements).map((audit) => [audit.params[2], audit.params[3], JSON.parse(audit.params[4]).table]);
+  assert.deepEqual(logged, [["maintenance_vacuum", "VACUUM (ANALYZE) (ganze Datenbank)", null], ["maintenance_vacuum", "VACUUM FULL (ganze Datenbank)", null]]);
+
+  const onTable = await post("/admin-api/maintenance/vacuum", { table: "account_sessions", mode: "plain" });
+  assert.equal(onTable.statusCode, 200);
+  assert.ok(statements.some(({ sql }) => sql === 'vacuum (analyze) "account_sessions"'));
+});
+
+test("VACUUM rejects unknown modes before touching anything", async (t) => {
+  const { post, state, statements } = fixture(t);
+  for (const mode of ["analyze", "FULL", "", 1, {}]) {
+    const response = await post("/admin-api/maintenance/vacuum", { mode });
+    assert.equal(response.statusCode, 400, JSON.stringify(mode));
+  }
+  assert.equal(state.connects, 0);
+  assert.ok(!statements.some(({ sql }) => sql.startsWith("vacuum")));
+});
 test("VACUUM FULL waits its turn while another maintenance holds the lock", async (t) => {
   const { post, statements } = fixture(t, { lock: false });
   const response = await post("/admin-api/maintenance/vacuum", { table: "account_sessions" });

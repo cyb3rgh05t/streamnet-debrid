@@ -4,6 +4,11 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.055] - 2026-12-03
+
+- Backend, Wartung: **VACUUM für die ganze Datenbank.** Unter Wartung → Größe und VACUUM gibt es zwei neue Knöpfe: „Ganze Datenbank: VACUUM“ (`vacuum (analyze)`, sperrt nichts) und „Ganze Datenbank: VACUUM FULL“ (schreibt jede Tabelle neu, jede ist dabei kurz gesperrt). Die Knöpfe je Tabelle bleiben. `POST /admin-api/maintenance/vacuum` nimmt dafür `table` (leer = ganze Datenbank) und `mode` (`full` oder `plain`, Standard `full`; anderes ergibt 400). Größe vorher und nachher stehen in der Meldung, im Verlauf und im Audit-Protokoll (`maintenance_vacuum`, jetzt mit Modus). An einer Kopie der echten Datenbank (21 MB) gemessen: 0,4 s bzw. 2,5 s, Zeilenzahlen und Inhalte unverändert, 21 MB → 19 MB. MAINTENANCE.md nennt die Befehle für die ganze Datenbank.
+- Nach `docker compose pull && docker compose up -d` braucht es keine Migration. Strg+F5 im Browser.
+
 ## [Backend 2.6.054] - 2026-12-03
 
 - Backend, Wartung: Der Schritt **„Doppelte gültige Logins“** ist aus `scripts/db-cleanup.js` und aus der Rubrik Wartung **entfernt**. Er hat am 02.12.2026 um 06:39 in einer einzigen Aktion 145 gültige Logins von 48 Accounts abgemeldet; 126 davon waren älter als 7 Tage, aber noch gültig, also selten benutzte Geräte (überwiegend Web-Browser und TV-Kopplungen), und die Nutzer mussten sich neu anmelden. Ein Gerät hält genau einen gültigen Login, deshalb lässt sich ein „doppelter“ nicht von einem zweiten echten Gerät unterscheiden (gleicher Client, gleiche Browser-Kennung, gleiche IP). Kein Schritt meldet jetzt noch gültige Logins ab; entfernt werden nur Logins, die schon widerrufen oder abgelaufen sind. Ein Test gegen eine echte Datenbank stellt das sicher (drei gleich aussehende gültige Logins, einer wochenlang unbenutzt, bleiben bei allen Schritten erhalten). `--only=duplicates` meldet jetzt „Unbekannter Schritt“.

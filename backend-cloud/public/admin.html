@@ -664,8 +664,16 @@
             <div class="section-heading">
               <div>
                 <p class="eyebrow">TABELLEN</p>
-                <h2 id="maintenance-tables-title">Größe und VACUUM FULL</h2>
+                <h2 id="maintenance-tables-title">Größe und VACUUM</h2>
               </div>
+            </div>
+            <div class="maint-actions maint-vacuum-all">
+              <button id="maintenance-vacuum-plain" class="button secondary" type="button">Ganze Datenbank: VACUUM</button>
+              <button id="maintenance-vacuum-full" class="button secondary" type="button">Ganze Datenbank: VACUUM FULL</button>
+              <p class="dashboard-note">
+                „VACUUM“ sperrt nichts und macht freien Platz wieder nutzbar (mit Statistik-Update). „VACUUM FULL“
+                schreibt jede Tabelle neu und gibt Platz ans System zurück; jede Tabelle ist dabei kurz gesperrt.
+              </p>
             </div>
             <div class="table-wrap">
               <table>
@@ -681,9 +689,10 @@
               </table>
             </div>
             <p class="dashboard-note">
-              Gelöschte Zeilen gibt PostgreSQL nur zur Wiederverwendung frei. Die Dateien schrumpfen erst nach
-              „VACUUM FULL“. Das sperrt die Tabelle für die Dauer (bei diesen Größen Sekunden) und braucht kurz
-              Platz in der Größe der Tabelle. Am besten zu einer ruhigen Zeit.
+              Gelöschte Zeilen gibt PostgreSQL nur zur Wiederverwendung frei; das erledigt meist schon Autovacuum von allein.
+              Die Dateien schrumpfen erst nach „VACUUM FULL“. Das sperrt die Tabelle für die Dauer (bei dieser Größe
+              Sekundenbruchteile bis Sekunden) und braucht kurz Platz in der Größe der Tabelle. Am besten zu einer ruhigen Zeit.
+              Die Knöpfe je Zeile gelten nur für diese Tabelle.
             </p>
           </section>
 

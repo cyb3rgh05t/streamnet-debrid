@@ -32,7 +32,7 @@ Alles, was das Skript kann, gibt es auch in der Seitenleiste unter **Wartung**, 
 - **Zustand:** Größe der Datenbank, ob die Automatik an ist, was ihr letzter Lauf entfernt hat (seit dem Start des Backends) und wann der nächste kommt.
 - **Aufräumen:** alle sieben Schritte des Skripts als Auswahl, mit den Fristen als Zahlenfelder. „Probelauf“ zeigt die Zahlen, ändert nichts und ist dasselbe wie der Trockenlauf des Skripts. „Ausführen“ ist erst nach einem Probelauf mit **denselben** Einstellungen möglich und fragt noch einmal nach.
 - **Gefährlicher Schritt** („Inaktive Accounts löschen“) ist nie vorgewählt. Zum Ausführen muss `ACCOUNTS LÖSCHEN` eingetippt werden. Das prüft auch das Backend, nicht nur die Seite.
-- **Tabellen:** Größe und Zeilenzahl je Tabelle mit einem Knopf „VACUUM FULL“ pro Tabelle.
+- **Tabellen:** Größe und Zeilenzahl je Tabelle mit einem Knopf „VACUUM FULL“ pro Tabelle, dazu „VACUUM“ und „VACUUM FULL“ für die ganze Datenbank.
 - **Backup:** „Backup herunterladen“ erstellt mit `pg_dump` (Format `custom`, wie der Befehl unten) eine Datei und lädt sie herunter. Sie enthält alle Daten, auch Passwort-Hashes und Logins: sicher aufbewahren. Das Backup-Werkzeug steckt ab Backend 2.6.050 im Image; ist es nicht vorhanden, zeigt die Seite das an.
 - **Verlauf:** die letzten Läufe von dieser Seite (Aufräumen, VACUUM FULL, Backup) mit Admin und Ergebnis. Probeläufe werden nicht protokolliert. Jeder echte Lauf steht auch im Audit-Protokoll.
 
@@ -169,12 +169,21 @@ Alte Backups bleiben liegen; räume sie von Hand auf, wenn der Platz knapp wird.
 
 ## Dateien verkleinern (optional)
 
-Gelöschte Zeilen gibt PostgreSQL nur zur Wiederverwendung frei. Die Dateien schrumpfen erst nach `VACUUM FULL`. Das sperrt die Tabelle kurz (bei diesen Größen Sekunden), am besten zu einer ruhigen Zeit. Im Admin-Panel gibt es dafür unter **Wartung → Tabellen** einen Knopf je Tabelle, oder per Befehl:
+Gelöschte Zeilen gibt PostgreSQL nur zur Wiederverwendung frei. Die Dateien schrumpfen erst nach `VACUUM FULL`. Das sperrt die Tabelle kurz (bei diesen Größen Sekunden), am besten zu einer ruhigen Zeit. Im Admin-Panel gibt es dafür unter **Wartung → Größe und VACUUM** einen Knopf je Tabelle und zwei Knöpfe für die **ganze Datenbank** (`VACUUM` und `VACUUM FULL`), oder per Befehl:
 
 ```
 docker compose exec postgres psql -U streamnet -d streamnet -c "vacuum full account_sessions"
 docker compose exec postgres psql -U streamnet -d streamnet -c "vacuum full app_usage_events"
 ```
+
+Für die ganze Datenbank, ohne Tabelle:
+
+```
+docker compose exec postgres psql -U streamnet -d streamnet -c "vacuum (analyze)"
+docker compose exec postgres psql -U streamnet -d streamnet -c "vacuum full"
+```
+
+`vacuum (analyze)` sperrt nichts und macht freien Platz wieder nutzbar. `vacuum full` schreibt nacheinander jede Tabelle neu und sperrt sie dabei jeweils kurz. An einer Kopie der Datenbank mit 21 MB: 0,4 s bzw. 2,5 s, Zeilen und Inhalte unverändert, 21 MB → 19 MB. Beides löscht keine Daten.
 
 Größe der Tabellen ansehen:
 

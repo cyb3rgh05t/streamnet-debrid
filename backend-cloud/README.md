@@ -400,7 +400,7 @@ this policy; edit the playlist field rather than the internal policy map.
 The backend removes dead logins and expired pairing codes on its own. Cleaning
 devices, old events, orphaned profile data and inactive
 accounts is done on request with `scripts/db-cleanup.js` or on the
-"Wartung" page of the admin panel (dry run first, VACUUM FULL per table and a
+"Wartung" page of the admin panel (dry run first, VACUUM / VACUUM FULL per table or for the whole database and a
 database backup download included); see [MAINTENANCE.md](MAINTENANCE.md)
 (in German) for the details.
 

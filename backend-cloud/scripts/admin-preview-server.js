@@ -474,7 +474,8 @@ const server = createServer(async (request, reply) => {
       });
     }
     if (url.pathname === "/admin-api/maintenance/vacuum" && request.method === "POST") {
-      return json(reply, 200, { accepted: true, table: (await readBody(request)).table, sizeBefore: 2_768_896, sizeAfter: 1_048_576 });
+      const body = await readBody(request);
+      return json(reply, 200, { accepted: true, table: body.table ?? null, mode: body.mode ?? "full", sizeBefore: 22_020_096, sizeAfter: 19_922_944 });
     }
     if (url.pathname === "/admin-api/maintenance/backup" && request.method === "POST") {
       return json(reply, 501, { error: "Demo: Im Demo-Modus gibt es kein Backup." });

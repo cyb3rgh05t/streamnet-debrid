@@ -586,7 +586,7 @@ function formatAuditOperation(operation) {
     set_app_settings: "App-Einstellungen gesetzt",
     app_defaults_save: "App-Einstellungen: Default für neue Accounts gespeichert",
     maintenance_run: "Wartung: Aufräumen",
-    maintenance_vacuum: "Wartung: VACUUM FULL",
+    maintenance_vacuum: "Wartung: VACUUM",
     maintenance_backup: "Wartung: Backup heruntergeladen",
   };
   const global = typeof operation === "string" && operation.startsWith("global_");
@@ -4825,7 +4825,8 @@ function formatMaintenanceAutomatic(automatic) {
 function maintenanceRunSummary(run) {
   const details = run.details ?? {};
   if (run.operation === "maintenance_vacuum") {
-    return `${details.table}: ${formatBytes(details.sizeBefore)} → ${details.sizeAfter == null ? "?" : formatBytes(details.sizeAfter)}`;
+    const what = `${details.mode === "plain" ? "VACUUM" : "VACUUM FULL"} ${details.table ?? "ganze Datenbank"}`;
+    return `${what}: ${formatBytes(details.sizeBefore)} → ${details.sizeAfter == null ? "?" : formatBytes(details.sizeAfter)}`;
   }
   if (run.operation === "maintenance_backup") return formatBytes(details.sizeBytes);
   const primary = {
@@ -4867,7 +4868,7 @@ function renderMaintenance(data) {
     button.type = "button";
     button.className = "button secondary maintenance-vacuum";
     button.textContent = "VACUUM FULL";
-    button.addEventListener("click", () => vacuumTable(table, button));
+    button.addEventListener("click", () => runVacuum(table, "full", button));
     action.append(button);
     row.append(textCell(table.name, "account-primary"), textCell(table.rows.toLocaleString("de-DE")), textCell(formatBytes(table.sizeBytes)), action);
     return row;
@@ -5018,19 +5019,25 @@ async function runMaintenance(apply) {
   }
 }
 
-async function vacuumTable(table, button) {
+// table === null vacuums the whole database; mode is "full" (rewrites, locks each table briefly) or "plain" (no locks).
+async function runVacuum(table, mode, button) {
+  const whole = table === null;
+  const full = mode === "full";
+  const scope = whole ? "die ganze Datenbank" : `die Tabelle „${table.name}“ (${formatBytes(table.sizeBytes)})`;
   const confirmed = await confirmAction({
-    title: `VACUUM FULL ${table.name}`,
+    title: `${full ? "VACUUM FULL" : "VACUUM"} ${whole ? "(ganze Datenbank)" : table.name}`,
     eyebrow: "WARTUNG",
-    message: `Die Tabelle „${table.name}“ (${formatBytes(table.sizeBytes)}) wird neu geschrieben und für die Dauer gesperrt. Anfragen, die sie brauchen, warten so lange. Es wird kurz Platz in der Größe der Tabelle gebraucht.`,
-    confirmLabel: "VACUUM FULL starten",
-    danger: true,
+    message: full
+      ? `Es wird ${scope} neu geschrieben. Jede Tabelle ist dabei für die Dauer ihres Neuschreibens gesperrt, Anfragen die sie brauchen warten so lange. Es wird kurz zusätzlicher Platz gebraucht. Daten gehen dabei nicht verloren.`
+      : `Es wird ${scope} aufgeräumt und die Statistik aktualisiert. Das sperrt keine Tabelle und macht freien Platz wieder nutzbar; die Dateien werden nicht kleiner. Daten gehen dabei nicht verloren.`,
+    confirmLabel: full ? "VACUUM FULL starten" : "VACUUM starten",
+    danger: full,
   });
   if (!confirmed) return;
   setButtonBusy(button, true, "Läuft…");
   try {
-    const result = await api("/admin-api/maintenance/vacuum", { method: "POST", body: JSON.stringify({ table: table.name }) });
-    showToast(`${result.table}: ${formatBytes(result.sizeBefore)} → ${formatBytes(result.sizeAfter)}`);
+    const result = await api("/admin-api/maintenance/vacuum", { method: "POST", body: JSON.stringify({ table: whole ? null : table.name, mode }) });
+    showToast(`${full ? "VACUUM FULL" : "VACUUM"} ${result.table ?? "ganze Datenbank"}: ${formatBytes(result.sizeBefore)} → ${formatBytes(result.sizeAfter)}`);
     await loadMaintenance();
   } catch (error) {
     showApiError(error);
@@ -5038,7 +5045,6 @@ async function vacuumTable(table, button) {
     setButtonBusy(button, false);
   }
 }
-
 async function downloadBackup() {
   const confirmed = await confirmAction({
     title: "Backup herunterladen",
@@ -5182,6 +5188,8 @@ byId("maintenance-steps").addEventListener("change", updateMaintenanceButtons);
 byId("maintenance-dry-run").addEventListener("click", () => runMaintenance(false));
 byId("maintenance-apply").addEventListener("click", () => runMaintenance(true));
 byId("maintenance-backup-button").addEventListener("click", downloadBackup);
+byId("maintenance-vacuum-plain").addEventListener("click", (event) => runVacuum(null, "plain", event.currentTarget));
+byId("maintenance-vacuum-full").addEventListener("click", (event) => runVacuum(null, "full", event.currentTarget));
 byId("maintenance-measure-steps").addEventListener("change", updateMeasureButton);
 byId("maintenance-measure-run").addEventListener("click", runMeasurement);
 

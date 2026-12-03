@@ -159,12 +159,19 @@ export function registerMaintenanceRoutes(
     }
   });
 
+  // Without a table the whole database is vacuumed. mode "full" rewrites the tables and locks each one while it is
+  // processed; mode "plain" (VACUUM ANALYZE) locks nothing and only makes the freed space reusable.
   app.post("/admin-api/maintenance/vacuum", async (request, reply) => {
     reply.header("Cache-Control", "no-store");
     const admin = await authenticateAdmin(request);
-    const table = typeof request.body?.table === "string" ? request.body.table : "";
-    const known = (await userTables()).find((entry) => entry.name === table);
-    if (!known) return reply.code(400).send({ error: "Unbekannte Tabelle" });
+    const body = request.body && typeof request.body === "object" ? request.body : {};
+    const mode = body.mode === undefined ? "full" : body.mode;
+    if (mode !== "full" && mode !== "plain") return reply.code(400).send({ error: "Unbekannter Modus" });
+    const table = body.table === undefined || body.table === null ? null : String(body.table);
+    const databaseSize = async () => Number((await pool.query("select pg_database_size(current_database())::bigint as size_bytes")).rows[0].size_bytes);
+    const known = table === null ? null : (await userTables()).find((entry) => entry.name === table);
+    if (table !== null && !known) return reply.code(400).send({ error: "Unbekannte Tabelle" });
+    const sizeBefore = table === null ? await databaseSize() : known.sizeBytes;
 
     const client = await pool.connect();
     let locked = false;
@@ -172,17 +179,17 @@ export function registerMaintenanceRoutes(
       locked = (await client.query("select pg_try_advisory_lock($1) as locked", [maintenanceLockKey])).rows[0]?.locked === true;
       if (!locked) return reply.code(409).send({ error: "Gerade läuft schon eine andere Wartung. Bitte gleich noch einmal versuchen." });
       // VACUUM cannot run inside a transaction block, so this is a plain statement on its own connection.
-      await client.query(`vacuum full ${quoteIdentifier(table)}`);
-      const after = (await userTables()).find((entry) => entry.name === table);
-      const details = { table, sizeBefore: known.sizeBytes, sizeAfter: after?.sizeBytes ?? null };
-      await audit(client, admin, request, "maintenance_vacuum", `VACUUM FULL ${table}`, details);
+      const command = mode === "full" ? "vacuum full" : "vacuum (analyze)";
+      await client.query(table === null ? command : `${command} ${quoteIdentifier(table)}`);
+      const sizeAfter = table === null ? await databaseSize() : (await userTables()).find((entry) => entry.name === table)?.sizeBytes ?? null;
+      const details = { table, mode, sizeBefore, sizeAfter };
+      await audit(client, admin, request, "maintenance_vacuum", `${command.toUpperCase()} ${table ?? "(ganze Datenbank)"}`, details);
       return { accepted: true, ...details };
     } finally {
       if (locked) await client.query("select pg_advisory_unlock($1)", [maintenanceLockKey]).catch(() => {});
       client.release();
     }
   });
-
   app.post("/admin-api/maintenance/backup", async (request, reply) => {
     reply.header("Cache-Control", "no-store");
     const admin = await authenticateAdmin(request);
