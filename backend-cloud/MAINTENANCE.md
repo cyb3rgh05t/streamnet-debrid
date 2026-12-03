@@ -31,7 +31,7 @@ Alles, was das Skript kann, gibt es auch in der Seitenleiste unter **Wartung**, 
 
 - **Zustand:** Größe der Datenbank, ob die Automatik an ist, was ihr letzter Lauf entfernt hat (seit dem Start des Backends) und wann der nächste kommt.
 - **Aufräumen:** alle sieben Schritte des Skripts als Auswahl, mit den Fristen als Zahlenfelder. „Probelauf“ zeigt die Zahlen, ändert nichts und ist dasselbe wie der Trockenlauf des Skripts. „Ausführen“ ist erst nach einem Probelauf mit **denselben** Einstellungen möglich und fragt noch einmal nach.
-- **Gefährliche Schritte** („Doppelte gültige Logins“ und „Inaktive Accounts löschen“) sind nie vorgewählt. Zum Ausführen muss ein Wort eingetippt werden: `LOGINS ABMELDEN` bzw. `ACCOUNTS LÖSCHEN` (bei beiden zusammen das stärkere). Das prüft auch das Backend, nicht nur die Seite.
+- **Gefährlicher Schritt** („Inaktive Accounts löschen“) ist nie vorgewählt. Zum Ausführen muss `ACCOUNTS LÖSCHEN` eingetippt werden. Das prüft auch das Backend, nicht nur die Seite.
 - **Tabellen:** Größe und Zeilenzahl je Tabelle mit einem Knopf „VACUUM FULL“ pro Tabelle.
 - **Backup:** „Backup herunterladen“ erstellt mit `pg_dump` (Format `custom`, wie der Befehl unten) eine Datei und lädt sie herunter. Sie enthält alle Daten, auch Passwort-Hashes und Logins: sicher aufbewahren. Das Backup-Werkzeug steckt ab Backend 2.6.050 im Image; ist es nicht vorhanden, zeigt die Seite das an.
 - **Verlauf:** die letzten Läufe von dieser Seite (Aufräumen, VACUUM FULL, Backup) mit Admin und Ergebnis. Probeläufe werden nicht protokolliert. Jeder echte Lauf steht auch im Audit-Protokoll.
@@ -84,16 +84,13 @@ Die Zahlen müssen ganze Zahlen ab 1 sein. Ein unbekannter Schrittname bricht so
 | `devices` | Geräte, die länger als `--device-days` nichts gemeldet haben, samt Live-Status und Ereignissen | ja | nein |
 | `events` | alte App-Start-Ereignisse; je Gerät bleibt das neueste | ja | nein |
 | `orphans` | Daten gelöschter Profile in den Cloud-Snapshots (neue Revision und Audit-Eintrag je Account) | ja | nein |
-| `duplicates` | doppelte **gültige** Logins: gleicher Account, Client, Gerätetyp, Browser-Kennung und IP; der neueste bleibt. Die älteren werden abgemeldet. | **nein** | nein |
 | `accounts` | inaktive Accounts samt allen Daten | **nein** | nein |
 
-`duplicates` und `accounts` laufen nie von allein und nie ohne ausdrückliches `--only=`.
+`accounts` läuft nie von allein und nie ohne ausdrückliches `--only=`.
 
-### `duplicates` genauer
+### Was es bewusst nicht gibt: Logins abmelden
 
-- Die Logins werden **abgemeldet**, nicht gelöscht. Gelöscht werden sie später von `sessions` oder der Automatik.
-- Zwei verschiedene Geräte desselben Accounts, die für den Server gleich aussehen (gleiche App, gleiche Kennung, gleiche IP, zum Beispiel zwei gleiche Fernseher im selben Haushalt), zählen als ein Client. Das ältere muss sich einmal neu anmelden.
-- Im Probelauf auf einer Kopie der echten Daten (Stand 01.12.) waren es 209 von 543 gültigen Logins in 57 Accounts. Das sind meist Geräte, die sich mehrfach neu angemeldet haben, ohne dass der alte Login abgemeldet wurde. Ein zweiter Lauf fand danach 0.
+Kein Schritt meldet **gültige** Logins ab, auch keine „doppelten“. Ein Gerät hält genau einen gültigen Login und erneuert ihn bei jeder Nutzung. Zwei gültige Logins mit gleichem Client, gleicher Browser-Kennung und gleicher IP lassen sich deshalb nicht von zwei echten Geräten unterscheiden: zwei Browser hinter demselben Router, ein Fernseher, der nur selten läuft. Ein früherer Schritt `duplicates` hat am 02.12.2026 um 06:39 genau so 145 Logins von 48 Accounts abgemeldet. 126 davon waren älter als 7 Tage, aber noch gültig, also selten benutzte Geräte, überwiegend Web-Browser und TV-Kopplungen. Die Nutzer mussten sich neu anmelden. Der Schritt wurde in Backend 2.6.054 entfernt. Entfernt werden nur Logins, die schon widerrufen oder abgelaufen sind (`sessions` und die Automatik).
 
 ### `accounts` genauer
 
@@ -135,23 +132,10 @@ docker compose exec streamnet-backend node scripts/db-cleanup.js --only=devices,
 
 Vorsicht bei `--device-days` mit sehr kleinen Zahlen: Geräte, die nur einmal pro Woche benutzt werden, verschwinden dann aus der Geräteliste und aus „Version Stats“, bis sie sich wieder melden. Beim Test auf der Kopie vom 01.12. wären es mit `--device-days=1` 285 Geräteeinträge gewesen. Das schadet den Geräten nicht (sie erscheinen beim nächsten Start neu), macht aber die Zahlen der Panel-Karten leer.
 
-**Doppelte Logins bei allen Accounts**
-
-```
-docker compose exec streamnet-backend node scripts/db-cleanup.js --only=duplicates
-docker compose exec streamnet-backend node scripts/db-cleanup.js --only=duplicates --apply
-```
-
 **Nur verwaiste Profildaten**
 
 ```
 docker compose exec streamnet-backend node scripts/db-cleanup.js --only=orphans
-```
-
-**Alles Übliche plus doppelte Logins**
-
-```
-docker compose exec streamnet-backend node scripts/db-cleanup.js --only=sessions,pairing,devices,events,orphans,duplicates
 ```
 
 ## Panel-Buttons und Skript
@@ -161,7 +145,7 @@ Im Account-Bereich „Danger Zone“ gibt es zwei Buttons für **einen** Account
 | Panel-Button (ein Account) | Entsprechung im Skript (alle Accounts) |
 |---|---|
 | „Offline-Geräte entfernen“ löscht jedes Gerät, das gerade nicht online ist (kein Lebenszeichen seit 90 Sekunden) | `devices` mit `--device-days=N`. Die engste Frist ist 1 Tag; eine Entsprechung für „sofort“ gibt es bewusst nicht. |
-| „Ereignisse & Logins bereinigen“ löscht alte Ereignisse (je Gerät bleibt das neueste) und meldet doppelte Logins ab | `events` mit `--event-days=1` und `duplicates` |
+| „Alte Ereignisse bereinigen“ löscht alte Ereignisse (je Gerät bleibt das neueste), meldet aber niemanden ab | `events` mit `--event-days=1` |
 
 Der Grund für die Frist: Bei allen Accounts auf einmal „alle Offline-Geräte“ zu löschen, leert die Geräteliste, „Version Stats“ und die Geräte-Chips bis sich alle Geräte neu melden.
 

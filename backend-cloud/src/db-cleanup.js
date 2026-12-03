@@ -56,16 +56,6 @@ export const cleanupSteps = [
     danger: false,
   },
   {
-    key: "duplicates",
-    label: "Doppelte gültige Logins",
-    description:
-      "Gleicher Account, Client, Gerätetyp, Browser-Kennung und IP: der neueste Login bleibt, die älteren werden abgemeldet. Zwei gleich aussehende Geräte eines Accounts zählen als eins; das ältere muss sich neu anmelden.",
-    param: null,
-    defaultOn: false,
-    danger: true,
-    confirmation: "LOGINS ABMELDEN",
-  },
-  {
     key: "accounts",
     label: "Inaktive Accounts löschen",
     description:
@@ -232,33 +222,6 @@ async function cleanAccounts(client, { params, apply, actor }) {
   return { facts, notes };
 }
 
-async function cleanDuplicateLogins(client) {
-  const result = await client.query(
-    `with ranked as (
-       select id, account_id,
-              row_number() over (
-                partition by account_id, coalesce(client_type, ''), coalesce(device_type, ''),
-                             coalesce(user_agent, ''), coalesce(request_ip, '')
-                order by created_at desc, id desc
-              ) as rank
-         from account_sessions
-        where revoked_at is null and expires_at > now()
-     )
-     update account_sessions s set revoked_at = now()
-       from ranked r
-      where s.id = r.id and r.rank > 1
-     returning s.account_id`,
-  );
-  const accounts = new Set(result.rows.map((row) => row.account_id));
-  return {
-    facts: [
-      { key: "logins", label: "Logins abgemeldet", value: result.rowCount },
-      { key: "accounts", label: "Betroffene Accounts", value: accounts.size },
-    ],
-    notes: result.rowCount ? ["Diese Geräte müssen sich einmal neu anmelden, falls sie wirklich eigene Geräte sind."] : [],
-  };
-}
-
 const stepRunners = {
   sessions: {
     title: ({ sessionDays }) => `Logins (widerrufen oder abgelaufen, seit mehr als ${sessionDays} Tagen)`,
@@ -338,10 +301,6 @@ const stepRunners = {
     }),
   },
   orphans: { title: () => "Verwaiste Profildaten in den Cloud-Snapshots", run: cleanOrphans },
-  duplicates: {
-    title: () => "Doppelte gültige Logins (der neueste je Client, Browser-Kennung und IP bleibt)",
-    run: cleanDuplicateLogins,
-  },
   accounts: { title: ({ accountDays }) => `Inaktive Accounts (seit ${accountDays} Tagen)`, run: cleanAccounts },
 };
 

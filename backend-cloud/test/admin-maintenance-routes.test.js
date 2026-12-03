@@ -63,7 +63,7 @@ test("the page data lists sizes, steps with their confirmation words, past runs 
   assert.deepEqual(body.database, { sizeBytes: 4096, tables: [{ name: "account_sessions", sizeBytes: 2048, rows: 10 }] });
   assert.deepEqual(body.steps.map((step) => [step.key, step.danger, step.confirmation]), [
     ["sessions", false, null], ["pairing", false, null], ["devices", false, null], ["events", false, null],
-    ["orphans", false, null], ["duplicates", true, "LOGINS ABMELDEN"], ["accounts", true, "ACCOUNTS LÖSCHEN"],
+    ["orphans", false, null], ["accounts", true, "ACCOUNTS LÖSCHEN"],
   ]);
   assert.deepEqual(body.defaults, { sessionDays: 7, deviceDays: 30, eventDays: 7, accountDays: 90 });
   assert.equal(body.runs[0].admin_email, "admin@example.test");
@@ -90,30 +90,36 @@ test("a run needs steps that exist and sensible periods, and says what is wrong"
   assert.equal(state.connects, 0);
 });
 
-test("a dry run never needs a confirmation, applying the dangerous steps does and the stronger word wins", async (t) => {
+test("a dry run never needs a confirmation, applying the dangerous step does", async (t) => {
   const { post, state, statements } = fixture(t);
-  const dry = await post("/admin-api/maintenance/run", { steps: ["duplicates", "accounts"] });
+  const dry = await post("/admin-api/maintenance/run", { steps: ["accounts"] });
   assert.equal(dry.statusCode, 200);
   assert.equal(dry.json().apply, false);
-  assert.deepEqual(dry.json().steps, ["duplicates", "accounts"]);
+  assert.deepEqual(dry.json().steps, ["accounts"]);
   assert.equal(audits(statements).length, 0);
 
   const connectsBefore = state.connects;
   for (const confirmation of [undefined, "", "ja", "LOGINS ABMELDEN"]) {
-    const response = await post("/admin-api/maintenance/run", { steps: ["duplicates", "accounts"], apply: true, confirmation });
+    const response = await post("/admin-api/maintenance/run", { steps: ["sessions", "accounts"], apply: true, confirmation });
     assert.equal(response.statusCode, 400, String(confirmation));
     assert.match(response.json().error, /ACCOUNTS LÖSCHEN/);
   }
-  assert.equal((await post("/admin-api/maintenance/run", { steps: ["duplicates"], apply: true, confirmation: "ACCOUNTS LÖSCHEN" })).statusCode, 400);
   assert.equal(state.connects, connectsBefore);
 
-  const ok = await post("/admin-api/maintenance/run", { steps: ["duplicates"], apply: true, confirmation: "LOGINS ABMELDEN", reason: "Aufräumen" });
+  const ok = await post("/admin-api/maintenance/run", { steps: ["accounts"], apply: true, confirmation: "ACCOUNTS LÖSCHEN", reason: "Aufräumen" });
   assert.equal(ok.statusCode, 200);
   assert.equal(ok.json().apply, true);
   const [audit] = audits(statements);
   assert.equal(audit.params[1], "admin-1");
   assert.equal(audit.params[3], "maintenance_run");
   assert.equal(audit.params[4], "Aufräumen");
+});
+
+test("the removed step for duplicate logins is gone, not merely hidden", async (t) => {
+  const { post } = fixture(t);
+  const response = await post("/admin-api/maintenance/run", { steps: ["duplicates"], apply: true, confirmation: "LOGINS ABMELDEN" });
+  assert.equal(response.statusCode, 400);
+  assert.match(response.json().error, /Unbekannter Schritt: duplicates/);
 });
 
 test("the ordinary steps can be applied without a typed word", async (t) => {

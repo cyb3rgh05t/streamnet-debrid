@@ -405,7 +405,6 @@ const server = createServer(async (request, reply) => {
           step("devices", "Lange stille Geräte", "Geräte, die sich lange nicht gemeldet haben, samt Live-Status und App-Start-Ereignissen. Sie erscheinen beim nächsten Start der App neu.", "deviceDays", "Tage still", true, false, null),
           step("events", "Alte App-Start-Ereignisse", "Ereignisse, die älter als die Frist sind. Je Gerät bleibt das neueste.", "eventDays", "Tage alt", true, false, null),
           step("orphans", "Verwaiste Profildaten", "Daten gelöschter Profile in den Cloud-Snapshots. Jeder betroffene Account bekommt eine neue Revision und einen Audit-Eintrag.", null, null, true, false, null),
-          step("duplicates", "Doppelte gültige Logins", "Gleicher Account, Client, Gerätetyp, Browser-Kennung und IP: der neueste Login bleibt, die älteren werden abgemeldet. Zwei gleich aussehende Geräte eines Accounts zählen als eins; das ältere muss sich neu anmelden.", null, null, false, true, "LOGINS ABMELDEN"),
           step("accounts", "Inaktive Accounts löschen", "Accounts ohne Gerätemeldung, Login, Sync und Wiedergabe in der Frist werden samt allen Daten endgültig gelöscht. Das lässt sich nicht rückgängig machen.", "accountDays", "Tage inaktiv", false, true, "ACCOUNTS LÖSCHEN"),
         ],
         defaults: { sessionDays: 7, deviceDays: 30, eventDays: 7, accountDays: 90 },
@@ -432,7 +431,6 @@ const server = createServer(async (request, reply) => {
         devices: { facts: [["App-Start-Ereignisse dieser Geräte", 0], ["Geräteeinträge (Live-Status)", 0], ["Ereignisse von Geräten ohne Live-Status, zuletzt vor mehr als der Frist gesehen", 0]], notes: [] },
         events: { facts: [["Zeilen", 0]], notes: [] },
         orphans: { facts: [], notes: ["Keine verwaisten Profildaten gefunden."] },
-        duplicates: { facts: [["Logins abgemeldet", 209], ["Betroffene Accounts", 57]], notes: ["Diese Geräte müssen sich einmal neu anmelden, falls sie wirklich eigene Geräte sind."] },
         accounts: { facts: [], notes: ["Keine Accounts, die seit 90 Tagen ohne Gerät, Login, Sync und Wiedergabe sind."] },
       };
       const titles = {
@@ -441,7 +439,6 @@ const server = createServer(async (request, reply) => {
         devices: "Geräte, die seit 30 Tagen nicht gemeldet haben",
         events: "Alte App-Start-Ereignisse (älter als 7 Tage, je Gerät bleibt das neueste)",
         orphans: "Verwaiste Profildaten in den Cloud-Snapshots",
-        duplicates: "Doppelte gültige Logins (der neueste je Client, Browser-Kennung und IP bleibt)",
         accounts: "Inaktive Accounts (seit 90 Tagen)",
       };
       const results = (body.steps ?? []).filter((key) => demoResults[key]).map((key) => ({

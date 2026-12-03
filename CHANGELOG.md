@@ -4,6 +4,12 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.054] - 2026-12-03
+
+- Backend, Wartung: Der Schritt **„Doppelte gültige Logins“** ist aus `scripts/db-cleanup.js` und aus der Rubrik Wartung **entfernt**. Er hat am 02.12.2026 um 06:39 in einer einzigen Aktion 145 gültige Logins von 48 Accounts abgemeldet; 126 davon waren älter als 7 Tage, aber noch gültig, also selten benutzte Geräte (überwiegend Web-Browser und TV-Kopplungen), und die Nutzer mussten sich neu anmelden. Ein Gerät hält genau einen gültigen Login, deshalb lässt sich ein „doppelter“ nicht von einem zweiten echten Gerät unterscheiden (gleicher Client, gleiche Browser-Kennung, gleiche IP). Kein Schritt meldet jetzt noch gültige Logins ab; entfernt werden nur Logins, die schon widerrufen oder abgelaufen sind. Ein Test gegen eine echte Datenbank stellt das sicher (drei gleich aussehende gültige Logins, einer wochenlang unbenutzt, bleiben bei allen Schritten erhalten). `--only=duplicates` meldet jetzt „Unbekannter Schritt“.
+- Nicht betroffen: Die automatische Wartung (`src/maintenance.js`) löscht nur Logins, die schon widerrufen oder abgelaufen und seit mehr als 7 Tagen tot sind, dazu abgelaufene Kopplungen und Tokens. Das kann niemanden abmelden. Der Knopf „Ereignisse & Logins bereinigen“ im Account-Bereich (Danger Zone → Erweitert) hatte dieselbe Regel und konnte ebenfalls echte Geräte abmelden. Er heißt jetzt „Alte Ereignisse bereinigen“ und löscht nur noch App-Start-Ereignisse (je Gerät bleibt das neueste); Logins fasst er nicht mehr an. Die Route `POST /admin-api/accounts/:id/devices/cleanup` liefert deshalb nur noch `removed_events`. „Alle Sitzungen abmelden“ ist unverändert und meldet absichtlich ab.
+- Nach `docker compose pull && docker compose up -d` braucht es keine Migration. Strg+F5 im Browser.
+
 ## [Backend 2.6.053] - 2026-12-02
 
 - Backend, Admin-Panel: Fix für den Account-Bereich „Danger Zone → Erweitert“. Die Rubrik **Wartung** (2.6.050) benutzte denselben CSS-Klassennamen `maintenance-actions` wie dieser Bereich und hat dessen Anordnung verschoben (Text und Knöpfe lagen nebeneinander und versetzt). Die neue Rubrik heißt jetzt `maint-actions`; beide Seiten sehen wieder aus wie vorher. Nach dem Update Strg+F5.

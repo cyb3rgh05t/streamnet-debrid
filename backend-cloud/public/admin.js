@@ -4834,7 +4834,6 @@ function maintenanceRunSummary(run) {
     devices: (counts) => counts.presence,
     events: (counts) => counts.rows,
     orphans: (counts) => counts.accounts,
-    duplicates: (counts) => counts.logins,
     accounts: (counts) => counts.deleted,
   };
   const labels = Object.fromEntries((maintenanceState.data?.steps ?? []).map((step) => [step.key, step.label]));
@@ -5381,11 +5380,10 @@ byId("cleanup-devices-sessions-button").addEventListener(
   async (event) => {
     const button = event.currentTarget;
     const confirmed = await confirmAction({
-      title: "Ereignisse & Logins bereinigen",
+      title: "Alte Ereignisse bereinigen",
       message:
-        "Pro Gerät bleibt nur der neueste Ereigniseintrag, ältere werden gelöscht (auch bei Online-Geräten). Doppelte gültige Logins mit gleichem Client, gleicher Browser-Kennung und gleicher IP werden abgemeldet; es bleibt der neueste. Zwei verschiedene Geräte mit gleicher Kennung und IP zählen als ein Client, das ältere müsste sich neu anmelden.",
+        "Pro Gerät bleibt nur der neueste Ereigniseintrag, ältere werden gelöscht (auch bei Online-Geräten). Logins werden nicht angefasst, niemand wird abgemeldet.",
       confirmLabel: "Bereinigen",
-      danger: true,
     });
     if (!confirmed) return;
     setButtonBusy(button, true, "Wird bereinigt…");
@@ -5394,9 +5392,7 @@ byId("cleanup-devices-sessions-button").addEventListener(
         `/admin-api/accounts/${encodeURIComponent(state.selectedAccount.account.id)}/devices/cleanup`,
         { method: "POST", body: JSON.stringify({}) },
       );
-      showToast(
-        `${result.removed_events || 0} alte Geräte-Event(s) entfernt, ${result.revoked_sessions || 0} alte Session(s) widerrufen.`,
-      );
+      showToast(`${result.removed_events || 0} alte Geräte-Event(s) entfernt.`);
       await openAccount(state.selectedAccount.account.id);
     } catch (error) {
       showToast(error.message, "error");

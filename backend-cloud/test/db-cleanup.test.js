@@ -99,17 +99,23 @@ test("periods are whole numbers from 1 to 3650", () => {
   }
 });
 
-test("only deleting accounts or logging devices out needs a typed confirmation, the stronger one wins", () => {
+test("only deleting accounts needs a typed confirmation and is never on by default", () => {
   assert.equal(requiredConfirmation(["sessions", "pairing", "devices", "events", "orphans"]), null);
-  assert.equal(requiredConfirmation(["duplicates"]), "LOGINS ABMELDEN");
   assert.equal(requiredConfirmation(["accounts"]), "ACCOUNTS LÖSCHEN");
-  assert.equal(requiredConfirmation(["duplicates", "accounts", "sessions"]), "ACCOUNTS LÖSCHEN");
-  assert.deepEqual(cleanupSteps.filter((step) => step.danger).map((step) => step.key), ["duplicates", "accounts"]);
+  assert.equal(requiredConfirmation(["accounts", "sessions"]), "ACCOUNTS LÖSCHEN");
+  assert.deepEqual(cleanupSteps.filter((step) => step.danger).map((step) => step.key), ["accounts"]);
   assert.ok(cleanupSteps.filter((step) => step.danger).every((step) => step.defaultOn === false));
 });
 
+test("no step can log a device out: logins are only ever removed once they are dead", () => {
+  // A device holds exactly one valid login and renews it by rotation, so two valid logins with the same client, browser id and
+  // IP cannot be told apart from two real devices. Such a step once logged out real users; it must not come back.
+  assert.deepEqual(cleanupSteps.map((step) => step.key), ["sessions", "pairing", "devices", "events", "orphans", "accounts"]);
+  assert.ok(!cleanupSteps.some((step) => /logins? (ab|revok)/i.test(step.label + step.description)));
+});
+
 const databaseUrl = process.env.TEST_DATABASE_URL;
-test("against a real database duplicate logins are found in a dry run and only the older ones are logged out", { skip: !databaseUrl && "TEST_DATABASE_URL is not set" }, async (t) => {
+test("against a real database every step leaves all valid logins alone, however alike they look", { skip: !databaseUrl && "TEST_DATABASE_URL is not set" }, async (t) => {
   const pool = new pg.Pool({ connectionString: databaseUrl });
   const tag = crypto.randomUUID().slice(0, 8);
   const accountId = (await pool.query(
@@ -120,25 +126,24 @@ test("against a real database duplicate logins are found in a dry run and only t
     await pool.query("delete from accounts where id = $1", [accountId]);
     await pool.end();
   });
-  const add = (name, { ip = "1.1.1.1", ago, revoked = false }) =>
+  const add = (name, { revokedDays = null, expiresDays = 20 }) =>
     pool.query(
       `insert into account_sessions (account_id, refresh_token_hash, client_type, device_type, user_agent, request_ip, created_at, revoked_at, expires_at)
-       values ($1, $2, 'tv', 'tv', 'ua', $3, now() - make_interval(hours => $4), ${revoked ? "now()" : "null"}, now() + interval '20 days')`,
-      [accountId, `cl-${tag}-${name}`, ip, ago],
+       values ($1, $2, 'web', 'phone', 'same-ua', '1.1.1.1', now() - interval '40 days',
+               ${revokedDays === null ? "null" : `now() - interval '${revokedDays} days'`}, now() + interval '${expiresDays} days')`,
+      [accountId, `cl-${tag}-${name}`],
     );
-  await add("oldest", { ago: 30 });
-  await add("middle", { ago: 20 });
-  await add("newest", { ago: 10 });
-  await add("otherIp", { ip: "2.2.2.2", ago: 25 });
-  await add("alreadyRevoked", { ago: 40, revoked: true });
-  const state = async () =>
+  // Three valid logins that look exactly alike (same client, browser id and IP), one of them unused for weeks, plus dead ones.
+  await add("validA", {});
+  await add("validB", {});
+  await add("validIdleForWeeks", {});
+  await add("revokedLongAgo", { revokedDays: 10 });
+  await add("expiredLongAgo", { expiresDays: -10 });
+  const left = async () =>
     Object.fromEntries((await pool.query("select refresh_token_hash as k, revoked_at is not null as revoked from account_sessions where account_id = $1", [accountId]))
       .rows.map((row) => [row.k.replace(`cl-${tag}-`, ""), row.revoked]));
 
-  const dry = await runCleanup(pool, { steps: ["duplicates"] });
-  assert.ok(dry.results[0].facts.find((fact) => fact.key === "logins").value >= 2);
-  assert.deepEqual(await state(), { oldest: false, middle: false, newest: false, otherIp: false, alreadyRevoked: true });
-
-  await runCleanup(pool, { steps: ["duplicates"], apply: true });
-  assert.deepEqual(await state(), { oldest: true, middle: true, newest: false, otherIp: false, alreadyRevoked: true });
+  const outcome = await runCleanup(pool, { steps: ["sessions", "pairing", "devices", "events"], apply: true });
+  assert.equal(outcome.failed, false);
+  assert.deepEqual(await left(), { validA: false, validB: false, validIdleForWeeks: false });
 });

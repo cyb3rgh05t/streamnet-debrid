@@ -6,16 +6,12 @@
 //   docker compose exec streamnet-backend node scripts/db-cleanup.js            (dry run)
 //   docker compose exec streamnet-backend node scripts/db-cleanup.js --apply
 //
-// Steps (default: all except "duplicates" and "accounts"; pick some with
-// --only=sessions,pairing,devices,events,orphans,duplicates,accounts):
+// Steps (default: all except "accounts"; pick some with --only=sessions,pairing,devices,events,orphans,accounts):
 //   sessions  logins that were revoked or expired (a refresh token rotation leaves one behind every time)
 //   pairing   expired TV pairing codes, Discord logins and password reset tokens
 //   devices   devices not seen for --device-days (default 30) together with their app-start events
 //   events    old app-start events: only the newest per device is kept (--event-days, default 7)
 //   orphans   data of deleted profiles inside the cloud snapshots (what "Verwaiste Profildaten entfernen" does)
-//   duplicates  valid logins that repeat the same client, browser id and IP of the same account; the newest stays
-//               (what "Ereignisse & Logins bereinigen" does). Only when asked for explicitly: two devices of one
-//               account that look identical to the server count as one, the older one has to log in again.
 //   accounts  inactive accounts, only when asked for explicitly (--account-days, default 90)
 //
 // The same steps are available on the "Wartung" page of the admin panel (src/db-cleanup.js).
