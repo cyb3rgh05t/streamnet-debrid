@@ -1,6 +1,5 @@
 package com.arflix.tv.ui.screens.tv.live
 
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,7 +26,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -42,7 +39,9 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
@@ -50,6 +49,7 @@ import androidx.tv.material3.Text
 import com.arflix.tv.R
 import com.arflix.tv.data.model.IptvProgram
 import com.arflix.tv.util.LocalDeviceType
+import kotlin.math.roundToInt
 
 internal fun shouldShowEpgLiveBadge(
     isNow: Boolean,
@@ -67,8 +67,11 @@ fun ProgramCell(
     program: IptvProgram,
     clockTickMillis: Long,
     width: androidx.compose.ui.unit.Dp,
-    pinnedTitleInset: androidx.compose.ui.unit.Dp = 0.dp,
-    pinnedTitleWidth: androidx.compose.ui.unit.Dp = width,
+    // Where the cell starts inside the row and how wide the visible part of the row is. With the scroll
+    // offset the title is kept inside the visible part of the cell; null keeps it across the whole cell.
+    cellOffset: androidx.compose.ui.unit.Dp = 0.dp,
+    viewportWidth: androidx.compose.ui.unit.Dp = width,
+    scrollOffsetPx: (() -> Int)? = null,
     isNow: Boolean,
     isPast: Boolean,
     isFocusTarget: Boolean,
@@ -99,16 +102,7 @@ fun ProgramCell(
         isNow -> LiveColors.Accent.copy(alpha = 0.45f)
         else -> Color.Transparent
     }
-    val borderWidth = if (focusable) {
-        val animated by animateDpAsState(
-            targetValue = if (focused) 1.dp else 1.dp,
-            animationSpec = tween(durationMillis = 80),
-            label = "program-cell-border",
-        )
-        animated
-    } else {
-        if (focused) 1.dp else 1.dp
-    }
+    val borderWidth = 1.dp
     val scale = if (focusable) {
         val animated by animateFloatAsState(
             targetValue = if (focused) 1.008f else 1f,
@@ -166,7 +160,7 @@ fun ProgramCell(
             )
             .clip(RoundedCornerShape(LiveDims.CellRadius))
             .background(bg)
-            .alpha(contentAlpha)
+            .graphicsLayer { alpha = contentAlpha }
             .then(if (focusable) Modifier.focusable() else Modifier)
             .then(
                 if (focusable) {
@@ -195,28 +189,66 @@ fun ProgramCell(
                     Modifier
                 }
             )
-            .padding(horizontal = 6.dp, vertical = 4.dp),
+            .padding(horizontal = 10.dp, vertical = 4.dp),
     ) {
-        val titleInset = pinnedTitleInset.coerceAtMost((width - 18.dp).coerceAtLeast(0.dp))
-        val titleWidth = pinnedTitleWidth.coerceAtMost((width - titleInset).coerceAtLeast(0.dp))
-        if (titleWidth > 18.dp) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .offset(x = titleInset)
-                    .width(titleWidth)
-            ) {
-                Text(
-                    text = program.title,
-                    style = LiveType.CellTitle.copy(color = LiveColors.Fg, fontSize = 11.sp),
-                    maxLines = if (narrowCell) 1 else 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .pinnedTitleLayout(width, cellOffset, viewportWidth, scrollOffsetPx)
+        ) {
+            Text(
+                text = program.title,
+                style = LiveType.CellTitle.copy(color = LiveColors.Fg, fontSize = 11.sp),
+                maxLines = if (narrowCell) 1 else 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }
+
+/**
+ * Keeps a cell's title inside the part of the cell that is visible in the scrolling row. The scroll
+ * offset is read while measuring, so scrolling re-measures the title but does not recompose the grid.
+ * A title narrower than [MinPinnedTitleWidth] is not shown.
+ */
+private fun Modifier.pinnedTitleLayout(
+    cellWidth: androidx.compose.ui.unit.Dp,
+    cellOffset: androidx.compose.ui.unit.Dp,
+    viewportWidth: androidx.compose.ui.unit.Dp,
+    scrollOffsetPx: (() -> Int)?,
+): Modifier = layout { measurable, constraints ->
+    // Everything is computed in the content area, i.e. inside the cell's own padding.
+    val cellPx = cellWidth.toPx()
+    val availablePx = constraints.maxWidth.toFloat()
+    val padPx = ((cellPx - availablePx) / 2f).coerceAtLeast(0f)
+    val minTitlePx = MinPinnedTitleWidth.toPx()
+    var inset = 0f
+    var right = availablePx
+    if (scrollOffsetPx != null) {
+        val scroll = scrollOffsetPx().toFloat()
+        val offsetPx = cellOffset.toPx()
+        val visibleStart = (scroll - offsetPx).coerceIn(0f, cellPx)
+        val visibleEnd = (scroll + viewportWidth.toPx() - offsetPx).coerceIn(0f, cellPx)
+        // A title pinned to the left edge of the viewport keeps the gap a cell's own title has.
+        if (visibleStart > 0f) inset = (visibleStart + PinnedTitleGap.toPx() - padPx).coerceAtLeast(0f)
+        right = (visibleEnd - padPx).coerceAtMost(availablePx)
+    }
+    inset = inset.coerceAtMost((availablePx - minTitlePx).coerceAtLeast(0f))
+    val titleWidth = (right - inset).coerceAtLeast(0f)
+    if (titleWidth <= minTitlePx) {
+        layout(0, 0) {}
+    } else {
+        val widthPx = titleWidth.roundToInt()
+        val placeable = measurable.measure(
+            Constraints(minWidth = widthPx, maxWidth = widthPx, minHeight = 0, maxHeight = constraints.maxHeight)
+        )
+        layout(placeable.width, placeable.height) { placeable.place(inset.roundToInt(), 0) }
+    }
+}
+
+private val MinPinnedTitleWidth = 18.dp
+private val PinnedTitleGap = 8.dp
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable

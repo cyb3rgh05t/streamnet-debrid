@@ -56,7 +56,6 @@ import com.arflix.tv.R
 import com.arflix.tv.data.model.IptvNowNext
 import com.arflix.tv.data.model.IptvProgram
 import com.arflix.tv.ui.components.LoadingIndicator
-import com.arflix.tv.util.formatGenreName
 import com.arflix.tv.util.DeviceType
 import com.arflix.tv.util.LocalDeviceType
 
@@ -611,19 +610,15 @@ private fun ChannelIdentityRow(
     onOpenVariants: (() -> Unit)?,
 ) {
     Row(
+        modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (channel != null) {
-            ChannelLogo(channel = channel, size = 30.dp)
-            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                val genreName = formatGenreName(channel.genre.name)
-                if (genreName.isNotBlank()) {
-                    Text(
-                        text = genreName,
-                        style = LiveType.SectionTag.copy(color = LiveColors.FgMute),
-                    )
-                }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(1.dp),
+            ) {
                 Text(
                     text = channel.name,
                     style = LiveType.ChannelName.copy(color = LiveColors.Fg),
@@ -634,6 +629,8 @@ private fun ChannelIdentityRow(
                     SourceBadge(variantCount, onOpenVariants)
                 }
             }
+            // Logo sits at the right end without a tile behind it.
+            ChannelLogo(channel = channel, size = 30.dp, showBackground = false)
         } else {
             Box(
                 modifier = Modifier

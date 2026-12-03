@@ -102,15 +102,11 @@ fun ChannelRow(
     modifier: Modifier = Modifier,
 ) {
     var focused by remember { mutableStateOf(false) }
+    // A held OK already ran the long-press action; the release must not also click the row.
+    var longHoldHandled by remember { mutableStateOf(false) }
     val visuallyFocused = focused || forceFocused
-    // Left corners stay round, the right end uses the programme cells' radius so the tile meets the
-    // guide grid without a big notch.
-    val shape = RoundedCornerShape(
-        topStart = 14.dp,
-        bottomStart = 14.dp,
-        topEnd = LiveDims.CellRadius,
-        bottomEnd = LiveDims.CellRadius,
-    )
+    // Same corner radius on both ends, matching the programme cells.
+    val shape = RoundedCornerShape(LiveDims.CellRadius)
     val accent = LiveColors.Accent
     val rowBrush: Brush = when {
         visuallyFocused -> Brush.horizontalGradient(
@@ -165,6 +161,18 @@ fun ChannelRow(
             // target in front of it made the first OK press only move focus instead of clicking, and
             // gave every row two focus stops.
             .onPreviewKeyEvent { ev ->
+                if (ev.type == KeyEventType.KeyUp && longHoldHandled &&
+                    (ev.key == Key.DirectionCenter || ev.key == Key.Enter)
+                ) {
+                    longHoldHandled = false
+                    return@onPreviewKeyEvent true
+                }
+                // The release can land on a menu opened by the long press, so a stale flag is cleared on the next press.
+                if (ev.type == KeyEventType.KeyDown && ev.nativeKeyEvent.repeatCount == 0 &&
+                    (ev.key == Key.DirectionCenter || ev.key == Key.Enter)
+                ) {
+                    longHoldHandled = false
+                }
                 if (ev.type == KeyEventType.KeyDown) {
                     when (ev.key) {
                         Key.DirectionLeft -> { onMoveLeft(); return@onPreviewKeyEvent true }
@@ -192,6 +200,7 @@ fun ChannelRow(
                     (ev.key == Key.DirectionCenter || ev.key == Key.Enter) &&
                     ev.nativeKeyEvent.repeatCount == 1
                 val isMenu = ev.type == KeyEventType.KeyDown && ev.key == Key.Menu
+                if (isLongHoldCenter) longHoldHandled = true
                 if (onLongPress != null && (isLongHoldCenter || isMenu)) {
                     onLongPress(); true
                 } else if (isMenu && variantCount > 1) {
@@ -288,6 +297,8 @@ fun ChannelRow(
             }
         }
 
+        // Keeps the favourite star and the catch-up icon off the rounded right end of the row.
+        Spacer(Modifier.width(12.dp))
     }
 }
 

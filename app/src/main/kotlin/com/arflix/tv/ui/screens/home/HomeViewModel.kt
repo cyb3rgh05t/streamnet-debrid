@@ -867,13 +867,36 @@ class HomeViewModel @Inject constructor(
             item.backdropPath.isNullOrBlank() ||
             item.overview.isBlank() ||
             item.durationSeconds <= 0L ||
-            item.year.isBlank()
+            item.year.isBlank() ||
+            needsEpisodeCounts(item)
+    }
+
+    private fun needsEpisodeCounts(item: ContinueWatchingItem): Boolean =
+        item.mediaType == MediaType.TV && item.totalEpisodes <= 0
+
+    private fun episodeCountsKey(item: ContinueWatchingItem): String =
+        "${item.mediaType}:${item.id}:${item.season ?: -1}:${item.episode ?: -1}"
+
+    private fun withKnownEpisodeCounts(items: List<ContinueWatchingItem>): List<ContinueWatchingItem> =
+        items.map { item ->
+            if (!needsEpisodeCounts(item)) return@map item
+            val known = knownEpisodeCounts[episodeCountsKey(item)] ?: return@map item
+            item.copy(totalEpisodes = known.first, watchedEpisodes = known.second)
+        }
+
+    private fun rememberEpisodeCounts(items: List<ContinueWatchingItem>) {
+        items.forEach { item ->
+            if (item.mediaType == MediaType.TV && item.totalEpisodes > 0) {
+                knownEpisodeCounts[episodeCountsKey(item)] = item.totalEpisodes to item.watchedEpisodes
+            }
+        }
     }
 
     private suspend fun repairContinueWatchingMetadataIfNeeded(
-        items: List<ContinueWatchingItem>,
+        rawItems: List<ContinueWatchingItem>,
         prioritizeFirstItem: Boolean = false,
     ): List<ContinueWatchingItem> {
+        val items = withKnownEpisodeCounts(rawItems)
         if (items.none(::needsContinueWatchingArtworkRepair) && !prioritizeFirstItem) return items
         return try {
             coroutineScope {
@@ -891,11 +914,24 @@ class HomeViewModel @Inject constructor(
                                     mediaRepository.getTvDetails(original.id)
                                 }
                             }.getOrNull() ?: return@withPermit original
+                            // Only the show's episode counts are missing for most cards. They come from the
+                            // same enrichment the first card already used, and only the counts are taken
+                            // over so the artwork does not change under the user.
+                            val counted = if (needsEpisodeCounts(original)) {
+                                runCatching { traktRepository.enrichContinueWatchingItems(listOf(original)).firstOrNull() }
+                                    .getOrNull()
+                            } else {
+                                null
+                            }
                             mergeContinueWatchingVisuals(
                                 preferred = original.copy(
                                     title = details.title.ifBlank { original.title },
-                                    backdropPath = details.backdrop ?: original.backdropPath,
-                                    posterPath = details.image.ifBlank { original.posterPath.orEmpty() },
+                                    // Existing artwork stays; the TMDB images only fill what is missing.
+                                    backdropPath = original.backdropPath?.takeIf { it.isNotBlank() } ?: details.backdrop,
+                                    posterPath = original.posterPath?.takeIf { it.isNotBlank() }
+                                        ?: details.image.ifBlank { null },
+                                    totalEpisodes = counted?.totalEpisodes ?: original.totalEpisodes,
+                                    watchedEpisodes = counted?.watchedEpisodes ?: original.watchedEpisodes,
                                     year = details.year.ifBlank { original.year },
                                     releaseDate = details.releaseDate.orEmpty().ifBlank { original.releaseDate },
                                     overview = details.overview.ifBlank { original.overview },
@@ -3189,6 +3225,10 @@ class HomeViewModel @Inject constructor(
     }
 
     private var cwFetchJob: Job? = null
+    // Episode counts already resolved per card (show + season + episode). Lists that arrive later
+    // from the history/Trakt path carry no counts, so without this the badge disappeared and was
+    // re-fetched on every refresh.
+    private val knownEpisodeCounts = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, Int>>()
     private val prefetchedDetailsKeys = Collections.synchronizedSet(mutableSetOf<String>())
     private val collectionCatalogByMediaId = ConcurrentHashMap<Int, CatalogConfig>()
     private val defaultCollectionCatalogById: Map<String, CatalogConfig> by lazy(LazyThreadSafetyMode.NONE) {
@@ -3441,7 +3481,9 @@ class HomeViewModel @Inject constructor(
         launchContinueWatchingFetch()
     }
 
-    private suspend fun publishContinueWatching(items: List<ContinueWatchingItem>) {
+    private suspend fun publishContinueWatching(rawItems: List<ContinueWatchingItem>) {
+        val items = withKnownEpisodeCounts(rawItems)
+        rememberEpisodeCounts(items)
         withContext(Dispatchers.IO) {
             persistContinueWatchingCache(items)
         }

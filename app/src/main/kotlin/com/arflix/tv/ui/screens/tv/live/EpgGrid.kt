@@ -44,6 +44,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -180,6 +181,9 @@ fun EpgGrid(
 
     // Shared horizontal scroll state between header and body rows.
     val hScroll = rememberScrollState()
+    // Scroll-dependent visuals read the offset in layout/placement through this provider; reading
+    // hScroll.value in composition recomposed every visible row on each scroll step.
+    val hScrollPx = remember(hScroll) { { hScroll.value } }
     // A single LazyListState handles vertical scrolling for both channels and EPG.
     val channelListState = rememberLazyListState()
     var didPositionInitialSelection by remember(scrollResetKey) { mutableStateOf(false) }
@@ -541,8 +545,11 @@ fun EpgGrid(
                         contentType = { _, _ -> "channelRowAndPrograms" }
                     ) { idx, ch ->
                         val channelFocusRequester = remember(ch.id) { FocusRequester() }
-                        val locallyFocused = ch.id == activeChannelFocusId &&
-                            focusMode == EpgGridFocusMode.ChannelList
+                        val locallyFocused by remember(ch.id) {
+                            derivedStateOf {
+                                ch.id == activeChannelFocusId && focusMode == EpgGridFocusMode.ChannelList
+                            }
+                        }
                         DisposableEffect(ch.id, channelFocusRequester) {
                             channelFocusRequesters[ch.id] = channelFocusRequester
                             onDispose {
@@ -658,7 +665,7 @@ fun EpgGrid(
                                     windowEndMillis = windowEndMillis,
                                     totalWidth = totalWidth,
                                     pxPerMin = pxPerMin,
-                                    hScrollOffsetPx = hScroll.value,
+                                    scrollOffsetPx = hScrollPx,
                                     viewportWidth = viewportWidth,
                                     stripe = idx % 2 == 1,
                                     isActive = ch.id == selectedChannelId && focusMode == EpgGridFocusMode.Epg,
@@ -696,21 +703,38 @@ fun EpgGrid(
                 // NOW line across full body
                 if (clockTickMillis in windowStartMillis until windowEndMillis) {
                     val nowMin = ((clockTickMillis - windowStartMillis) / 60_000L).toInt()
-                    val xDpInside = (nowMin * pxPerMin).dp - with(density) { hScroll.value.toDp() }
-                    if (xDpInside >= 0.dp) {
-                        val xDp = channelColumnWidth + 1.dp + xDpInside
-                        Box(
-                            modifier = Modifier
-                                .offset(x = xDp)
-                                .fillMaxHeight()
-                                .width(2.dp)
-                                .background(LiveColors.Accent),
-                        )
-                    }
+                    GridNowLine(
+                        nowMin = nowMin,
+                        pxPerMin = pxPerMin,
+                        channelColumnWidth = channelColumnWidth,
+                        scrollOffsetPx = hScrollPx,
+                    )
                 }
             }
         }
     }
+}
+
+/** Full-height NOW marker; follows the horizontal scroll in the draw phase so scrolling does not recompose. */
+@Composable
+private fun GridNowLine(
+    nowMin: Int,
+    pxPerMin: Float,
+    channelColumnWidth: Dp,
+    scrollOffsetPx: () -> Int,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxHeight()
+            .width(2.dp)
+            .graphicsLayer {
+                val insideGridPx = (nowMin * pxPerMin).dp.toPx() - scrollOffsetPx()
+                translationX = (channelColumnWidth + 1.dp).toPx() + insideGridPx
+                // Scrolled out to the left, the line would otherwise sit over the channel column.
+                alpha = if (insideGridPx >= 0f) 1f else 0f
+            }
+            .background(LiveColors.Accent),
+    )
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)
@@ -725,7 +749,7 @@ private fun ProgramsRow(
     windowEndMillis: Long,
     totalWidth: Dp,
     pxPerMin: Float,
-    hScrollOffsetPx: Int,
+    scrollOffsetPx: () -> Int,
     viewportWidth: Dp,
     stripe: Boolean,
     isActive: Boolean,
@@ -741,8 +765,6 @@ private fun ProgramsRow(
     focusTargets: MutableMap<String, List<ProgramFocusTarget>>,
 ) {
     val nowMillis = clockTickMillis
-    val density = LocalDensity.current
-    val scrollOffset = with(density) { hScrollOffsetPx.toDp() }
     Box(
         modifier = Modifier
             .width(totalWidth)
@@ -806,10 +828,6 @@ private fun ProgramsRow(
                 }
                 val offset = (placement.startMin * pxPerMin).dp
                 val width = (placement.durationMin * pxPerMin).dp
-                val visibleStart = (scrollOffset - offset).coerceIn(0.dp, width)
-                val visibleEnd = (scrollOffset + viewportWidth - offset).coerceIn(0.dp, width)
-                val pinnedTitleInset = visibleStart
-                val pinnedTitleWidth = (visibleEnd - visibleStart).coerceAtLeast(0.dp)
                 val isCatchupSupported = placement.isCatchupSupported(channel, nowMillis)
                 val focusableIndex = focusableIndexByPlacementIndex[placementIndex] ?: -1
                 val isFocusable = focusableIndex >= 0
@@ -819,8 +837,9 @@ private fun ProgramsRow(
                     program = placement.program,
                     clockTickMillis = clockTickMillis,
                     width = width,
-                    pinnedTitleInset = pinnedTitleInset,
-                    pinnedTitleWidth = pinnedTitleWidth,
+                    cellOffset = offset,
+                    viewportWidth = viewportWidth,
+                    scrollOffsetPx = scrollOffsetPx,
                     isNow = placementIsNow,
                     isPast = placementIsPast,
                     isFocusTarget = placementIsNow,
@@ -863,27 +882,6 @@ private fun ProgramsRow(
             }
         }
     }
-}
-
-@OptIn(ExperimentalTvMaterial3Api::class)
-@Composable
-private fun NowLine(
-    clockTickMillis: Long,
-    windowStartMillis: Long,
-    pxPerMin: Float,
-    hScrollOffsetPx: Int,
-) {
-    val density = LocalDensity.current
-    val nowMin = ((clockTickMillis - windowStartMillis) / 60_000L).toInt()
-    val xDp = with(density) { ((nowMin * pxPerMin).dp.toPx() - hScrollOffsetPx).toDp() }
-    if (xDp < 0.dp) return
-    Box(
-        modifier = Modifier
-            .offset(x = xDp)
-            .fillMaxHeight()
-            .width(2.dp)
-            .background(LiveColors.Accent),
-    )
 }
 
 private data class TimeSlot(val millis: Long, val label: String, val isNow: Boolean)

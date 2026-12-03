@@ -33500,3 +33500,15 @@ HSPLcom/arflix/tv/ui/startup/**;->**(**)**
 Lcom/arflix/tv/ui/startup/**;
 HSPLcom/arflix/tv/navigation/**;->**(**)**
 Lcom/arflix/tv/navigation/**;
+HSPLcom/arflix/tv/ui/screens/tv/**;->**(**)**
+Lcom/arflix/tv/ui/screens/tv/**;
+HSPLcom/arflix/tv/ui/screens/player/**;->**(**)**
+Lcom/arflix/tv/ui/screens/player/**;
+HSPLcom/arflix/tv/ui/screens/profile/**;->**(**)**
+Lcom/arflix/tv/ui/screens/profile/**;
+HSPLcom/arflix/tv/ui/screens/login/**;->**(**)**
+Lcom/arflix/tv/ui/screens/login/**;
+HSPLcom/arflix/tv/ui/screens/offline/**;->**(**)**
+Lcom/arflix/tv/ui/screens/offline/**;
+HSPLcom/arflix/tv/player/**;->**(**)**
+Lcom/arflix/tv/player/**;
