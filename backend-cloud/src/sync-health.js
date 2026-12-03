@@ -1,6 +1,20 @@
 // Cloud sync traffic of the last day for the admin dashboard: how many snapshot pushes there were, which accounts
 // push the most and from which app versions. Reads the push log (migrations 015/016); nothing is stored here.
+import { compareVersions, parseVersion } from "./version-status.js";
+
 export const syncHealthWindowHours = 24;
+
+// Android apps before this version upload the Live-TV state (last channel) after every channel change, up to once every
+// 21 seconds; since 2.6.040 at most every 5 minutes. Only an update of the app fixes that.
+export const liveTvPushFixVersion = "2.6.040";
+
+export function hasLiveTvPushLoop(rows) {
+  const fixed = parseVersion(liveTvPushFixVersion);
+  return rows.some((row) => {
+    const version = row.platform === "android" ? parseVersion(row.app_version) : null;
+    return version !== null && compareVersions(version, fixed) < 0;
+  });
+}
 
 // Rule-of-thumb levels for the busiest hour of an account. An account that is just in use pushes a few times an
 // hour; 40 is one push every 90 seconds, 120 one every 30 seconds. They flag accounts worth a look, they do not
@@ -91,6 +105,7 @@ export async function readSyncHealth(pool) {
   const number = (value) => Number(value ?? 0);
   const accounts = top.rows.map((row) => {
     const peakPerHour = number(row.peak_hour);
+    const accountDevices = devices.rows.filter((device) => device.account_id === row.account_id);
     return {
       accountId: row.account_id,
       email: row.email,
@@ -101,7 +116,8 @@ export async function readSyncHealth(pool) {
       bytes: number(row.bytes),
       devices: number(row.devices),
       withoutDevice: number(row.without_device),
-      appVersions: summarizeDevices(devices.rows.filter((device) => device.account_id === row.account_id)),
+      appVersions: summarizeDevices(accountDevices),
+      liveTvPushLoop: hasLiveTvPushLoop(accountDevices),
       level: classifyPushRate(peakPerHour),
     };
   });

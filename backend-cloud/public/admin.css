@@ -861,6 +861,12 @@ button.metric {
   border-style: dashed;
   color: var(--muted);
 }
+.sync-device.is-old {
+  padding: 5px 8px;
+  border-color: color-mix(in srgb, var(--warn) 55%, transparent);
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+  color: var(--warn);
+}
 .device-history-actions {
   display: flex;
   flex-wrap: wrap;

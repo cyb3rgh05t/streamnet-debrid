@@ -88,6 +88,58 @@ function isPlainObject(value) {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
+// Everything the cloud snapshot keeps per profile id. Mirrors profileScopedObjectKeys in the Android
+// app's CloudSyncRepository (plus the avatar images, which are keyed the same way).
+export const profileScopedRoots = [
+  "profileSettingsById",
+  "traktTokens",
+  "mdbListSyncByProfile",
+  "dismissedContinueWatchingByProfile",
+  "localContinueWatchingByProfile",
+  "localWatchedMoviesByProfile",
+  "localWatchedEpisodesByProfile",
+  "localWatchedMovieChangesByProfile",
+  "localWatchedEpisodeChangesByProfile",
+  "addonsByProfile",
+  "catalogsByProfile",
+  "hiddenPreinstalledByProfile",
+  "hiddenAddonByProfile",
+  "hiddenHomeServerByProfile",
+  "hiddenCustomByProfile",
+  "catalogsUpdatedAtByProfile",
+  "iptvByProfile",
+  "watchlistByProfile",
+  "watchlistUpdatedAtByProfile",
+  "watchlistRemovedByProfile",
+  "streamNetHostOverridesByProfile",
+  "profileAvatarImagesById",
+];
+
+/**
+ * A push without `expectedRevision` is not based on the latest snapshot: a copy a device queued while offline, or an
+ * old app. The field merge below restores what it can, but the profile list itself is taken from the push, so such a
+ * push used to drop every profile the device did not know about, and the maintenance clean-up then deleted what was
+ * left of them (live-TV settings, categories). A profile missing from the push comes back, with its per-profile data
+ * the push lacks, unless a deletion marker (`profileDeletedAtById`, written by the apps and the admin panel) says
+ * it was deleted on purpose.
+ */
+export function keepProfilesMissingFromPush(incoming, current) {
+  if (!isPlainObject(incoming) || !isPlainObject(current) || !Array.isArray(current.profiles)) return false;
+  const known = new Set((Array.isArray(incoming.profiles) ? incoming.profiles : []).map((profile) => profile?.id).filter(Boolean));
+  const deleted = (id) => Boolean(incoming.profileDeletedAtById?.[id] || current.profileDeletedAtById?.[id]);
+  const missing = current.profiles.filter((profile) => profile?.id && !known.has(profile.id) && !deleted(profile.id));
+  if (!missing.length) return false;
+  incoming.profiles = [...(Array.isArray(incoming.profiles) ? incoming.profiles : []), ...cloneJson(missing)];
+  for (const { id } of missing) {
+    for (const rootKey of profileScopedRoots) {
+      if (!isPlainObject(current[rootKey]) || !Object.hasOwn(current[rootKey], id)) continue;
+      if (!isPlainObject(incoming[rootKey])) incoming[rootKey] = {};
+      if (!Object.hasOwn(incoming[rootKey], id)) incoming[rootKey][id] = cloneJson(current[rootKey][id]);
+    }
+  }
+  return true;
+}
+
 function cloneJson(value) {
   return JSON.parse(JSON.stringify(value));
 }
@@ -215,6 +267,7 @@ function mergeContinueWatchingDismissals(incoming, current) {
 export function mergePushPayloadByFieldTimestamps(
   incomingPayload,
   currentPayload,
+  { keepMissingProfiles = false } = {},
 ) {
   if (!isPlainObject(incomingPayload)) {
     return incomingPayload;
@@ -223,6 +276,7 @@ export function mergePushPayloadByFieldTimestamps(
   if (!isPlainObject(currentPayload)) {
     return preserveStreamNetHostOverrides(incoming, {});
   }
+  if (keepMissingProfiles) keepProfilesMissingFromPush(incoming, currentPayload);
   const incomingAddonsUpdatedAt = Number(incoming.addonsUpdatedAt || 0);
   const currentAddonsUpdatedAt = Number(currentPayload.addonsUpdatedAt || 0);
   if (currentAddonsUpdatedAt > incomingAddonsUpdatedAt) {

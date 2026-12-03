@@ -7,6 +7,7 @@ import {
   classifyPushRate,
   pushRateLevels,
   readSyncHealth,
+  hasLiveTvPushLoop,
   summarizeDevices,
 } from "../src/sync-health.js";
 
@@ -84,6 +85,8 @@ test("sync health reports totals, the busiest accounts and their app versions", 
   assert.deepEqual(busy.appVersions, [{ platform: "web", deviceType: "web", version: "1.0.097" }]);
   assert.equal(calm.level, "ok");
   assert.deepEqual(calm.appVersions, [{ platform: "android", deviceType: "tv", version: "2.6.031" }]);
+  assert.equal(busy.liveTvPushLoop, false);
+  assert.equal(calm.liveTvPushLoop, true);
 });
 
 test("sync health says so when the push log or its device column is missing", async () => {
@@ -111,4 +114,13 @@ test("sync health is admin-only, uncached and returns the evaluation", async (t)
   assert.equal(response.statusCode, 200);
   assert.equal(response.headers["cache-control"], "no-store");
   assert.equal(response.json().accounts.length, 2);
+});
+
+test("only Android apps before 2.6.040 count as pushing the Live-TV state in a loop", () => {
+  const android = (app_version) => ({ platform: "android", app_version });
+  assert.equal(hasLiveTvPushLoop([android("2.6.039")]), true);
+  assert.equal(hasLiveTvPushLoop([android("2.5.098")]), true);
+  assert.equal(hasLiveTvPushLoop([android("2.6.040"), android("2.6.043")]), false);
+  assert.equal(hasLiveTvPushLoop([android("2.6.043"), android("2.6.031")]), true);
+  assert.equal(hasLiveTvPushLoop([{ platform: "web", app_version: "1.0.097" }, android(null), android("kaputt")]), false);
 });

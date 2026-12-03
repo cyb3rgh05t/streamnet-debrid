@@ -1272,6 +1272,7 @@ app.post("/account-sync-push", async (request, reply) => {
     const storedPayload = mergePushPayloadByFieldTimestamps(
       payload,
       current?.payload,
+      { keepMissingProfiles: expectedRevision === undefined },
     );
     dropRedundantLegacyCatalogs(storedPayload);
     // A push that changes nothing (the merged result equals what is stored) writes no new revision and wakes no

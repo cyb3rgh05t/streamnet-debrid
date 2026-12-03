@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   dropRedundantLegacyCatalogs,
+  keepProfilesMissingFromPush,
   mergePushPayloadByFieldTimestamps,
   payloadMetrics,
   payloadsEquivalent,
@@ -194,4 +195,41 @@ test("server-side push merge keeps the newest Continue Watching item and tombsto
     merged.dismissedContinueWatchingByProfile.ivory,
     /movie:789,4000/,
   );
+});
+
+const twoProfiles = () => ({
+  updatedAt: 200,
+  profiles: [{ id: "p1", name: "A" }, { id: "p2", name: "B" }],
+  iptvByProfile: { p1: { hiddenGroups: ["a"] }, p2: { hiddenGroups: ["x"], groupOrder: ["g1"] } },
+  catalogsByProfile: { p1: [{ id: "c1" }], p2: [{ id: "c2" }] },
+  hiddenCustomByProfile: { p2: ["z"] },
+  fieldUpdatedAt: { "i:p2:hiddenGroups": 150, "i:p1:hiddenGroups": 100 },
+});
+const staleCopy = () => ({
+  updatedAt: 120,
+  profiles: [{ id: "p1", name: "A" }],
+  iptvByProfile: { p1: { hiddenGroups: ["a"] } },
+  catalogsByProfile: { p1: [{ id: "c1" }] },
+  fieldUpdatedAt: { "i:p1:hiddenGroups": 100 },
+});
+
+test("a push without a revision check cannot drop a profile it does not know, nor that profile's data", () => {
+  const merged = mergePushPayloadByFieldTimestamps(staleCopy(), twoProfiles(), { keepMissingProfiles: true });
+  assert.deepEqual(merged.profiles.map((profile) => profile.id), ["p1", "p2"]);
+  assert.deepEqual(merged.iptvByProfile.p2, { hiddenGroups: ["x"], groupOrder: ["g1"] });
+  assert.deepEqual(merged.catalogsByProfile.p2, [{ id: "c2" }]);
+  assert.deepEqual(merged.hiddenCustomByProfile.p2, ["z"]);
+});
+
+test("a deliberate deletion, marked in either snapshot, still goes through", () => {
+  const marked = { ...staleCopy(), profileDeletedAtById: { p2: 130 } };
+  assert.deepEqual(mergePushPayloadByFieldTimestamps(marked, twoProfiles(), { keepMissingProfiles: true }).profiles.map((p) => p.id), ["p1"]);
+  const storedMarked = { ...twoProfiles(), profileDeletedAtById: { p2: 130 } };
+  assert.deepEqual(mergePushPayloadByFieldTimestamps(staleCopy(), storedMarked, { keepMissingProfiles: true }).profiles.map((p) => p.id), ["p1"]);
+});
+
+test("a push that checked the revision is authoritative and may remove a profile", () => {
+  const merged = mergePushPayloadByFieldTimestamps(staleCopy(), twoProfiles());
+  assert.deepEqual(merged.profiles.map((profile) => profile.id), ["p1"]);
+  assert.equal(keepProfilesMissingFromPush(staleCopy(), null), false);
 });

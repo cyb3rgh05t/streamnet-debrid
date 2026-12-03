@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { profileScopedRoots } from "./snapshots.js";
 import {
   normalizeXtreamHost,
   rewriteXtreamPlaylistHost,
@@ -513,32 +514,6 @@ function isSameAddon(addon, id) {
   return canonicalAddonId(addon?.id) === canonicalAddonId(id);
 }
 
-// Everything the cloud snapshot keeps per profile id. Mirrors profileScopedObjectKeys in the Android
-// app's CloudSyncRepository (plus the avatar images, which are keyed the same way).
-const profileScopedRoots = [
-  "profileSettingsById",
-  "traktTokens",
-  "mdbListSyncByProfile",
-  "dismissedContinueWatchingByProfile",
-  "localContinueWatchingByProfile",
-  "localWatchedMoviesByProfile",
-  "localWatchedEpisodesByProfile",
-  "localWatchedMovieChangesByProfile",
-  "localWatchedEpisodeChangesByProfile",
-  "addonsByProfile",
-  "catalogsByProfile",
-  "hiddenPreinstalledByProfile",
-  "hiddenAddonByProfile",
-  "hiddenHomeServerByProfile",
-  "hiddenCustomByProfile",
-  "catalogsUpdatedAtByProfile",
-  "iptvByProfile",
-  "watchlistByProfile",
-  "watchlistUpdatedAtByProfile",
-  "watchlistRemovedByProfile",
-  "streamNetHostOverridesByProfile",
-  "profileAvatarImagesById",
-];
 
 // "p:<profileId>:<field>" and "i:<profileId>:<field>" timestamps belong to a profile as well.
 function fieldStampProfileId(key) {

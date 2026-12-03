@@ -483,6 +483,7 @@ const server = createServer(async (request, reply) => {
     if (url.pathname === "/admin-api/sync-health") {
       const account = (accountId, email, pushes, peakPerHour, unchanged, conflicts, bytes, devices, withoutDevice, appVersions) => ({
         accountId, email, pushes, peakPerHour, unchanged, conflicts, bytes, devices, withoutDevice, appVersions,
+        liveTvPushLoop: appVersions.some((entry) => entry.platform === "android" && entry.version < "2.6.040"),
         level: peakPerHour >= 120 ? "flood" : peakPerHour >= 40 ? "high" : "ok",
       });
       const device = (platform, deviceType, version) => ({ platform, deviceType, version });

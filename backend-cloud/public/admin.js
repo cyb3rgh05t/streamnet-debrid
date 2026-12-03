@@ -1035,6 +1035,13 @@ async function renderSyncHealth(ids, onlyConspicuous) {
       chip.append(kind, version);
       devices.append(chip);
     }
+    if (account.liveTvPushLoop) {
+      const chip = document.createElement("span");
+      chip.className = "sync-device is-old";
+      chip.textContent = "Alte App: Live-TV-Stand alle 21 s";
+      chip.title = "Android-Apps vor 2.6.040 laden nach jedem Senderwechsel hoch, bis zu alle 21 Sekunden. Hilft nur ein App-Update.";
+      devices.append(chip);
+    }
     if (account.withoutDevice) {
       const chip = document.createElement("span");
       chip.className = "sync-device is-anonymous";
