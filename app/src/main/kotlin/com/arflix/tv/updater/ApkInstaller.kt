@@ -25,13 +25,28 @@ object ApkInstaller {
 
     fun cleanupDownloadedUpdates(context: Context, keepPath: String? = null) {
         val keep = keepPath?.let(::File)?.absolutePath
+        val keepMetadata = keep?.let { it + DEX_METADATA_SUFFIX }
         val dir = updatesDirectory(context)
         val files = dir.listFiles() ?: return
         files.forEach { file ->
-            if (keep != null && file.absolutePath == keep) return@forEach
+            if (keep != null && (file.absolutePath == keep || file.absolutePath == keepMetadata)) return@forEach
             runCatching { if (file.isFile) file.delete() else file.deleteRecursively() }
         }
     }
+
+    /** Baseline profile for [apkFile]; Android compiles with it during the install instead of interpreting the app first. */
+    fun dexMetadataFileFor(apkFile: File): File = File(apkFile.absolutePath + DEX_METADATA_SUFFIX)
+
+    /** Drops the staged profile and returns the downloaded APK it belonged to, or null when there was none. */
+    fun discardStagedDexMetadata(context: Context): File? {
+        val apk = updatesDirectory(context).listFiles()
+            ?.firstOrNull { it.isFile && it.name.endsWith(".apk", ignoreCase = true) && dexMetadataFileFor(it).exists() }
+            ?: return null
+        dexMetadataFileFor(apk).delete()
+        return apk
+    }
+
+    private const val DEX_METADATA_SUFFIX = ".dm"
 
     fun launchApp(context: Context) {
         val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
@@ -132,16 +147,27 @@ object ApkInstaller {
                 val pm = context.packageManager
                 val installer = pm.packageInstaller
                 val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-                params.setSize(apkFile.length())
+                // The profile must be named after the APK (base.apk -> base.dm) to be picked up.
+                val dexMetadata = dexMetadataFileFor(apkFile)
+                    .takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && it.isFile && it.length() > 0L }
+                params.setSize(apkFile.length() + (dexMetadata?.length() ?: 0L))
 
                 val sessionId = installer.createSession(params)
                 val session = installer.openSession(sessionId)
 
-                session.openWrite("app_update", 0, apkFile.length()).use { out ->
+                session.openWrite("base.apk", 0, apkFile.length()).use { out ->
                     FileInputStream(apkFile).use { input ->
                         input.copyTo(out)
                     }
                     session.fsync(out)
+                }
+                if (dexMetadata != null) {
+                    session.openWrite("base.dm", 0, dexMetadata.length()).use { out ->
+                        FileInputStream(dexMetadata).use { input ->
+                            input.copyTo(out)
+                        }
+                        session.fsync(out)
+                    }
                 }
 
                 // Use a broadcast PendingIntent instead of activity — works reliably

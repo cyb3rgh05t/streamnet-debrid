@@ -22,7 +22,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -83,6 +87,24 @@ enum class EpgGridFocusMode {
 /** Soft separator lines of the classic guide (header, channel column); the shared tokens are too strong here. */
 @Composable
 private fun epgSeparatorColor(): Color = LiveColors.Divider.copy(alpha = 0.16f)
+
+private val FullGuideRenderWindow = GuideRenderWindow(0, Int.MAX_VALUE)
+
+// The default bring-into-view spring needs about 25 frames per focus step; a short tween keeps held keys responsive.
+@OptIn(ExperimentalFoundationApi::class)
+private object EpgBringIntoViewSpec : BringIntoViewSpec {
+    override val scrollAnimationSpec: AnimationSpec<Float> = tween(durationMillis = 140, easing = FastOutSlowInEasing)
+
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        val trailingEdge = offset + size
+        return when {
+            offset >= 0f && trailingEdge <= containerSize -> 0f
+            offset < 0f && trailingEdge > containerSize -> 0f
+            kotlin.math.abs(offset) < kotlin.math.abs(trailingEdge - containerSize) -> offset
+            else -> trailingEdge - containerSize
+        }
+    }
+}
 
 /**
  * EPG grid per spec §3.4.
@@ -421,6 +443,8 @@ fun EpgGrid(
             }
     }
 
+    // Body is not re-indented to keep the diff small.
+    CompositionLocalProvider(LocalBringIntoViewSpec provides EpgBringIntoViewSpec) {
     Column(
         modifier = modifier.fillMaxSize().background(LiveColors.Bg),
     ) {
@@ -671,7 +695,9 @@ fun EpgGrid(
                                     isActive = ch.id == selectedChannelId && focusMode == EpgGridFocusMode.Epg,
                                     epgMode = focusMode == EpgGridFocusMode.Epg,
                                     rowHeight = rowHeight,
-                                    renderWindow = renderWindow,
+                                    // ProgramsRow ignores the window in EPG mode; reading it there would still recompose every row
+                                    // each time the scroll crosses a half-hour boundary.
+                                    renderWindow = if (focusMode == EpgGridFocusMode.Epg) FullGuideRenderWindow else renderWindow,
                                     onClick = { program ->
                                         onExitEpg(ch)
                                         onProgramSelect(ch, program)
@@ -712,6 +738,7 @@ fun EpgGrid(
                 }
             }
         }
+    }
     }
 }
 

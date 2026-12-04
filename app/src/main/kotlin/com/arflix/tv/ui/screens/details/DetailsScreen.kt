@@ -17,6 +17,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -2310,7 +2311,11 @@ private fun DetailsTvRows(
     onSimilarClick: (Int) -> Unit,
     onCollectionClick: (Int) -> Unit = {}
 ) {
-    val contentScrollState = rememberLazyListState()
+    // Rows around the viewport stay composed; otherwise scrolling measures them in a single frame.
+    @OptIn(ExperimentalFoundationApi::class)
+    val contentScrollState = rememberLazyListState(
+        cacheWindow = LazyLayoutCacheWindow(ahead = 700.dp, behind = 700.dp)
+    )
     val detailsStackOffsetPx = remember { Animatable(0f) }
     val density = LocalDensity.current
     val isTV = item.mediaType == MediaType.TV

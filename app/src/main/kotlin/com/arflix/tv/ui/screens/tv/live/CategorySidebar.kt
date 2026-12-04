@@ -210,14 +210,6 @@ fun CategorySidebar(
             }
         }
 
-        if (tree.hidden.categories.isNotEmpty()) {
-            idx += 1 // section header
-            tree.hidden.categories.forEach { cat ->
-                if (selectedId == cat.id) return idx
-                idx += 1
-            }
-        }
-
         if (tree.countries.categories.isNotEmpty()) {
             idx += 1 // section header
             tree.countries.categories.forEach { country ->
@@ -414,27 +406,6 @@ fun CategorySidebar(
                         onClick = {
                             onSelect(cat.id)
                             onCategoryChosen()
-                        },
-                    )
-                }
-            }
-            if (tree.hidden.categories.isNotEmpty()) {
-                item { SectionHeader(liveSectionLabel(tree.hidden.label), expanded) }
-                itemsIndexed(tree.hidden.categories, key = { index, cat -> "hidden:${cat.id}:$index" }) { _, cat ->
-                    SidebarRow(
-                        label = liveCategoryLabel(cat.label),
-                        count = cat.count,
-                        icon = Icons.Filled.VisibilityOff,
-                        active = false,
-                        expanded = expanded,
-                        focusRequester = if (selectedId == cat.id) selectedCategoryFocusRequester else null,
-                        onFocused = { onTopBoundaryFocusChanged(false) },
-                        onLongClick = {
-                            openCategoryMenu(cat, hidden = true)
-                        },
-                        onClick = {
-                            val groupName = cat.playlistGroupName ?: return@SidebarRow
-                            onUnhideCategory(cat.playlistId, groupName)
                         },
                     )
                 }

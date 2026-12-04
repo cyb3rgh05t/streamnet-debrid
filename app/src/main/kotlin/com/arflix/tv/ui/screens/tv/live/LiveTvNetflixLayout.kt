@@ -912,13 +912,16 @@ private fun NetflixCategoryChipRow(
         } else if (rowWasFocused) {
             rowWasFocused = false
             if (selectedCategoryIndex < 0) return@LaunchedEffect
-            if (leavingDownward) {
-                leavingDownward = false
-                // Realign only after the rail has settled; running both at once made the pills jump.
-                delay(450L)
-            }
             val target = selectedCategoryIndex + 1
             val item = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == target }
+            if (leavingDownward) {
+                leavingDownward = false
+                // Down into the rail: never animate here (it collided with the rail focus and made the
+                // pills jump). A visible active chip stays where the user left the row; only a chip
+                // that scrolled out of view is snapped back.
+                if (item == null) runCatching { listState.scrollToItem(target) }
+                return@LaunchedEffect
+            }
             if (item == null) {
                 runCatching { listState.animateScrollToItem(target) }
             } else {
@@ -1198,14 +1201,20 @@ private fun NetflixChannelRail(
     }
     suspend fun requestAnchorFocus(): Boolean {
         val index = latestAnchorIndex.coerceAtLeast(0)
+        val id = channels.getOrNull(index)?.id
+        // Focus the anchor where the rail already shows it. The old unconditional snap to the first slot moved
+        // the rail away from its resting position and the focus effect moved it back, which disposed and
+        // recomposed about four cards (each with image painters) on every Down press.
+        val composedNow = id?.let { focusRequesters[it] }
+        if (composedNow != null && runCatching { composedNow.requestFocus() }.isSuccess) return true
         runCatching { listState.scrollToItem(index) }
+        // Then retry; a wait before the first attempt made every Down press feel laggy.
         repeat(40) {
-            delay(50L)
-            val id = channels.getOrNull(index)?.id
             val req = id?.let { focusRequesters[it] }
             if (req != null && runCatching { req.requestFocus() }.isSuccess) {
                 return true
             }
+            delay(50L)
         }
         return false
     }

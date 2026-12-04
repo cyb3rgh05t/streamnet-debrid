@@ -11,8 +11,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.mutableFloatStateOf
 import kotlinx.coroutines.CancellationException
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -211,6 +213,37 @@ private suspend fun LazyListState.scrollToKeepFocusVisible(focusedIndex: Int, it
             }
         }
     }
+}
+
+/**
+ * Glides the list just far enough to keep the focused row [marginPx] inside the viewport
+ * (no margin at the very first/last row). Falls back to a jump when the row is not laid out.
+ */
+private suspend fun LazyListState.animateToKeepFocusVisible(
+    focusedIndex: Int,
+    itemCount: Int,
+    marginPx: Float,
+) {
+    if (itemCount == 0) return
+    val target = focusedIndex.coerceIn(0, itemCount - 1)
+    val info = layoutInfo
+    val item = info.visibleItemsInfo.firstOrNull { it.index == target }
+    if (item == null) {
+        scrollToKeepFocusVisible(target, itemCount)
+        return
+    }
+    val top = info.viewportStartOffset + if (target == 0) 0f else marginPx
+    val bottom = if (target == itemCount - 1) {
+        info.viewportEndOffset.toFloat()
+    } else {
+        info.viewportEndOffset - info.afterContentPadding - marginPx
+    }
+    val delta = when {
+        item.offset < top -> item.offset - top
+        item.offset + item.size > bottom -> item.offset + item.size - bottom
+        else -> 0f
+    }
+    if (delta != 0f) animateScrollBy(delta, tween(110, easing = FastOutSlowInEasing))
 }
 
 /**
@@ -414,8 +447,9 @@ fun StreamSelector(
     val flatStreams = flatPresentations.map { it.stream }
 
     // Keep D-pad movement calm: only scroll when focus moves past the visible buffer.
+    val streamScrollMarginPx = with(androidx.compose.ui.platform.LocalDensity.current) { 26.dp.toPx() }
     LaunchedEffect(focusedIndex, flatStreams.size) {
-        listState.scrollToKeepFocusVisible(focusedIndex, flatStreams.size)
+        listState.animateToKeepFocusVisible(focusedIndex, flatStreams.size, streamScrollMarginPx)
     }
 
     // Same buffered-scroll behavior for the addon rail's focus highlight.
@@ -425,7 +459,11 @@ fun StreamSelector(
 
     LaunchedEffect(isVisible, focusZone, focusedIndex, flatStreams) {
         if (isVisible && focusZone == "streams") {
-            flatStreams.getOrNull(focusedIndex)?.let(onFocusedStream)
+            flatStreams.getOrNull(focusedIndex)?.let { stream ->
+                // Settle first so fast scrolling does not start a network warm-up per row.
+                kotlinx.coroutines.delay(250L)
+                onFocusedStream(stream)
+            }
         }
     }
 

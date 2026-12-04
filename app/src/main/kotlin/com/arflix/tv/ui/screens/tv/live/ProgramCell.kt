@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,6 +34,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -40,6 +43,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -90,6 +94,23 @@ fun ProgramCell(
     val deviceType = LocalDeviceType.current
     val isTouchDevice = deviceType.isTouchDevice()
     val currentOnClick by rememberUpdatedState(onClick)
+    val density = LocalDensity.current
+    // Visible part of the cell packed as start/end px. Cells that are fully inside or outside the viewport
+    // keep the same value while scrolling, so only cells at the viewport edge are laid out again per frame.
+    val visibleSpan: State<Long>? = if (scrollOffsetPx == null) {
+        null
+    } else {
+        remember(scrollOffsetPx, width, cellOffset, viewportWidth, density) {
+            derivedStateOf {
+                val cellPx = with(density) { width.toPx() }
+                val offsetPx = with(density) { cellOffset.toPx() }
+                val scroll = scrollOffsetPx().toFloat()
+                val start = (scroll - offsetPx).coerceIn(0f, cellPx).roundToInt()
+                val end = (scroll + with(density) { viewportWidth.toPx() } - offsetPx).coerceIn(0f, cellPx).roundToInt()
+                (start.toLong() shl 32) or (end.toLong() and 0xFFFFFFFFL)
+            }
+        }
+    }
     val narrowCell = width < 92.dp
     var focused by remember { mutableStateOf(false) }
     val baseBg = when {
@@ -103,25 +124,25 @@ fun ProgramCell(
         else -> Color.Transparent
     }
     val borderWidth = 1.dp
-    val scale = if (focusable) {
-        val animated by animateFloatAsState(
+    // State objects, read in the graphics layer: the 90 ms focus tween no longer recomposes the cell per frame.
+    val scaleState: State<Float>? = if (focusable) {
+        animateFloatAsState(
             targetValue = if (focused) 1.008f else 1f,
             animationSpec = tween(durationMillis = 90),
             label = "program-cell-scale",
         )
-        animated
     } else {
-        1f
+        null
     }
-    val contentAlpha = if (focusable) {
-        val animated by animateFloatAsState(
+    val staticAlpha = if (isPast && !isCatchupSupported) 0.55f else 1f
+    val alphaState: State<Float>? = if (focusable) {
+        animateFloatAsState(
             targetValue = if (isPast && !focused && !isCatchupSupported) 0.55f else 1f,
             animationSpec = tween(durationMillis = 90),
             label = "program-cell-alpha",
         )
-        animated
     } else {
-        if (isPast && !isCatchupSupported) 0.55f else 1f
+        null
     }
     Box(
         modifier = modifier
@@ -132,9 +153,13 @@ fun ProgramCell(
             // text + badges, which the LIVE pill alone consumed — leaving
             // blocks visually empty. Total horizontal overhead is now 8dp.
             .padding(horizontal = 1.dp, vertical = 3.dp)
+            // One layer for scale and alpha; ModulateAlpha avoids an offscreen buffer per dimmed cell.
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+                val s = scaleState?.value ?: 1f
+                scaleX = s
+                scaleY = s
+                alpha = alphaState?.value ?: staticAlpha
+                compositingStrategy = CompositingStrategy.ModulateAlpha
             }
             .then(
                 if (focusable && focusRequester != null) {
@@ -160,7 +185,6 @@ fun ProgramCell(
             )
             .clip(RoundedCornerShape(LiveDims.CellRadius))
             .background(bg)
-            .graphicsLayer { alpha = contentAlpha }
             .then(if (focusable) Modifier.focusable() else Modifier)
             .then(
                 if (focusable) {
@@ -194,7 +218,7 @@ fun ProgramCell(
         Box(
             modifier = Modifier
                 .align(Alignment.CenterStart)
-                .pinnedTitleLayout(width, cellOffset, viewportWidth, scrollOffsetPx)
+                .pinnedTitleLayout(width, visibleSpan)
         ) {
             Text(
                 text = program.title,
@@ -214,9 +238,7 @@ fun ProgramCell(
  */
 private fun Modifier.pinnedTitleLayout(
     cellWidth: androidx.compose.ui.unit.Dp,
-    cellOffset: androidx.compose.ui.unit.Dp,
-    viewportWidth: androidx.compose.ui.unit.Dp,
-    scrollOffsetPx: (() -> Int)?,
+    visibleSpan: State<Long>?,
 ): Modifier = layout { measurable, constraints ->
     // Everything is computed in the content area, i.e. inside the cell's own padding.
     val cellPx = cellWidth.toPx()
@@ -225,11 +247,10 @@ private fun Modifier.pinnedTitleLayout(
     val minTitlePx = MinPinnedTitleWidth.toPx()
     var inset = 0f
     var right = availablePx
-    if (scrollOffsetPx != null) {
-        val scroll = scrollOffsetPx().toFloat()
-        val offsetPx = cellOffset.toPx()
-        val visibleStart = (scroll - offsetPx).coerceIn(0f, cellPx)
-        val visibleEnd = (scroll + viewportWidth.toPx() - offsetPx).coerceIn(0f, cellPx)
+    val span = visibleSpan?.value
+    if (span != null) {
+        val visibleStart = (span shr 32).toInt().toFloat()
+        val visibleEnd = (span and 0xFFFFFFFFL).toInt().toFloat()
         // A title pinned to the left edge of the viewport keeps the gap a cell's own title has.
         if (visibleStart > 0f) inset = (visibleStart + PinnedTitleGap.toPx() - padPx).coerceAtLeast(0f)
         right = (visibleEnd - padPx).coerceAtMost(availablePx)

@@ -268,6 +268,26 @@ jobs:
           artifact_name="StreamNet-Debrid-${version_name}.apk"
           mkdir -p release-artifacts
           cp "$apk" "release-artifacts/$artifact_name"
+
+          # Baseline profiles for the in-app updater: staged with the APK they make Android compile the app
+          # during the install. AGP builds one per profile format; 28-30 and 31+ use different formats.
+          dm_dir="app/build/intermediates/dex_metadata_directory/sideloadRelease/compileSideloadReleaseArtProfile"
+          dm_map="$dm_dir/dex-metadata-map.properties"
+          if [ -f "$dm_map" ]; then
+            artifact_base="${artifact_name%.apk}"
+            for pair in "28:api28-30" "2147483647:api31plus"; do
+              sdk="${pair%%:*}"
+              label="${pair##*:}"
+              entry="$(grep -E "^${sdk}=" "$dm_map" | head -n 1 | cut -d= -f2 | tr -d '\r')"
+              if [ -n "$entry" ] && [ -f "$dm_dir/$entry" ]; then
+                cp "$dm_dir/$entry" "release-artifacts/${artifact_base}.${label}.dm"
+              else
+                echo "::warning::No dex metadata for SDK $sdk; the updater will install without a baseline profile"
+              fi
+            done
+          else
+            echo "::warning::No dex metadata map found; the updater will install without a baseline profile"
+          fi
           (
             cd release-artifacts
             sha256sum "$artifact_name" > "$artifact_name.sha256"

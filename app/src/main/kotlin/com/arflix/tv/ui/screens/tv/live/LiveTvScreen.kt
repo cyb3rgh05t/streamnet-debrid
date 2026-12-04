@@ -50,6 +50,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.FocusRequester
@@ -1118,7 +1119,11 @@ fun LiveTvScreen(
     val hasProfile = currentProfile != null
     val hasOfflineDownloads = com.arflix.tv.ui.components.LocalHasOfflineDownloads.current
     val maxTopBarIndex = topBarMaxIndex(hasProfile, hasOfflineDownloads)
-    var focusZone by rememberSaveable { mutableStateOf(LiveTvFocusZone.CATEGORY_LIST) }
+    // Composition must not read the zone directly: every chip/rail switch would recompose the whole
+    // screen (about 100 ms on a Shield). Effects collect focusZoneState, composition reads derived flags.
+    val focusZoneState = rememberSaveable { mutableStateOf(LiveTvFocusZone.CATEGORY_LIST) }
+    var focusZone by focusZoneState
+    val topBarZoneActive by remember { derivedStateOf { focusZoneState.value == LiveTvFocusZone.TOPBAR } }
     var topBarFocusIndex by rememberSaveable {
         mutableIntStateOf(topBarSelectedIndex(SidebarItem.TV, hasProfile, hasOfflineDownloads).coerceIn(0, maxTopBarIndex))
     }
@@ -1412,16 +1417,17 @@ fun LiveTvScreen(
             live?.atTime(guideClockMillis)
         }
     }
+    // Only the classic and touch layouts show this preview; the Netflix layout owns its own hero.
+    val browsingGuide = !useNetflixLayout &&
+        (focusZone == LiveTvFocusZone.CHANNEL_LIST || focusZone == LiveTvFocusZone.EPG)
     val previewInfoChannel = remember(
-        focusZone,
+        browsingGuide,
         selectedDisplayChannelId,
         focusedChannelId,
         playingChannel,
         visibleChannelsById,
         filteredChannels,
     ) {
-        val browsingGuide =
-            focusZone == LiveTvFocusZone.CHANNEL_LIST || focusZone == LiveTvFocusZone.EPG
         if (!browsingGuide) return@remember playingChannel
 
         val targetId = selectedDisplayChannelId ?: focusedChannelId
@@ -1827,9 +1833,10 @@ fun LiveTvScreen(
 
     val liveTvInteractionContent: @Composable () -> Unit = {
     var classicSidebarHasFocus by remember { mutableStateOf(false) }
-    val sidebarExpanded = !useTouchRail &&
-        focusZone != LiveTvFocusZone.CHANNEL_LIST &&
-        focusZone != LiveTvFocusZone.EPG
+    val sidebarExpanded = !useTouchRail && (
+        useNetflixLayout ||
+            (focusZone != LiveTvFocusZone.CHANNEL_LIST && focusZone != LiveTvFocusZone.EPG)
+        )
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var focusSelectedChannelSignal by remember { mutableIntStateOf(0) }
     var focusEpgSignal by remember { mutableIntStateOf(0) }
@@ -2006,21 +2013,32 @@ fun LiveTvScreen(
         selectedCategoryId,
         focusedChannelId,
         playingChannelId,
-        focusZone,
         startupCategoryApplied,
+        useNetflixLayout,
     ) {
         if (!state.tvSessionLoaded || !state.iptvPreferencesLoaded || !startupCategoryApplied) return@LaunchedEffect
         val lastChannel = LiveTvStartup.sessionChannelId(focusedChannelId, playingChannelId)
-        viewModel.rememberTvSession(
-            lastChannelId = lastChannel,
-            lastGroupName = selectedCategoryId,
-            lastFocusedZone = focusZone.name,
-        )
+        if (useNetflixLayout) {
+            // The Netflix layout always restores to the channel rail. Saving every chip/rail switch updated
+            // the ViewModel state and recomposed the whole screen on each key press.
+            viewModel.rememberTvSession(
+                lastChannelId = lastChannel,
+                lastGroupName = selectedCategoryId,
+                lastFocusedZone = LiveTvFocusZone.CHANNEL_LIST.name,
+            )
+            return@LaunchedEffect
+        }
+        snapshotFlow { focusZoneState.value }.collect { zone ->
+            viewModel.rememberTvSession(
+                lastChannelId = lastChannel,
+                lastGroupName = selectedCategoryId,
+                lastFocusedZone = zone.name,
+            )
+        }
     }
     val latestSessionCategoryId by rememberUpdatedState(selectedCategoryId)
     val latestSessionFocusedChannelId by rememberUpdatedState(focusedChannelId)
     val latestSessionPlayingChannelId by rememberUpdatedState(playingChannelId)
-    val latestSessionFocusZone by rememberUpdatedState(focusZone)
     val latestStartupCategoryApplied by rememberUpdatedState(startupCategoryApplied)
     DisposableEffect(Unit) {
         onDispose {
@@ -2032,7 +2050,7 @@ fun LiveTvScreen(
             viewModel.rememberTvSession(
                 lastChannelId = lastChannel,
                 lastGroupName = latestSessionCategoryId,
-                lastFocusedZone = latestSessionFocusZone.name,
+                lastFocusedZone = if (useNetflixLayout) LiveTvFocusZone.CHANNEL_LIST.name else focusZoneState.value.name,
                 flushImmediately = true,
             )
         }
@@ -2155,19 +2173,21 @@ fun LiveTvScreen(
     // search field until everything had finished. Once channels exist the
     // layout is stable and normal focus handling behaves predictably.
     val channelsReady = currentUiState.snapshot.channels.isNotEmpty()
-    LaunchedEffect(focusZone, isTouchDevice, channelsReady) {
-        if (skipNextSidebarClaim) {
-            skipNextSidebarClaim = false
-            return@LaunchedEffect
-        }
-        if (LiveTvStartup.shouldClaimSidebarFocus(
-                isTouchDevice = isTouchDevice,
-                isCategoryZoneActive = focusZone == LiveTvFocusZone.CATEGORY_LIST,
-                channelsLoaded = channelsReady,
-            )
-        ) {
-            runCatching { sidebarFocus.requestFocus() }
-            focusSelectedCategorySignal += 1
+    LaunchedEffect(isTouchDevice, channelsReady) {
+        snapshotFlow { focusZoneState.value }.collect { zone ->
+            if (skipNextSidebarClaim) {
+                skipNextSidebarClaim = false
+                return@collect
+            }
+            if (LiveTvStartup.shouldClaimSidebarFocus(
+                    isTouchDevice = isTouchDevice,
+                    isCategoryZoneActive = zone == LiveTvFocusZone.CATEGORY_LIST,
+                    channelsLoaded = channelsReady,
+                )
+            ) {
+                runCatching { sidebarFocus.requestFocus() }
+                focusSelectedCategorySignal += 1
+            }
         }
     }
 
@@ -2202,7 +2222,9 @@ fun LiveTvScreen(
     // it keeps it for good when the category is empty or never loads.
     var classicChannelFocusPending by remember { mutableStateOf(false) }
     var classicChannelFocusJob by remember { mutableStateOf<Job?>(null) }
-    LaunchedEffect(classicChannelFocusPending, focusZone, selectedCategoryId, filteredChannelsCategoryKey, filteredChannelIndexById) {
+    // The pending flag is only ever raised by the classic sidebar, so the Netflix layout must not read the zone here.
+    val classicZoneKey = if (useNetflixLayout) null else focusZone
+    LaunchedEffect(classicChannelFocusPending, classicZoneKey, selectedCategoryId, filteredChannelsCategoryKey, filteredChannelIndexById) {
         if (!classicChannelFocusPending) return@LaunchedEffect
         if (focusZone != LiveTvFocusZone.CATEGORY_LIST) {
             classicChannelFocusPending = false
@@ -3475,7 +3497,7 @@ fun LiveTvScreen(
                 message = stringResource(R.string.live_empty_no_playlist),
                 actionLabel = stringResource(R.string.live_btn_open_settings),
                 onAction = onNavigateToIptvSettings ?: onNavigateToSettings,
-                isFocused = focusZone != LiveTvFocusZone.TOPBAR,
+                isFocused = !topBarZoneActive,
                 focusRequester = emptyStateButtonFocus,
                 onMoveUp = {
                     focusZone = LiveTvFocusZone.TOPBAR
@@ -4177,8 +4199,8 @@ fun LiveTvScreen(
             Box(modifier = Modifier.graphicsLayer { alpha = 1f - fsProgress }) {
                 AppTopBar(
                     selectedItem = SidebarItem.TV,
-                    isFocused = focusZone == LiveTvFocusZone.TOPBAR,
-                    focusedIndex = if (focusZone == LiveTvFocusZone.TOPBAR) topBarFocusIndex else -1,
+                    isFocused = topBarZoneActive,
+                    focusedIndex = if (topBarZoneActive) topBarFocusIndex else -1,
                     profile = currentProfile,
                     profileCount = 1,
                 )

@@ -84,6 +84,15 @@ class ApkInstallReceiver : BroadcastReceiver() {
             PackageInstaller.STATUS_FAILURE_INVALID,
             PackageInstaller.STATUS_FAILURE_STORAGE -> {
                 Log.e(TAG, "Update install failed: status=$status message=$message")
+                // A rejected baseline profile must never block the update: install again without it.
+                if (message?.contains("metadata", ignoreCase = true) == true) {
+                    val apk = ApkInstaller.discardStagedDexMetadata(context)
+                    if (apk != null) {
+                        Log.w(TAG, "Retrying the update without the baseline profile.")
+                        ApkInstaller.launchInstall(context, apk)
+                        return
+                    }
+                }
                 val userMessage = when (status) {
                     PackageInstaller.STATUS_FAILURE_ABORTED -> context.getString(R.string.update_install_cancelled)
                     PackageInstaller.STATUS_FAILURE_BLOCKED -> context.getString(R.string.update_install_blocked)

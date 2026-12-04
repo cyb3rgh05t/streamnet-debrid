@@ -1,6 +1,7 @@
 package com.arflix.tv.updater
 
 import android.content.Context
+import android.os.Build
 import com.arflix.tv.R
 import dagger.hilt.android.qualifiers.ApplicationContext
 import okhttp3.OkHttpClient
@@ -55,6 +56,37 @@ class ApkDownloader @Inject constructor(
             }
 
             destinationFile
+        }.also { result ->
+            if (result.isSuccess) downloadDexMetadata(url, destinationFile)
         }
+    }
+
+    /**
+     * Best effort: the release carries the baseline profile next to the APK (same name plus `.api28-30.dm` or
+     * `.api31plus.dm`). Staged with the APK it makes Android compile the app during the install; without it the
+     * freshly installed app runs interpreted until the system compiles it while idle.
+     */
+    private fun downloadDexMetadata(apkUrl: String, apkFile: File) {
+        val suffix = when {
+            Build.VERSION.SDK_INT in Build.VERSION_CODES.P..Build.VERSION_CODES.R -> ".api28-30.dm"
+            Build.VERSION.SDK_INT > Build.VERSION_CODES.R -> ".api31plus.dm"
+            else -> return
+        }
+        if (!apkUrl.endsWith(".apk", ignoreCase = true)) return
+        val target = ApkInstaller.dexMetadataFileFor(apkFile)
+        runCatching {
+            target.delete()
+            val request = Request.Builder().url(apkUrl.dropLast(".apk".length) + suffix).build()
+            okHttpClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@use
+                val bytes = response.body?.bytes() ?: return@use
+                val isZip = bytes.size >= 4 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()
+                if (isZip && bytes.size <= MAX_DEX_METADATA_BYTES) target.writeBytes(bytes)
+            }
+        }
+    }
+
+    private companion object {
+        const val MAX_DEX_METADATA_BYTES = 2 * 1024 * 1024
     }
 }
