@@ -826,10 +826,15 @@ private fun NetflixCategoryChipRow(
     }
     // Index des fokussierten Chips (0 = Suche); beim Verlassen der Leiste wieder offen.
     var focusedChipIndex by remember { mutableIntStateOf(-1) }
+    // Set while focus is handed to the active chip from outside; a chip already in view must not slide then.
+    var entryFocusPending by remember { mutableStateOf(false) }
     // Fokussierten Chip in den ersten Slot schieben, damit links und rechts sichtbar weitergeht.
     LaunchedEffect(focusedChipIndex) {
         val target = focusedChipIndex
         if (target < 0) return@LaunchedEffect
+        val entry = entryFocusPending
+        entryFocusPending = false
+        if (entry && chipInView(target)) return@LaunchedEffect
         val info = listState.layoutInfo
         val item = info.visibleItemsInfo.firstOrNull { it.index == target }
         if (item == null) {
@@ -877,10 +882,12 @@ private fun NetflixCategoryChipRow(
                 runCatching { listState.scrollToItem(target) }
             }
         }
+        entryFocusPending = true
         repeat(20) {
             if (runCatching { focusRequester.requestFocus() }.isSuccess) return
             delay(50L)
         }
+        entryFocusPending = false
     }
     LaunchedEffect(focusSelectedCategorySignal) {
         if (focusSelectedCategorySignal != handledCategorySignal) {
@@ -1199,8 +1206,11 @@ private fun NetflixChannelRail(
             listState.scrollToItem(target)
         }
     }
-    suspend fun requestAnchorFocus(): Boolean {
-        val index = latestAnchorIndex.coerceAtLeast(0)
+    // keepRailPosition: entering from the chip row lands on the card the user left (already at the first slot)
+    // instead of scrolling back to the playing channel.
+    suspend fun requestAnchorFocus(keepRailPosition: Boolean = false): Boolean {
+        val index = focusedIndex.takeIf { keepRailPosition && it in channels.indices }
+            ?: latestAnchorIndex.coerceAtLeast(0)
         val id = channels.getOrNull(index)?.id
         // Focus the anchor where the rail already shows it. The old unconditional snap to the first slot moved
         // the rail away from its resting position and the focus effect moved it back, which disposed and
@@ -1222,7 +1232,7 @@ private fun NetflixChannelRail(
         if (focusSelectedChannelSignal > 0) requestAnchorFocus()
     }
     LaunchedEffect(railEntrySignal, railFocusPending, channelWindowKey) {
-        if (railFocusPending && requestAnchorFocus()) {
+        if (railFocusPending && requestAnchorFocus(keepRailPosition = true)) {
             onRailFocusSettled()
         }
     }

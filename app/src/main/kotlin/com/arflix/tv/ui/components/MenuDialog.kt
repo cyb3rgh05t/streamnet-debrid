@@ -30,6 +30,11 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,6 +69,9 @@ fun ArvioMenuDialog(
 ) {
     if (entries.isEmpty()) return
     val firstFocus = remember { FocusRequester() }
+    // The OK press that opened this menu is usually still held: its repeats and release arrive here and
+    // would click the first row. Only a press that starts inside the menu may activate a row.
+    var selectPressed by remember { mutableStateOf(false) }
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -78,6 +86,26 @@ fun ArvioMenuDialog(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.6f))
+                .onPreviewKeyEvent { ev ->
+                    if (ev.key != Key.DirectionCenter && ev.key != Key.Enter) return@onPreviewKeyEvent false
+                    when (ev.type) {
+                        KeyEventType.KeyDown ->
+                            if (ev.nativeKeyEvent.repeatCount > 0 && !selectPressed) {
+                                true
+                            } else {
+                                selectPressed = true
+                                false
+                            }
+                        KeyEventType.KeyUp ->
+                            if (selectPressed) {
+                                selectPressed = false
+                                false
+                            } else {
+                                true
+                            }
+                        else -> false
+                    }
+                }
                 .pointerInput(Unit) { detectTapGestures(onTap = { onDismiss() }) },
             contentAlignment = Alignment.Center,
         ) {

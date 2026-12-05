@@ -4,6 +4,11 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [2.6.046] - 2026-12-05
+
+- Android, Menüs (Home, Details, Watchlist, Live TV): Hielt man OK zum Öffnen eines Menüs gedrückt, kamen die restlichen Tastenwiederholungen und das Loslassen im Menü an und lösten dort die erste Zeile aus. Auf der Serienseite markierte ein langer Druck auf eine Staffel diese still als gesehen, auf einer Episode wäre „Abspielen“ ausgelöst worden. Das Menü ignoriert jetzt einen OK-Druck, der nicht im Menü begonnen hat; zusätzlich verschluckt die Detailseite den Rest des gehaltenen OK. Auf dem Emulator (API 34) geprüft: Menü bleibt nach dem Loslassen offen, es werden keine „gesehen“-Ereignisse geschrieben. Auf der Shield nicht geprüft; ob dabei auch die Beschreibung der Serie mit aufging, ließ sich nicht nachstellen.
+- Android, Live TV (Netflix-Layout): Beim Wechsel zwischen Kategorie-Chips und Senderreihe sollen sich die Reihen nicht mehr verschieben. Die Senderreihe fokussiert beim Zurückkehren die zuletzt verlassene Karte statt zum laufenden Sender zurückzuspringen; die Chipreihe schiebt den aktiven Chip nicht mehr in den ersten Slot, solange er sichtbar ist. Nur nach dem Code beurteilt, nicht auf dem Gerät gesehen.
+
 ## [2.6.045] - 2026-12-04
 
 - Android, Live TV (Netflix-Layout): Der Wechsel zwischen Kategorie-Chips und Senderliste ist deutlich flüssiger. Zwei Ursachen: Beim Wechsel zur Liste sprang der Fokus erst auf den ersten Slot, obwohl die Liste ihre Ruheposition woanders hat; dabei wurden pro Tastendruck vier Karten (mit je zwei bis drei Bild-Painter) verworfen und neu aufgebaut. Jetzt bekommt die schon vorhandene Karte direkt den Fokus. Außerdem wurde bei jedem Wechsel die Fokus-Zone in den ViewModel-Zustand geschrieben, was den ganzen Live-TV-Screen zweimal neu komponierte; im Netflix-Layout (stellt immer die Senderliste wieder her) wird sie nur noch einmal gespeichert. Auf der Shield gemessen (Release, Tastendrücke per `adb`): 0–9 % ruckelnde Frames statt 17–39 %, p99 13–25 ms statt 120–150 ms (je Lauf bleibt ein einzelner Ausreißer von 57 bzw. 150 ms). Links/Rechts in der Liste unverändert (11–14 %). Das Aussehen wurde nicht per Bild geprüft.

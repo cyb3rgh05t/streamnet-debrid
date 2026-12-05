@@ -289,6 +289,8 @@ fun DetailsScreen(
     var contextMenuSeason by remember { mutableIntStateOf(1) }
     var seasonSelectDownAtMs by remember { mutableLongStateOf(0L) }
     var episodeSelectDownAtMs by remember { mutableLongStateOf(0L) }
+    // Set when a held OK opened a menu: its remaining key repeats and the release must not reach other handlers.
+    var swallowHeldSelect by remember { mutableStateOf(false) }
     val resumeRefreshGate = remember(mediaType, mediaId, initialSeason, initialEpisode) {
         DetailsResumeRefreshGate()
     }
@@ -624,6 +626,14 @@ fun DetailsScreen(
                 ) {
                     return@onPreviewKeyEvent true
                 }
+                if (swallowHeldSelect && (event.key == Key.Enter || event.key == Key.DirectionCenter)) {
+                    if (event.type == KeyEventType.KeyUp) {
+                        swallowHeldSelect = false
+                        return@onPreviewKeyEvent true
+                    }
+                    if (event.nativeKeyEvent.repeatCount > 0) return@onPreviewKeyEvent true
+                    swallowHeldSelect = false
+                }
                 if (event.type == KeyEventType.KeyDown) {
                     // Check if any modal is showing
                     if (showStreamSelector || showEpisodeContextMenu || showSeasonContextMenu || uiState.showPersonModal) {
@@ -741,6 +751,7 @@ fun DetailsScreen(
                                 } else if (event.nativeKeyEvent.repeatCount > 0 && nowMs - seasonSelectDownAtMs >= 500L) {
                                     // Held OK opens the menu right away instead of waiting for the release.
                                     seasonSelectDownAtMs = 0L
+                                    swallowHeldSelect = true
                                     contextMenuSeason = seasonIndex + 1
                                     showSeasonContextMenu = true
                                 }
@@ -752,6 +763,7 @@ fun DetailsScreen(
                                     episodeSelectDownAtMs = nowMs
                                 } else if (event.nativeKeyEvent.repeatCount > 0 && nowMs - episodeSelectDownAtMs >= 500L) {
                                     episodeSelectDownAtMs = 0L
+                                    swallowHeldSelect = true
                                     contextMenuEpisode = uiState.episodes.getOrNull(episodeIndex)
                                     showEpisodeContextMenu = contextMenuEpisode != null
                                 }
