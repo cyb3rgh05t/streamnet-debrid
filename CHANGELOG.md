@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.062] - 2026-12-05
+
+- Backend, Admin-Panel: Der Inhaltsbereich war auf 1500 px begrenzt und mittig zentriert, auf breiten Bildschirmen blieb links und rechts Platz frei. Er nutzt jetzt die ganze Breite neben der Seitenleiste; Innenabstände und die Handy-Ansicht bleiben unverändert. Nur das CSS geändert, nicht im Browser angesehen.
+
 ## [Backend 2.6.061] - 2026-12-05
 
 - Backend, Admin-Panel: Audit-Einträge ohne betroffenen Account (Wartung, Katalog u. Ä.) zeigen jetzt den ausführenden Admin, z. B. „Admin: name@example.com“, statt „Ohne Account“ aus 2.6.060. „Ohne Account“ bleibt nur als Rückfall, falls die Admin-E-Mail fehlt. Das Dashboard lädt dafür die Admin-E-Mail des Eintrags mit; die Audit-Tabelle lieferte sie schon. Nur im Code geprüft, nicht im Browser angesehen.

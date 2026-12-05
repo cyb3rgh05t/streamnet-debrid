@@ -259,8 +259,6 @@ nav {
 .workspace {
   min-width: 0;
   width: 100%;
-  max-width: 1500px;
-  margin: 0 auto;
   padding: 30px 36px 60px;
 }
 .workspace-header,
