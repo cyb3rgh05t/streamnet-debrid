@@ -20,6 +20,7 @@ let overridesSaved = {
   hidden: ["just_added"],
   newRows: [{ id: "top-horror", title: "Top Horror", url: "https://mdblist.com/lists/demo/top-horror", mediaType: "movie", after: "trending_movies" }],
 };
+let demoAutomaticEnabled = true;
 let demoAppDefaults = { settings: { autoPlayNext: false, subtitleSize: "Large" }, updatedAt: "2026-11-26T12:00:00.000Z" };
 let demoGaps = [
   { id: "demo-gap-1", email: "nie.geraet@example.test", createdAt: "2026-11-06T07:12:00Z", lastDeviceSeenAt: null, snapshotUpdatedAt: "2026-11-15T12:55:00Z" },
@@ -305,7 +306,8 @@ const server = createServer(async (request, reply) => {
       return json(reply, 401, { error: "Demo-Anmeldung erforderlich" });
     }
     if (url.pathname === "/admin-api/device-activity") {
-      const days = url.searchParams.get("days") === "30" ? 30 : 7;
+      const requested = url.searchParams.get("days");
+      const days = requested === "all" ? 120 : [7, 14, 30].includes(Number(requested)) ? Number(requested) : 7;
       const today = new Date();
       const counts = [24, 31, 28, 46, 39, 57, 42];
       return json(reply, 200, {
@@ -394,7 +396,8 @@ const server = createServer(async (request, reply) => {
           ],
         },
         automatic: {
-          enabled: true,
+          enabled: demoAutomaticEnabled,
+          deadLoginDays: 7,
           intervalMs: 6 * 3_600_000,
           nextRunAt: new Date(Date.now() + 3 * 3_600_000).toISOString(),
           lastRun: { at: ago(3), removed: { logins: 912, tvPairings: 4, discordLogins: 0, passwordResets: 0 }, error: null },
@@ -422,6 +425,11 @@ const server = createServer(async (request, reply) => {
         ],
         backup: { available: true, version: "pg_dump (PostgreSQL) 16.16" },
       });
+    }
+    if (url.pathname === "/admin-api/maintenance/automatic" && request.method === "POST") {
+      const body = await readBody(request);
+      demoAutomaticEnabled = body.enabled === true;
+      return json(reply, 200, { automatic: { enabled: demoAutomaticEnabled, intervalMs: 6 * 3_600_000, nextRunAt: null, lastRun: null, deadLoginDays: 7 } });
     }
     if (url.pathname === "/admin-api/maintenance/run" && request.method === "POST") {
       const body = await readBody(request);

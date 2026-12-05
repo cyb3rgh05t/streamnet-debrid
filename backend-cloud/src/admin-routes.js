@@ -745,11 +745,19 @@ export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLo
   app.get("/admin-api/device-activity", async (request, reply) => {
     reply.header("Cache-Control", "no-store");
     await authenticatedAdmin(request, pool, jwtKey);
-    const days = String(request.query?.days || "7");
-    if (!["7", "30"].includes(days)) {
-      return reply.code(400).send({ error: "days must be 7 or 30" });
+    const period = String(request.query?.days || "7");
+    if (!["7", "14", "30", "all"].includes(period)) {
+      return reply.code(400).send({ error: "days must be 7, 14, 30 or all" });
     }
-    const mixParams = [Number(days)];
+    let days = Number(period);
+    if (period === "all") {
+      // From the first recorded day, at most a year back so the chart stays readable.
+      const first = await pool.query(
+        "select (now() at time zone 'UTC')::date - min(activity_date) + 1 as days from device_activity_daily",
+      );
+      days = Math.min(365, Math.max(1, Number(first.rows[0]?.days) || 1));
+    }
+    const mixParams = [days];
     const mixSql = (platform, deviceType) => `
       with latest as (
         select distinct on (activity.account_id, activity.install_id)
@@ -786,7 +794,7 @@ export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLo
              (now() at time zone 'UTC')::date, interval '1 day') as dates(day)
            left join device_activity_daily activity on activity.activity_date = dates.day::date
           group by day order by day`,
-        [Number(days)],
+        [days],
       ),
       mixQuery,
     ]);

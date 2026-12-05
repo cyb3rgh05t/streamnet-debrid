@@ -316,7 +316,7 @@ export async function readConfig(pool) {
   const rows = (await pool.query("select id, payload, revision, updated_at from catalog_config").catch((error) => {
     if (error?.code === "42P01") return { rows: [] };
     throw error;
-  })).rows.filter((row) => row.id !== appSettingDefaultsId);
+  })).rows.filter((row) => row.id !== appSettingDefaultsId && row.id !== "maintenance-automatic");
   const byId = new Map(rows.map((row) => [row.id, row]));
   const franchises = Object.values(seed).map((entry) => franchiseView(entry, byId.get(`franchise:${entry.id}`), true));
   const builtinIds = new Set(Object.keys(seed));

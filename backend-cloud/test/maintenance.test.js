@@ -2,7 +2,14 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import test from "node:test";
 import pg from "pg";
-import { runMaintenance, startMaintenance } from "../src/maintenance.js";
+import {
+  getMaintenanceStatus,
+  readMaintenanceSetting,
+  runMaintenance,
+  saveMaintenanceSetting,
+  setMaintenanceEnabled,
+  startMaintenance,
+} from "../src/maintenance.js";
 
 function mockPool({ lock = true, rowsPerStatement = [0], failOn = null } = {}) {
   const statements = [];
@@ -96,6 +103,43 @@ test("scheduling: switched off does nothing, otherwise a first run and a repeat,
   t.mock.timers.tick(20_000);
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(deletes(on.statements).length, afterFirst);
+});
+
+test("the switch can be turned on and off while the timers keep running", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  const mock = mockPool();
+  const stop = startMaintenance(mock.pool, null, { enabled: false, firstDelayMs: 1000, intervalMs: 5000 });
+  assert.equal(getMaintenanceStatus().enabled, false);
+  assert.equal(getMaintenanceStatus().nextRunAt, null);
+  t.mock.timers.tick(1000);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(mock.statements.length, 0);
+
+  setMaintenanceEnabled(true);
+  assert.ok(getMaintenanceStatus().nextRunAt);
+  t.mock.timers.tick(5000);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(deletes(mock.statements).length, 4);
+
+  setMaintenanceEnabled(false);
+  t.mock.timers.tick(5000);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(deletes(mock.statements).length, 4);
+  stop();
+});
+
+test("the saved switch is read and written in catalog_config, and a missing table leaves it undecided", async () => {
+  assert.equal(await readMaintenanceSetting({ query: async () => ({ rows: [{ payload: { enabled: false } }] }) }), false);
+  assert.equal(await readMaintenanceSetting({ query: async () => ({ rows: [{ payload: { enabled: true } }] }) }), true);
+  assert.equal(await readMaintenanceSetting({ query: async () => ({ rows: [] }) }), null);
+  assert.equal(await readMaintenanceSetting({ query: async () => ({ rows: [{ payload: { enabled: "no" } }] }) }), null);
+  const missing = { query: async () => { throw Object.assign(new Error("no table"), { code: "42P01" }); } };
+  assert.equal(await readMaintenanceSetting(missing), null);
+
+  const calls = [];
+  await saveMaintenanceSetting({ query: async (sql, params) => { calls.push({ sql, params }); return {}; } }, true);
+  assert.match(calls[0].sql, /insert into catalog_config/);
+  assert.deepEqual(calls[0].params, ["maintenance-automatic", JSON.stringify({ enabled: true })]);
 });
 
 // The real check: a PostgreSQL with the migrations applied. Run with TEST_DATABASE_URL=postgres://... npm test

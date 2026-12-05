@@ -588,6 +588,7 @@ function formatAuditOperation(operation) {
     maintenance_run: "Wartung: Aufräumen",
     maintenance_vacuum: "Wartung: VACUUM",
     maintenance_backup: "Wartung: Backup heruntergeladen",
+    maintenance_automatic: "Wartung: Automatik umgeschaltet",
   };
   const global = typeof operation === "string" && operation.startsWith("global_");
   const key = global ? operation.slice(7) : operation;
@@ -1375,7 +1376,11 @@ async function loadDeviceActivity() {
     status.textContent = result.demo ? "Demo-Daten · simulierte Geräteaktivität" :
       total === 0 ? "Noch keine Aktivität im gewählten Zeitraum erfasst. Frühere Tage werden nicht nachträglich rekonstruiert." : "";
     chart.style.setProperty("--activity-days", result.days.length);
-    result.days.forEach(day => {
+    // Long ranges get thin bars without numbers; only every few days carries a date.
+    const dense = result.days.length > 31;
+    const labelStep = Math.ceil(result.days.length / 12);
+    chart.classList.toggle("is-dense", dense);
+    result.days.forEach((day, index) => {
       const date = new Date(`${day.date}T00:00:00Z`);
       const label = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", timeZone: "UTC" }).format(date);
       const column = document.createElement("div");
@@ -1394,12 +1399,18 @@ async function loadDeviceActivity() {
       track.append(bar);
       const caption = document.createElement("span");
       caption.className = "device-activity-date";
-      caption.textContent = label;
+      caption.textContent = !dense || index % labelStep === 0 ? label : "";
       column.append(value, track, caption);
       columns.push(column);
     });
     chart.replaceChildren(...columns);
-    renderDeviceMix(result.mix || [], result.days.length);
+    const dayCount = result.days.length;
+    renderDeviceMix(
+      result.mix || [],
+      deviceActivityDays === "all"
+        ? `seit Beginn der Aufzeichnung (${dayCount} ${dayCount === 1 ? "Tag" : "Tage"})`
+        : `in den letzten ${dayCount} Tagen`,
+    );
     const distinct = (result.mix || []).reduce((sum, row) => sum + row.devices, 0);
     byId("device-activity-note").textContent = total
       ? `Jeder Balken zählt die Geräte, die an diesem Tag aktiv waren; ein Gerät, das an mehreren Tagen läuft, steht in jedem dieser Balken (Summe der Balken: ${total.toLocaleString("de-DE")}). ` +
@@ -1428,7 +1439,7 @@ function deviceMixLabel(platform, deviceType) {
   return [name, type].filter(Boolean).join(" ");
 }
 
-function renderDeviceMix(rows, days) {
+function renderDeviceMix(rows, periodText) {
   const donut = byId("device-mix-donut");
   const legend = byId("device-mix-legend");
   const note = byId("device-mix-note");
@@ -1445,7 +1456,7 @@ function renderDeviceMix(rows, days) {
     note.textContent = "Noch keine Geräte im Zeitraum.";
     return;
   }
-  note.textContent = `${total.toLocaleString("de-DE")} verschiedene Geräte in den letzten ${days} Tagen, jedes nur einmal gezählt.`;
+  note.textContent = `${total.toLocaleString("de-DE")} verschiedene Geräte ${periodText}, jedes nur einmal gezählt.`;
   const ns = "http://www.w3.org/2000/svg";
   const radius = 15.915; // circumference 100, so dash lengths are percentages
   const svg = document.createElementNS(ns, "svg");
@@ -1505,7 +1516,7 @@ function renderDeviceMix(rows, days) {
 
 document.querySelectorAll("[data-activity-days]").forEach(button => {
   button.addEventListener("click", () => {
-    deviceActivityDays = Number(button.dataset.activityDays);
+    deviceActivityDays = button.dataset.activityDays === "all" ? "all" : Number(button.dataset.activityDays);
     document.querySelectorAll("[data-activity-days]").forEach(item =>
       item.setAttribute("aria-pressed", String(item === button)));
     loadDeviceActivity();
@@ -4766,7 +4777,24 @@ function updateMaintenanceButtons() {
   else note.textContent = "Der Probelauf ändert nichts und zeigt genau die Zahlen des echten Laufs. „Ausführen“ ist erst nach einem Probelauf mit denselben Einstellungen möglich.";
 }
 
-// One switch row of the maintenance page: the toggle, its title (with a "gefährlich" badge if asked for) and a description.
+// Small "i" next to a title; the explanation shows as a tooltip on hover or keyboard focus.
+function infoTip(text) {
+  const tip = document.createElement("span");
+  tip.className = "info-tip";
+  tip.tabIndex = 0;
+  tip.setAttribute("role", "note");
+  tip.setAttribute("aria-label", text);
+  tip.dataset.tip = text;
+  tip.textContent = "i";
+  // Inside a switch row the tip must not toggle the switch.
+  tip.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+  });
+  return tip;
+}
+
+// One switch row of the maintenance page: the toggle, its title (with a "gefährlich" badge if asked for) and the explanation as a tooltip.
 function maintenanceSwitchRow({ dataName, key, label: titleText, description: text, checked, danger = false }) {
   const label = document.createElement("label");
   label.className = `maintenance-step${danger ? " is-danger" : ""}`;
@@ -4786,10 +4814,8 @@ function maintenanceSwitchRow({ dataName, key, label: titleText, description: te
     badge.textContent = "gefährlich";
     title.append(" ", badge);
   }
-  const description = document.createElement("span");
-  description.className = "maintenance-step-description";
-  description.textContent = text;
-  body.append(title, description);
+  title.append(infoTip(text));
+  body.append(title);
   label.append(box, body);
   return label;
 }
@@ -4826,9 +4852,9 @@ function renderMaintenanceSteps(steps, defaults) {
 
 function formatMaintenanceAutomatic(automatic) {
   const lastRun = automatic.lastRun;
-  if (!automatic.enabled) return ["Aus (MAINTENANCE_ENABLED=false)", "Seit dem Start noch kein Lauf", "—"];
-  const interval = `An, alle ${Math.round(automatic.intervalMs / 3_600_000)} Stunden`;
-  if (!lastRun) return [interval, "Seit dem Start noch kein Lauf", automatic.nextRunAt ? formatDate(automatic.nextRunAt) : "—"];
+  const interval = automatic.enabled ? `An, alle ${Math.round(automatic.intervalMs / 3_600_000)} Stunden` : "Aus";
+  const next = automatic.enabled && automatic.nextRunAt ? formatDate(automatic.nextRunAt) : "—";
+  if (!lastRun) return [interval, "Seit dem Start noch kein Lauf", next];
   let outcome;
   if (lastRun.error) outcome = `Fehler: ${lastRun.error}`;
   else {
@@ -4837,7 +4863,38 @@ function formatMaintenanceAutomatic(automatic) {
       .map(([key, count]) => `${count.toLocaleString("de-DE")} ${maintenanceAutomaticLabels[key] ?? key}`);
     outcome = parts.length ? `entfernt: ${parts.join(", ")}` : "nichts zu löschen";
   }
-  return [interval, `${formatDate(lastRun.at)} · ${outcome}`, automatic.nextRunAt ? formatDate(automatic.nextRunAt) : "—"];
+  return [interval, `${formatDate(lastRun.at)} · ${outcome}`, next];
+}
+
+// Switch for the automatic runs, with a short explanation of what they do. The choice is saved on the server.
+function renderMaintenanceAuto(automatic) {
+  const hours = Math.max(1, Math.round((automatic.intervalMs || 6 * 3_600_000) / 3_600_000));
+  const row = maintenanceSwitchRow({
+    dataName: "auto",
+    key: "automatic",
+    label: "Automatische Wartung",
+    description:
+      `Räumt alle ${hours} Stunden auf (der erste Lauf kommt fünf Minuten nach dem Start des Backends) und löscht nur Zeilen, die niemand mehr nutzen kann: ` +
+      `Logins, die seit mehr als ${automatic.deadLoginDays ?? 7} Tagen widerrufen oder abgelaufen sind, sowie TV-Kopplungscodes, Discord-Logins und Passwort-Reset-Tokens, die seit mehr als einem Tag abgelaufen sind. ` +
+      "Gültige Logins, Geräte, Ereignisse, Snapshots und Accounts fasst sie nie an. Der Schalter wird gespeichert und gilt auch nach einem Neustart.",
+    checked: automatic.enabled,
+  });
+  const box = row.querySelector("input");
+  box.addEventListener("change", async () => {
+    const wanted = box.checked;
+    box.disabled = true;
+    try {
+      await api("/admin-api/maintenance/automatic", { method: "POST", body: JSON.stringify({ enabled: wanted }) });
+      showToast(wanted ? "Automatische Wartung eingeschaltet." : "Automatische Wartung ausgeschaltet.");
+      await loadMaintenance();
+    } catch (error) {
+      box.checked = !wanted;
+      showToast(error.message, "error");
+    } finally {
+      box.disabled = false;
+    }
+  });
+  byId("maintenance-auto").replaceChildren(row);
 }
 
 function maintenanceRunSummary(run) {
@@ -4847,6 +4904,7 @@ function maintenanceRunSummary(run) {
     return `${what}: ${formatBytes(details.sizeBefore)} → ${details.sizeAfter == null ? "?" : formatBytes(details.sizeAfter)}`;
   }
   if (run.operation === "maintenance_backup") return formatBytes(details.sizeBytes);
+  if (run.operation === "maintenance_automatic") return details.enabled ? "Eingeschaltet" : "Ausgeschaltet";
   const primary = {
     sessions: (counts) => counts.rows,
     pairing: (counts) => (counts.tvPairings ?? 0) + (counts.discordLogins ?? 0) + (counts.passwordResets ?? 0),
@@ -4871,6 +4929,7 @@ function renderMaintenance(data) {
     ["Nächster automatischer Lauf", nextRun],
     ["Backup-Werkzeug", data.backup.available ? data.backup.version : "nicht vorhanden"],
   ]);
+  renderMaintenanceAuto(data.automatic);
   const backupButton = byId("maintenance-backup-button");
   backupButton.disabled = !data.backup.available;
   byId("maintenance-backup-note").textContent = data.backup.available
@@ -5590,3 +5649,264 @@ if (state.token) {
       .catch(() => selectView("accounts"));
   }
 }
+
+// Dashboard: cards and boxes can be rearranged by dragging; the order is kept in this browser. Pointer based
+// (mouse and pen; touch keeps scrolling) so it also works on buttons and links, which native drag and drop does not.
+const dashboardOrderKey = "streamnet.admin.dashboardOrder.v1";
+const dashboardSortGroups = [
+  {
+    container: "#dashboard-home-view",
+    key: "page",
+    items: [
+      ['section[aria-labelledby="versions-title"]', "versions", ".section-heading"],
+      ["#metrics", "metrics", null],
+      [".device-activity-panel", "devices", ".device-activity-heading"],
+      [".version-summary-panel", "version-summary", ".device-activity-heading"],
+      [".dashboard-detail-grid:not(.dashboard-activity-grid)", "system-grid", null],
+      [".sync-alert-panel", "sync-alert", ".device-activity-heading"],
+      [".dashboard-activity-grid", "activity-grid", null],
+    ],
+  },
+  {
+    container: "#dashboard-home-view .version-grid",
+    key: "versions",
+    items: [
+      ["#dashboard-backend-release", "backend", "self"],
+      ["#dashboard-web-release", "web", "self"],
+      ["#dashboard-android-release", "android", "self"],
+    ],
+  },
+  {
+    container: "#dashboard-home-view .dashboard-detail-grid:not(.dashboard-activity-grid)",
+    key: "system",
+    items: [
+      ['[aria-labelledby="runtime-title"]', "runtime", ".section-heading"],
+      ['[aria-labelledby="cloud-data-title"]', "cloud", ".section-heading"],
+      ['[aria-labelledby="resources-title"]', "resources", ".section-heading"],
+    ],
+  },
+  {
+    container: "#dashboard-home-view .dashboard-activity-grid",
+    key: "activity",
+    items: [
+      ['[aria-labelledby="recent-accounts-title"]', "accounts", ".section-heading"],
+      ['[aria-labelledby="recent-audits-title"]', "audits", ".section-heading"],
+    ],
+  },
+  // The metric cards are rebuilt on every refresh; they are tagged by their label.
+  { container: "#metrics", key: "metrics", items: [] },
+];
+const dashboardDefaultOrder = {};
+let dashboardSortDrag = null;
+let dashboardResetButton = null;
+
+function readDashboardOrder() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(dashboardOrderKey));
+    return stored && typeof stored === "object" ? stored : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeDashboardOrder(order) {
+  try {
+    if (Object.keys(order).length) localStorage.setItem(dashboardOrderKey, JSON.stringify(order));
+    else localStorage.removeItem(dashboardOrderKey);
+  } catch {
+    // Storage can be blocked; the order then only lasts until the page is reloaded.
+  }
+  dashboardResetButton?.classList.toggle("hidden", !Object.keys(order).length);
+}
+
+function dashboardSortItems(container) {
+  return [...container.children].filter((child) => child.dataset.sortId);
+}
+
+function orderDashboardContainer(container, ids) {
+  const items = dashboardSortItems(container);
+  const rank = (element) => {
+    const index = ids.indexOf(element.dataset.sortId);
+    return index === -1 ? ids.length : index;
+  };
+  const sorted = items
+    .map((element, index) => [element, index])
+    .sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1])
+    .map(([element]) => element);
+  if (sorted.every((element, index) => element === items[index])) return;
+  sorted.forEach((element) => container.append(element));
+}
+
+function tagDashboardMetrics() {
+  const container = byId("metrics");
+  if (!container) return;
+  for (const card of container.children) {
+    card.dataset.sortId = card.querySelector(".metric-label")?.textContent ?? "";
+    card.dataset.sortHandle = "self";
+    addDashboardGrip(card, true);
+  }
+  const key = container.dataset.sortContainer;
+  if (!(key in dashboardDefaultOrder) && container.children.length) {
+    dashboardDefaultOrder[key] = dashboardSortItems(container).map((card) => card.dataset.sortId);
+  }
+  const saved = readDashboardOrder()[key];
+  if (Array.isArray(saved)) orderDashboardContainer(container, saved);
+}
+
+function addDashboardGrip(element, onCard) {
+  if (element.querySelector(":scope > .sort-grip")) return;
+  const grip = document.createElement("span");
+  grip.className = onCard ? "sort-grip is-card" : "sort-grip";
+  grip.setAttribute("aria-hidden", "true");
+  grip.title = "Ziehen, um zu verschieben";
+  element.append(grip);
+}
+
+function startDashboardSort(event) {
+  if (event.button !== 0 || event.pointerType === "touch" || dashboardSortDrag) return;
+  const item = event.target.closest?.("[data-sort-id]");
+  const container = item?.parentElement;
+  if (!item || !container?.dataset.sortContainer) return;
+  const handle = item.dataset.sortHandle;
+  if (handle !== "self") {
+    const grip = event.target.closest(".sort-grip") || (handle ? event.target.closest(handle) : null);
+    if (!grip || !item.contains(grip) || event.target.closest("button, a, input, select, textarea, label")) return;
+  }
+  dashboardSortDrag = { item, container, startX: event.clientX, startY: event.clientY, active: false, grabX: 0, grabY: 0 };
+  document.addEventListener("pointermove", moveDashboardSort);
+  document.addEventListener("pointerup", endDashboardSort);
+  document.addEventListener("pointercancel", endDashboardSort);
+}
+
+function moveDashboardSort(event) {
+  const drag = dashboardSortDrag;
+  if (!drag) return;
+  drag.x = event.clientX;
+  drag.y = event.clientY;
+  if (!drag.active) {
+    if (Math.hypot(drag.x - drag.startX, drag.y - drag.startY) < 6) return;
+    drag.active = true;
+    const rect = drag.item.getBoundingClientRect();
+    drag.grabX = drag.startX - rect.left;
+    drag.grabY = drag.startY - rect.top;
+    drag.item.classList.add("is-sorting");
+    document.body.classList.add("is-sorting-active");
+    drag.scrollFrame = requestAnimationFrame(autoScrollDashboardSort);
+  }
+  event.preventDefault();
+  placeDashboardSort();
+}
+
+// Moves the dragged element to the slot under the pointer and lets it float at the pointer.
+function placeDashboardSort() {
+  const { item, container, x, y } = dashboardSortDrag;
+  item.style.transform = "none";
+  const base = item.getBoundingClientRect();
+  for (const element of document.elementsFromPoint(x, y)) {
+    let target = element.closest("[data-sort-id]");
+    while (target && target.parentElement !== container) target = target.parentElement?.closest("[data-sort-id]") ?? null;
+    if (!target || target === item) continue;
+    const box = target.getBoundingClientRect();
+    const sameRow = Math.abs(box.top - base.top) < 8;
+    const before = sameRow ? x < box.left + box.width / 2 : y < box.top + box.height / 2;
+    if (before && item.nextElementSibling !== target) container.insertBefore(item, target);
+    else if (!before && target.nextElementSibling !== item) target.after(item);
+    break;
+  }
+  item.style.transform = "none";
+  const slot = item.getBoundingClientRect();
+  item.style.transform =
+    "translate(" + (x - dashboardSortDrag.grabX - slot.left) + "px, " + (y - dashboardSortDrag.grabY - slot.top) + "px)";
+}
+
+// The page scrolls while the pointer is held near the top or bottom edge, so boxes can be moved across the page.
+function autoScrollDashboardSort() {
+  const drag = dashboardSortDrag;
+  if (!drag?.active) return;
+  const edge = 80;
+  const speed =
+    drag.y < edge ? -Math.ceil((edge - drag.y) / 4) : drag.y > innerHeight - edge ? Math.ceil((drag.y - (innerHeight - edge)) / 4) : 0;
+  if (speed) {
+    window.scrollBy(0, speed);
+    placeDashboardSort();
+  }
+  drag.scrollFrame = requestAnimationFrame(autoScrollDashboardSort);
+}
+
+function endDashboardSort() {
+  const drag = dashboardSortDrag;
+  dashboardSortDrag = null;
+  document.removeEventListener("pointermove", moveDashboardSort);
+  document.removeEventListener("pointerup", endDashboardSort);
+  document.removeEventListener("pointercancel", endDashboardSort);
+  if (!drag?.active) return;
+  cancelAnimationFrame(drag.scrollFrame);
+  drag.item.classList.remove("is-sorting");
+  drag.item.style.transform = "";
+  document.body.classList.remove("is-sorting-active");
+  const stop = (clickEvent) => {
+    clickEvent.preventDefault();
+    clickEvent.stopPropagation();
+  };
+  window.addEventListener("click", stop, { capture: true, once: true });
+  setTimeout(() => window.removeEventListener("click", stop, { capture: true }), 50);
+  const key = drag.container.dataset.sortContainer;
+  const ids = dashboardSortItems(drag.container).map((element) => element.dataset.sortId);
+  const order = readDashboardOrder();
+  if (JSON.stringify(ids) === JSON.stringify(dashboardDefaultOrder[key])) delete order[key];
+  else order[key] = ids;
+  writeDashboardOrder(order);
+}
+
+function resetDashboardOrder() {
+  writeDashboardOrder({});
+  for (const [key, ids] of Object.entries(dashboardDefaultOrder)) {
+    const container = document.querySelector('[data-sort-container="' + key + '"]');
+    if (container) orderDashboardContainer(container, ids);
+  }
+}
+
+function initDashboardSorting() {
+  const saved = readDashboardOrder();
+  for (const group of dashboardSortGroups) {
+    const container = document.querySelector(group.container);
+    if (!container) continue;
+    container.dataset.sortContainer = group.key;
+    for (const [selector, id, handle] of group.items) {
+      const element = container.querySelector(":scope > " + selector);
+      if (!element) continue;
+      element.dataset.sortId = id;
+      if (handle) {
+        element.dataset.sortHandle = handle;
+        addDashboardGrip(element, handle === "self");
+      }
+    }
+    if (group.items.length) {
+      dashboardDefaultOrder[group.key] = dashboardSortItems(container).map((element) => element.dataset.sortId);
+      if (Array.isArray(saved[group.key])) orderDashboardContainer(container, saved[group.key]);
+    }
+  }
+  const description = document.querySelector("#dashboard-home-view .dashboard-panel-description");
+  if (description) {
+    description.append(" ", infoTip("Karten und Boxen lassen sich per Drag & Drop umsortieren: am Griff (⋮⋮) oder an der Überschrift ziehen."));
+  }
+  const metrics = byId("metrics");
+  if (metrics) {
+    tagDashboardMetrics();
+    new MutationObserver(tagDashboardMetrics).observe(metrics, { childList: true });
+  }
+  dashboardResetButton = document.createElement("button");
+  dashboardResetButton.type = "button";
+  dashboardResetButton.className = "button secondary hidden";
+  dashboardResetButton.textContent = "Anordnung zurücksetzen";
+  dashboardResetButton.title = "Karten und Boxen wieder in der Standardreihenfolge anzeigen";
+  dashboardResetButton.addEventListener("click", resetDashboardOrder);
+  byId("dashboard-header-actions").prepend(dashboardResetButton);
+  dashboardResetButton.classList.toggle("hidden", !Object.keys(saved).length);
+  document.addEventListener("pointerdown", startDashboardSort);
+  document.addEventListener("dragstart", (event) => {
+    if (event.target.closest?.('[data-sort-handle="self"]')) event.preventDefault();
+  });
+}
+
+initDashboardSorting();

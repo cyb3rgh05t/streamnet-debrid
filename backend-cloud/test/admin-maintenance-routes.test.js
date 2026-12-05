@@ -70,7 +70,30 @@ test("the page data lists sizes, steps with their confirmation words, past runs 
   assert.deepEqual(body.backup, { available: true, version: "pg_dump (PostgreSQL) 16.16" });
   assert.equal(typeof body.automatic.enabled, "boolean");
   const runsQuery = statements.find(({ sql }) => sql.includes("from admin_audit_logs"));
-  assert.deepEqual(runsQuery.params, [["maintenance_run", "maintenance_vacuum", "maintenance_backup"]]);
+  assert.deepEqual(runsQuery.params, [["maintenance_run", "maintenance_vacuum", "maintenance_backup", "maintenance_automatic"]]);
+});
+
+test("the automatic maintenance can be switched from the panel; it is saved, audited and needs an admin", async (t) => {
+  const { app, post, statements } = fixture(t);
+  assert.equal((await app.inject({ method: "POST", url: "/admin-api/maintenance/automatic", payload: { enabled: false } })).statusCode, 401);
+  assert.equal(statements.length, 0);
+
+  for (const payload of [{}, { enabled: "yes" }, { enabled: 1 }]) {
+    assert.equal((await post("/admin-api/maintenance/automatic", payload)).statusCode, 400, JSON.stringify(payload));
+  }
+  assert.equal(statements.length, 0);
+
+  const off = await post("/admin-api/maintenance/automatic", { enabled: false });
+  assert.equal(off.statusCode, 200);
+  assert.equal(off.json().automatic.enabled, false);
+  assert.equal(off.json().automatic.nextRunAt, null);
+  const saved = statements.find(({ sql }) => sql.includes("insert into catalog_config"));
+  assert.deepEqual(saved.params, ["maintenance-automatic", JSON.stringify({ enabled: false })]);
+  assert.equal(audits(statements).length, 1);
+  assert.equal(audits(statements)[0].params[2], "maintenance_automatic");
+
+  const on = await post("/admin-api/maintenance/automatic", { enabled: true });
+  assert.equal(on.json().automatic.enabled, true);
 });
 
 test("a run needs steps that exist and sensible periods, and says what is wrong", async (t) => {

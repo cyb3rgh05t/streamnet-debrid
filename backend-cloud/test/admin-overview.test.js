@@ -23,6 +23,7 @@ async function fixture(
       if (sql.includes("from admin_accounts"))
         return { rows: [{ id: "admin-a" }] };
       if (failDatabase) throw new Error("database unavailable");
+      if (sql.includes("min(activity_date)")) return { rows: [{ days: 45 }] };
       if (sql.includes("generate_series"))
         return { rows: [{ date: "2026-10-30", devices: 3 }] };
       if (sql.includes("from device_activity_daily activity")) {
@@ -114,7 +115,7 @@ test("dashboard endpoints require admin authentication before querying or fetchi
 
 test("daily device activity is admin-only, uncached and validates periods", async (t) => {
   const { app, headers, queries } = await fixture(t);
-  for (const days of ["7", "30"]) {
+  for (const days of ["7", "14", "30", "all"]) {
     const response = await app.inject({
       url: `/admin-api/device-activity?days=${days}`,
       headers,

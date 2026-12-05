@@ -18,7 +18,36 @@ export const maintenanceLockKey = 7_203_041;
 const advisoryLockKey = maintenanceLockKey;
 
 // What the admin panel shows about the automatic runs. It lives in memory, so it starts empty after a restart.
-const status = { enabled: false, intervalMs: 0, nextRunAt: null, lastRun: null };
+const status = { enabled: false, intervalMs: 0, nextRunAt: null, lastRun: null, deadLoginDays: deadLoginGraceDays, expiredCodeHours: 24 };
+let nextTickAt = null;
+
+/** The switch of the admin panel. The timers keep running, a run only does something while this is on. */
+export function setMaintenanceEnabled(enabled) {
+  status.enabled = enabled === true;
+  status.nextRunAt = status.enabled ? nextTickAt : null;
+}
+
+// Kept in the central catalog_config table, so no migration is needed. No row = MAINTENANCE_ENABLED decides.
+export const maintenanceSettingId = "maintenance-automatic";
+
+export async function readMaintenanceSetting(pool) {
+  try {
+    const row = (await pool.query("select payload from catalog_config where id = $1", [maintenanceSettingId])).rows[0];
+    return typeof row?.payload?.enabled === "boolean" ? row.payload.enabled : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveMaintenanceSetting(pool, enabled) {
+  await pool.query(
+    `insert into catalog_config (id, payload, revision, updated_at) values ($1, $2::jsonb, 1, now())
+     on conflict (id) do update
+       set payload = excluded.payload, revision = catalog_config.revision + 1, updated_at = now()`,
+    [maintenanceSettingId, JSON.stringify({ enabled: enabled === true })],
+  );
+}
+
 export function getMaintenanceStatus() {
   return { ...status, lastRun: status.lastRun && { ...status.lastRun, removed: { ...status.lastRun.removed } } };
 }
@@ -74,24 +103,20 @@ export async function runMaintenance(pool, log, { batchSize = 2000, maxBatches =
 
 /** Runs once shortly after start and then every few hours. Returns a function that stops it. */
 export function startMaintenance(pool, log, { enabled = true, firstDelayMs = 5 * 60_000, intervalMs = 6 * 3_600_000 } = {}) {
-  if (!enabled) {
-    status.enabled = false;
-    status.nextRunAt = null;
-    log?.info("Automatic maintenance is switched off");
-    return () => {};
-  }
-  status.enabled = true;
   status.intervalMs = intervalMs;
-  status.nextRunAt = new Date(Date.now() + firstDelayMs).toISOString();
+  nextTickAt = new Date(Date.now() + firstDelayMs).toISOString();
+  setMaintenanceEnabled(enabled);
+  if (!enabled) log?.info("Automatic maintenance is switched off");
   let running = false;
   const run = async () => {
     if (running) return;
     running = true;
     try {
-      await runMaintenance(pool, log);
+      if (status.enabled) await runMaintenance(pool, log);
     } finally {
       running = false;
-      status.nextRunAt = new Date(Date.now() + intervalMs).toISOString();
+      nextTickAt = new Date(Date.now() + intervalMs).toISOString();
+      status.nextRunAt = status.enabled ? nextTickAt : null;
     }
   };
   const first = setTimeout(run, firstDelayMs);

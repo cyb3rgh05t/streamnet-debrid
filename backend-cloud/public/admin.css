@@ -4148,3 +4148,153 @@ tbody tr[data-account-id]:focus .account-primary {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Dashboard: cards and boxes can be dragged to a new place (see initDashboardSorting in admin.js). */
+[data-sort-handle="self"],
+[data-sort-handle] > .section-heading,
+[data-sort-handle] > .device-activity-heading {
+  cursor: grab;
+}
+[data-sort-handle] > .section-heading button,
+[data-sort-handle] > .device-activity-heading button {
+  cursor: pointer;
+}
+body.is-sorting-active {
+  cursor: grabbing;
+  user-select: none;
+  -webkit-user-select: none;
+}
+body.is-sorting-active * {
+  cursor: grabbing !important;
+}
+.is-sorting {
+  position: relative;
+  z-index: 50;
+  pointer-events: none;
+  animation: none !important;
+  transition: none !important;
+  opacity: 0.92;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+  outline: 2px solid var(--accent);
+}
+
+/* Device activity over long periods: thin bars, dates only on some days. */
+.device-activity-chart.is-dense {
+  grid-template-columns: repeat(var(--activity-days, 7), minmax(3px, 1fr));
+  gap: 2px;
+}
+.device-activity-chart.is-dense .device-activity-column {
+  text-align: left;
+}
+.device-activity-chart.is-dense .device-activity-value {
+  display: none;
+}
+.device-activity-chart.is-dense .device-activity-bar {
+  max-width: none;
+  border-radius: 2px 2px 0 0;
+}
+.device-activity-chart.is-dense .device-activity-date {
+  display: block;
+  width: 0;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+/* Visible grips: the dashboard cards and boxes can be dragged. */
+[data-sort-handle] {
+  position: relative;
+}
+.sort-grip {
+  position: absolute;
+  z-index: 2;
+  box-sizing: content-box;
+  width: 26px;
+  height: 10px;
+  padding: 6px 10px;
+  color: var(--muted);
+  opacity: 0.55;
+  background-image: radial-gradient(circle, currentColor 1.3px, transparent 1.7px);
+  background-size: 6.5px 5px;
+  background-clip: content-box;
+  background-origin: content-box;
+  cursor: grab;
+  transition: opacity 0.15s var(--ease), color 0.15s var(--ease);
+}
+.sort-grip:not(.is-card) {
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.sort-grip.is-card {
+  right: 2px;
+  bottom: 0;
+  width: 18px;
+  padding: 6px;
+}
+[data-sort-handle]:hover > .sort-grip,
+.is-sorting > .sort-grip {
+  opacity: 1;
+  color: var(--accent);
+}
+
+/* "i" marker whose explanation appears as a tooltip. */
+.info-tip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin-left: 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  color: var(--muted);
+  font-size: 10px;
+  font-style: italic;
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: middle;
+  cursor: help;
+}
+.info-tip:hover,
+.info-tip:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
+  outline: none;
+}
+.info-tip::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + 8px);
+  left: -8px;
+  z-index: 30;
+  width: max-content;
+  max-width: min(360px, 80vw);
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  color: var(--text);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1.55;
+  text-align: left;
+  white-space: normal;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s var(--ease);
+}
+.info-tip:hover::after,
+.info-tip:focus-visible::after {
+  opacity: 1;
+}
+
+/* Switch for the automatic maintenance. */
+.maintenance-auto {
+  margin: 14px 0 16px;
+}
+.maintenance-auto:empty {
+  display: none;
+}

@@ -349,10 +349,27 @@
                 <button
                   class="button secondary"
                   type="button"
+                  data-activity-days="14"
+                  aria-pressed="false"
+                >
+                  14 Tage
+                </button>
+                <button
+                  class="button secondary"
+                  type="button"
                   data-activity-days="30"
                   aria-pressed="false"
                 >
                   30 Tage
+                </button>
+                <button
+                  class="button secondary"
+                  type="button"
+                  data-activity-days="all"
+                  aria-pressed="false"
+                  title="Seit Beginn der Aufzeichnung, höchstens die letzten 365 Tage"
+                >
+                  Gesamt
                 </button>
               </div>
             </div>
@@ -622,6 +639,7 @@
             </div>
             <p id="maintenance-status" role="status"></p>
             <dl id="maintenance-facts" class="dashboard-facts"></dl>
+            <div id="maintenance-auto" class="maintenance-auto"></div>
             <div class="maint-actions">
               <button id="maintenance-backup-button" class="button secondary" type="button">Backup herunterladen</button>
               <p id="maintenance-backup-note" class="dashboard-note"></p>

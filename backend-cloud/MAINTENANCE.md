@@ -23,7 +23,7 @@ Prüfen, ob und was gelöscht wurde (es steht nur dann eine Zeile im Log, wenn e
 docker compose logs streamnet-backend --since 24h | grep -i maintenance
 ```
 
-Abschalten: in der `.env` `MAINTENANCE_ENABLED=false` setzen, dann `docker compose up -d`. Standard ist an.
+Abschalten: im Admin-Panel unter **Wartung** den Schalter „Automatische Wartung“ ausstellen. Er wird gespeichert, gilt auch nach einem Neustart und hat Vorrang vor der `.env`. Solange dort noch nie geschaltet wurde, entscheidet `MAINTENANCE_ENABLED=false` (dann `docker compose up -d`). Standard ist an.
 
 ## Im Admin-Panel (Rubrik „Wartung“)
 

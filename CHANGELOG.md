@@ -4,6 +4,13 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.063] - 2026-12-05
+
+- Backend, Admin-Panel: Dashboard-Karten und -Boxen lassen sich per Drag & Drop umsortieren (Maus und Touch). Jede Box hat oben einen sichtbaren Griff (⋮⋮), jede Karte unten rechts; gezogen werden kann auch an der Überschrift. Die Reihenfolge wird im Browser gespeichert (nur `dashboardOrderKey` in `localStorage`), „Anordnung zurücksetzen“ stellt die Standardreihenfolge wieder her.
+- Backend, Admin-Panel, Wartung: Neuer Schalter für die automatische Wartung. Er wird in `catalog_config` gespeichert (kein neues Migrationsskript), gilt auch nach einem Neustart und hat Vorrang vor `MAINTENANCE_ENABLED`. Die Umschaltung steht im Audit-Protokoll (`POST /admin-api/maintenance/automatic`); ausgeschaltet zeigt die Statuskarte „Aus“ und keinen nächsten Lauf.
+- Backend, Admin-Panel: Erklärungen (automatische Wartung, Wartungsschritte, Drag-&-Drop-Hinweis) stehen nicht mehr als Fließtext da, sondern als Tooltip hinter einem kleinen „i“ (Hover oder Tastaturfokus).
+- Backend, Admin-Panel: Geräteaktivität zusätzlich mit 14 Tagen und „Gesamt“ (ab Beginn der Aufzeichnung, höchstens 365 Tage). Ab mehr als 31 Tagen wird das Diagramm kompakter, mit weniger Datumsbeschriftungen.
+
 ## [Backend 2.6.062] - 2026-12-05
 
 - Backend, Admin-Panel: Der Inhaltsbereich war auf 1500 px begrenzt und mittig zentriert, auf breiten Bildschirmen blieb links und rechts Platz frei. Er nutzt jetzt die ganze Breite neben der Seitenleiste; Innenabstände und die Handy-Ansicht bleiben unverändert. Nur das CSS geändert, nicht im Browser angesehen.

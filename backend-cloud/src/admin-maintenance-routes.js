@@ -11,11 +11,11 @@ import {
   requiredConfirmation,
   runCleanup,
 } from "./db-cleanup.js";
-import { getMaintenanceStatus, maintenanceLockKey } from "./maintenance.js";
+import { getMaintenanceStatus, maintenanceLockKey, saveMaintenanceSetting, setMaintenanceEnabled } from "./maintenance.js";
 import { collectSyncStats, syncStatKeys, syncStatSections } from "./sync-stats.js";
 import { createBackup as defaultCreateBackup, pgDumpVersion as defaultPgDumpVersion } from "./pg-backup.js";
 
-const maintenanceOperations = ["maintenance_run", "maintenance_vacuum", "maintenance_backup"];
+const maintenanceOperations = ["maintenance_run", "maintenance_vacuum", "maintenance_backup", "maintenance_automatic"];
 
 const quoteIdentifier = (name) => `"${String(name).replaceAll('"', '""')}"`;
 
@@ -91,6 +91,18 @@ export function registerMaintenanceRoutes(
       runs: runs.rows,
       backup: { available: Boolean(version), version: version || null },
     };
+  });
+
+  // The switch for the automatic runs. It is saved, so it also holds after a restart.
+  app.post("/admin-api/maintenance/automatic", async (request, reply) => {
+    reply.header("Cache-Control", "no-store");
+    const admin = await authenticateAdmin(request);
+    const enabled = request.body?.enabled;
+    if (typeof enabled !== "boolean") return reply.code(400).send({ error: "enabled muss true oder false sein" });
+    await saveMaintenanceSetting(pool, enabled);
+    setMaintenanceEnabled(enabled);
+    await audit(pool, admin, request, "maintenance_automatic", enabled ? "Automatische Wartung eingeschaltet" : "Automatische Wartung ausgeschaltet", { enabled });
+    return { automatic: getMaintenanceStatus() };
   });
 
   app.post("/admin-api/maintenance/run", async (request, reply) => {
