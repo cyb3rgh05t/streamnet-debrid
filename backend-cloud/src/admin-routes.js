@@ -871,9 +871,10 @@ export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLo
           "select id, email, created_at from accounts order by created_at desc, id desc limit 5",
         ),
         pool.query(`select audit.id, audit.operation, audit.reason, audit.created_at, audit.account_id,
-                        accounts.email as account_email
+                        accounts.email as account_email, admins.email as admin_email
                    from admin_audit_logs audit
                    left join accounts on accounts.id = audit.account_id
+                   left join admin_accounts admins on admins.id = audit.admin_id
                   order by audit.created_at desc, audit.id desc limit 5`),
         pool.query(
           "select version from schema_migrations order by version desc limit 1",

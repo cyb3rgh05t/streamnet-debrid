@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.061] - 2026-12-05
+
+- Backend, Admin-Panel: Audit-Einträge ohne betroffenen Account (Wartung, Katalog u. Ä.) zeigen jetzt den ausführenden Admin, z. B. „Admin: name@example.com“, statt „Ohne Account“ aus 2.6.060. „Ohne Account“ bleibt nur als Rückfall, falls die Admin-E-Mail fehlt. Das Dashboard lädt dafür die Admin-E-Mail des Eintrags mit; die Audit-Tabelle lieferte sie schon. Nur im Code geprüft, nicht im Browser angesehen.
+
 ## [Backend 2.6.060] - 2026-12-05
 
 - Backend, Admin-Panel: Im Dashboard stand bei Wartungsaktionen (VACUUM, Backup, Wartungsläufe) fälschlich „Account entfernt“, in der Audit-Tabelle „Gelöscht“. Diese Aktionen werden ohne Account protokolliert; das Dashboard hat jeden Eintrag ohne E-Mail als gelöschten Account angezeigt. Jetzt steht dort „Ohne Account“; „Account entfernt“ bzw. „Gelöscht“ erscheint nur noch, wenn der Eintrag eine Account-Id hat und der Account nicht mehr existiert. Das Dashboard liefert dafür die `account_id` des Eintrags mit. Nur im Code geprüft, nicht im Browser angesehen.

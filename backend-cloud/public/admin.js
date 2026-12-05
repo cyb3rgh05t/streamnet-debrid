@@ -2940,11 +2940,12 @@ async function saveSnapshotMutation(request, message) {
   }
 }
 
-// Maintenance, catalog and similar admin actions are logged without an account; only a missing email on an
-// entry that does name an account means the account is gone.
+// Maintenance, catalog and similar admin actions affect no single account and are logged without one; they show
+// the admin who ran them. Only a missing email on an entry that does name an account means the account is gone.
 function auditAccountLabel(audit, removedLabel) {
   if (audit.account_email) return audit.account_email;
-  return audit.account_id ? removedLabel : "Ohne Account";
+  if (audit.account_id) return removedLabel;
+  return audit.admin_email ? `Admin: ${audit.admin_email}` : "Ohne Account";
 }
 
 function renderAuditRows(body, audits, includeAccount) {
