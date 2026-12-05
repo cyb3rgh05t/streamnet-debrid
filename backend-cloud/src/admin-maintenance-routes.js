@@ -154,7 +154,7 @@ export function registerMaintenanceRoutes(
     if (measuring) return reply.code(409).send({ error: "Es läuft gerade schon eine Messung." });
     measuring = true;
     try {
-      return { generatedAt: new Date().toISOString(), results: await collectSyncStats(pool, keys) };
+      return { generatedAt: new Date().toISOString(), results: await collectSyncStats(pool, keys, { withAccountNames: true }) };
     } finally {
       measuring = false;
     }

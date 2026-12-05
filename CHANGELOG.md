@@ -4,6 +4,15 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.058] - 2026-12-05
+
+- Backend, Admin-Panel, Wartung: Die Messung „Sync-Pushes“ zeigt in der Tabelle der Accounts mit den meisten Pushes jetzt wie das Dashboard den Account-Namen (E-Mail, ohne E-Mail die Kurz-ID) und eine neue Spalte „Stufe“ mit dem Badge normal, hoch (ab 40 Pushes pro Stunde) oder sehr hoch (ab 120). Die Namen liefert nur die Admin-Route; `scripts/sync-stats.js` gibt weiter nur die ersten acht ID-Zeichen aus. Dazu ein Test.
+- Backend, Admin-Panel, Wartung: Die Buttons „Ganze Datenbank: VACUUM“ und „VACUUM FULL“ waren zu eng und sahen nicht wie Buttons aus. Sie haben jetzt mehr Höhe und Innenabstand, einen deutlicheren Rand und Hintergrund und 18 px Abstand zur Tabelle darunter. Nur im Code angepasst, nicht im Browser angesehen.
+
+## [Web 2.6.046] - 2026-12-05
+
+- Web: Versionsnummer an die Android-App (2.6.046) angeglichen; keine inhaltlichen Änderungen.
+
 ## [2.6.046] - 2026-12-05
 
 - Android, Menüs (Home, Details, Watchlist, Live TV): Hielt man OK zum Öffnen eines Menüs gedrückt, kamen die restlichen Tastenwiederholungen und das Loslassen im Menü an und lösten dort die erste Zeile aus. Auf der Serienseite markierte ein langer Druck auf eine Staffel diese still als gesehen, auf einer Episode wäre „Abspielen“ ausgelöst worden. Das Menü ignoriert jetzt einen OK-Druck, der nicht im Menü begonnen hat; zusätzlich verschluckt die Detailseite den Rest des gehaltenen OK. Auf dem Emulator (API 34) geprüft: Menü bleibt nach dem Loslassen offen, es werden keine „gesehen“-Ereignisse geschrieben. Auf der Shield nicht geprüft; ob dabei auch die Beschreibung der Serie mit aufging, ließ sich nicht nachstellen.

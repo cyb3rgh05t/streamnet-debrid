@@ -90,6 +90,35 @@ test("push numbers need migration 015 and say so, and they list the busiest acco
   assert.ok(!busy.statements.some((sql) => /email/i.test(sql)));
 });
 
+test("the admin panel asks for account names and a load level, the script keeps the short ids", async () => {
+  const since = new Date("2026-11-25T07:00:00Z");
+  const rows = [
+    { id: "aaaaaaaa", email: "max@example.com", pushes: "300", conflicts: "0", unchanged: "1", devices: "1", bytes: "1024", first_at: since, last_at: since, peak_hour: "172" },
+    { id: "bbbbbbbb", email: "lena@example.com", pushes: "80", conflicts: "0", unchanged: "1", devices: "1", bytes: "1024", first_at: since, last_at: since, peak_hour: "40" },
+    { id: "cccccccc", email: null, pushes: "5", conflicts: "0", unchanged: "0", devices: "1", bytes: "1024", first_at: since, last_at: since, peak_hour: "3" },
+  ];
+  const handlers = {
+    "from sync_push_log where created_at > now() - interval '7 days'": { rows: [{ accepted: "385", conflicts: "0", unchanged: "2", accounts: "3", avg_bytes: "1024", total_bytes: "3072", since }] },
+    "left(account_id::text, 8)": { rows },
+  };
+  const named = mockPool(handlers);
+  const [result] = await collectSyncStats(named, ["pushes"], { withAccountNames: true });
+  const [table] = result.tables;
+  assert.deepEqual(table.columns.slice(0, 3), ["Account", "Stufe", "Pushes"]);
+  assert.deepEqual(table.rows.map((row) => row[0]), ["max@example.com", "lena@example.com", "cccccccc"]);
+  assert.deepEqual(table.rows.map((row) => row[1]), [
+    { text: "sehr hoch", level: "flood" },
+    { text: "hoch", level: "high" },
+    { text: "normal", level: "ok" },
+  ]);
+  assert.equal(table.rows[0].length, table.columns.length);
+
+  const plain = mockPool(handlers);
+  const [short] = await collectSyncStats(plain, ["pushes"]);
+  assert.equal(short.tables[0].columns[0], "ID");
+  assert.ok(!plain.statements.some((sql) => /email/i.test(sql)));
+});
+
 test("a failing measurement is reported on its own while the others still run", async () => {
   const pool = mockPool({
     "select count(*) from accounts": new Error("database unavailable"),

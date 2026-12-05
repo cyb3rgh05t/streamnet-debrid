@@ -966,6 +966,13 @@ const syncAlertIds = { status: "sync-alert-status", table: "sync-alert-table", b
 const loadSyncHealth = () => renderSyncHealth(syncViewIds, false);
 const loadSyncAlerts = () => renderSyncHealth(syncAlertIds, true);
 
+// Load level of an account's busiest hour: label and badge class, shared by the dashboard and the maintenance table.
+const syncLevels = {
+  ok: ["normal", "count-badge is-ok"],
+  high: ["hoch", "changed-badge"],
+  flood: ["sehr hoch", "count-badge is-danger"],
+};
+
 async function renderSyncHealth(ids, onlyConspicuous) {
   const status = byId(ids.status);
   const facts = ids.facts ? byId(ids.facts) : null;
@@ -1002,11 +1009,7 @@ async function renderSyncHealth(ids, onlyConspicuous) {
       ["Anteil der 10 häufigsten Accounts", totals.pushes ? percent(totals.topShare) : "—"],
     ]);
   }
-  const levels = {
-    ok: ["normal", "count-badge is-ok"],
-    high: ["hoch", "changed-badge"],
-    flood: ["sehr hoch", "count-badge is-danger"],
-  };
+  const levels = syncLevels;
   const accounts = onlyConspicuous ? health.accounts.filter((account) => account.level !== "ok") : health.accounts;
   const rows = accounts.map((account) => {
     const row = document.createElement("tr");
@@ -5157,7 +5160,19 @@ function renderMeasureResults(outcome) {
       const tbody = document.createElement("tbody");
       for (const cells of entry.rows) {
         const row = document.createElement("tr");
-        cells.forEach((cell, index) => row.append(textCell(cell, index === 0 ? "account-primary" : "")));
+        cells.forEach((cell, index) => {
+          if (cell && typeof cell === "object" && cell.level) {
+            const [label, badgeClass] = syncLevels[cell.level] ?? syncLevels.ok;
+            const badge = document.createElement("span");
+            badge.className = badgeClass;
+            badge.textContent = cell.text || label;
+            const levelCell = document.createElement("td");
+            levelCell.append(badge);
+            row.append(levelCell);
+          } else {
+            row.append(textCell(cell, index === 0 ? "account-primary" : ""));
+          }
+        });
         tbody.append(row);
       }
       table.append(thead, tbody);

@@ -1,6 +1,6 @@
 {
   "name": "streamnet-web",
-  "version": "2.6.043",
+  "version": "2.6.046",
   "private": true,
   "engines": {
     "node": ">=22.19.0"

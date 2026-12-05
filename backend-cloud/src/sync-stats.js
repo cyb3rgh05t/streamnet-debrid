@@ -1,11 +1,14 @@
 // Read-only measurement behind scripts/sync-stats.js and the "Messen" part of the admin panel's maintenance page:
 // how big the per-account snapshots are, which sections make them big, what gzip would do to a push, how large the
-// row tables are and how often accounts push. Sizes and counts only, never content or emails (accounts appear as
-// the first eight characters of their id).
+// row tables are and how often accounts push. Sizes and counts only, never content. The script prints accounts as the
+// first eight characters of their id; the admin panel (behind the admin login, like the dashboard) asks for names.
 import { gzip } from "node:zlib";
 import { promisify } from "node:util";
+import { classifyPushRate } from "./sync-health.js";
 
 const gzipAsync = promisify(gzip);
+
+const pushLevelLabels = { ok: "normal", high: "hoch", flood: "sehr hoch" };
 
 export const syncStatSections = [
   {
@@ -133,7 +136,8 @@ async function tables(pool) {
 }
 
 // Needs migration 015; the log only fills from the deployment of that version on.
-async function pushes(pool) {
+// withAccountNames: accounts by email plus a load level cell, as on the dashboard (cells become { text, level }).
+async function pushes(pool, { withAccountNames = false } = {}) {
   const summary = await pool
     .query(
       `select count(*) filter (where outcome = 'accepted') as accepted,
@@ -172,6 +176,7 @@ async function pushes(pool) {
          from sync_push_log where created_at > now() - interval '24 hours' group by 1, 2
      )
      select left(account_id::text, 8) as id,
+            ${withAccountNames ? "(select email from accounts where accounts.id = sync_push_log.account_id) as email," : ""}
             count(*) as pushes,
             count(*) filter (where outcome = 'conflict') as conflicts,
             count(*) filter (where outcome = 'unchanged') as unchanged,
@@ -188,14 +193,21 @@ async function pushes(pool) {
   ).catch((error) => (error.code === "42703" ? { rows: [] } : Promise.reject(error)))).rows;
   if (top.length) {
     const time = (value) => new Date(value).toISOString().slice(11, 16);
-    result.tables = [{
-      title: "Accounts mit den meisten Pushes, letzte 24 Stunden",
-      columns: ["ID", "Pushes", "Spitze/Std.", "409", "leer", "Geräte", "Upload", "Erster → letzter Push (UTC)"],
-      rows: top.map((row) => [
-        row.id, number(row.pushes), number(row.peak_hour), number(row.conflicts), number(row.unchanged), number(row.devices),
-        kb(row.bytes), `${time(row.first_at)} → ${time(row.last_at)}`,
-      ]),
-    }];
+    const columns = ["ID", "Pushes", "Spitze/Std.", "409", "leer", "Geräte", "Upload", "Erster → letzter Push (UTC)"];
+    const rows = top.map((row) => [
+      row.id, number(row.pushes), number(row.peak_hour), number(row.conflicts), number(row.unchanged), number(row.devices),
+      kb(row.bytes), `${time(row.first_at)} → ${time(row.last_at)}`,
+    ]);
+    if (withAccountNames) {
+      columns[0] = "Account";
+      columns.splice(1, 0, "Stufe");
+      rows.forEach((cells, index) => {
+        const level = classifyPushRate(Number(top[index].peak_hour));
+        cells[0] = top[index].email || top[index].id;
+        cells.splice(1, 0, { text: pushLevelLabels[level], level });
+      });
+    }
+    result.tables = [{ title: "Accounts mit den meisten Pushes, letzte 24 Stunden", columns, rows }];
   }
   return result;
 }
@@ -206,11 +218,11 @@ const collectors = { snapshots, sections, compression, tables, pushes };
  * Runs the chosen measurements. A section that fails does not stop the others: it comes back with an `error`.
  * Resolves to [{ key, title, facts, tables, notes, error }] in a fixed order.
  */
-export async function collectSyncStats(pool, keys = syncStatKeys) {
+export async function collectSyncStats(pool, keys = syncStatKeys, options = {}) {
   const results = [];
   for (const section of syncStatSections.filter((entry) => keys.includes(entry.key))) {
     try {
-      const outcome = await collectors[section.key](pool);
+      const outcome = await collectors[section.key](pool, options);
       results.push({ key: section.key, title: section.label, facts: outcome.facts ?? [], tables: outcome.tables ?? [], notes: outcome.notes ?? [] });
     } catch (error) {
       results.push({ key: section.key, title: section.label, facts: [], tables: [], notes: [], error: error.message });

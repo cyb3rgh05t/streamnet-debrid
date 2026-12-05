@@ -2400,6 +2400,22 @@ pre {
   flex: 1 1 280px;
   margin: 0;
 }
+/* Whole-database VACUUM: real buttons with air around them, clearly apart from the table below. */
+.maint-vacuum-all {
+  gap: 12px 14px;
+  margin-bottom: 18px;
+}
+.maint-vacuum-all .button {
+  min-height: 44px;
+  padding: 0 22px;
+  white-space: nowrap;
+  border-color: var(--line-strong);
+  background: var(--surface-hover);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+.maint-vacuum-all .button:hover:not(:disabled) {
+  border-color: var(--accent);
+}
 .maintenance-results {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
