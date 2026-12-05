@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.059] - 2026-12-05
+
+- Backend, Docker-Image: Der Build von 2.6.058 schlug fehl, weil `node:24-alpine` auf einem Alpine ohne das Paket `postgresql16-client` aufbaut. Das Image nutzt jetzt `node:24-alpine3.22`, das den Client 16 noch enthält. Er muss zum Server `postgres:16` passen, sonst lassen sich die `pg_dump`-Backups der Wartungsseite nicht mit dem `pg_restore` des Servers einspielen. Gebaut wurde das Image lokal nicht (kein Docker); Tag und Paket sind gegen Docker Hub und das Alpine-Paketverzeichnis geprüft. Der Inhalt von 2.6.058 (Sync-Messung mit Account-Namen und Stufe, VACUUM-Buttons) ist unverändert.
+
 ## [Backend 2.6.058] - 2026-12-05
 
 - Backend, Admin-Panel, Wartung: Die Messung „Sync-Pushes“ zeigt in der Tabelle der Accounts mit den meisten Pushes jetzt wie das Dashboard den Account-Namen (E-Mail, ohne E-Mail die Kurz-ID) und eine neue Spalte „Stufe“ mit dem Badge normal, hoch (ab 40 Pushes pro Stunde) oder sehr hoch (ab 120). Die Namen liefert nur die Admin-Route; `scripts/sync-stats.js` gibt weiter nur die ersten acht ID-Zeichen aus. Dazu ein Test.

@@ -1,5 +1,7 @@
-FROM node:24-alpine
+FROM node:24-alpine3.22
 
+# Pinned to the Alpine release that still ships postgresql16-client: pg_dump must match the postgres:16 server,
+# otherwise its custom-format backups cannot be restored with that server's pg_restore.
 RUN apk add --no-cache tzdata postgresql16-client
 ENV TZ=Europe/Berlin
 
