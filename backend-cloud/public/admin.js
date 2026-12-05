@@ -942,7 +942,7 @@ async function loadDashboard() {
   })), "Noch keine Accounts vorhanden.");
   renderDashboardActivity("dashboard-recent-audits", metrics.recent_audits.map(audit => ({
     title: formatAuditOperation(audit.operation),
-    detail: `${audit.account_email || "Account entfernt"} · ${formatDate(audit.created_at)}${audit.reason ? ` · ${audit.reason}` : ""}`,
+    detail: `${auditAccountLabel(audit, "Account entfernt")} · ${formatDate(audit.created_at)}${audit.reason ? ` · ${audit.reason}` : ""}`,
   })), "Noch keine Änderungen protokolliert.");
   byId("dashboard-updated").textContent = new Intl.DateTimeFormat("de-DE", {
     hour: "2-digit",
@@ -2940,6 +2940,13 @@ async function saveSnapshotMutation(request, message) {
   }
 }
 
+// Maintenance, catalog and similar admin actions are logged without an account; only a missing email on an
+// entry that does name an account means the account is gone.
+function auditAccountLabel(audit, removedLabel) {
+  if (audit.account_email) return audit.account_email;
+  return audit.account_id ? removedLabel : "Ohne Account";
+}
+
 function renderAuditRows(body, audits, includeAccount) {
   body.replaceChildren();
   for (const audit of audits) {
@@ -2947,7 +2954,7 @@ function renderAuditRows(body, audits, includeAccount) {
     const cells = [
       formatDate(audit.created_at),
       ...(includeAccount
-        ? [audit.account_email || audit.account_id || "Gelöscht"]
+        ? [auditAccountLabel(audit, audit.account_id || "Gelöscht")]
         : []),
       formatAuditOperation(audit.operation),
       audit.profile_name || (audit.profile_id ? `Unbekanntes / entferntes Profil · ${audit.profile_id}` : "—"),

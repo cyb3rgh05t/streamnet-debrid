@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.060] - 2026-12-05
+
+- Backend, Admin-Panel: Im Dashboard stand bei Wartungsaktionen (VACUUM, Backup, Wartungsläufe) fälschlich „Account entfernt“, in der Audit-Tabelle „Gelöscht“. Diese Aktionen werden ohne Account protokolliert; das Dashboard hat jeden Eintrag ohne E-Mail als gelöschten Account angezeigt. Jetzt steht dort „Ohne Account“; „Account entfernt“ bzw. „Gelöscht“ erscheint nur noch, wenn der Eintrag eine Account-Id hat und der Account nicht mehr existiert. Das Dashboard liefert dafür die `account_id` des Eintrags mit. Nur im Code geprüft, nicht im Browser angesehen.
+
 ## [Backend 2.6.059] - 2026-12-05
 
 - Backend, Docker-Image: Der Build von 2.6.058 schlug fehl, weil `node:24-alpine` auf einem Alpine ohne das Paket `postgresql16-client` aufbaut. Das Image nutzt jetzt `node:24-alpine3.22`, das den Client 16 noch enthält. Er muss zum Server `postgres:16` passen, sonst lassen sich die `pg_dump`-Backups der Wartungsseite nicht mit dem `pg_restore` des Servers einspielen. Gebaut wurde das Image lokal nicht (kein Docker); Tag und Paket sind gegen Docker Hub und das Alpine-Paketverzeichnis geprüft. Der Inhalt von 2.6.058 (Sync-Messung mit Account-Namen und Stufe, VACUUM-Buttons) ist unverändert.
