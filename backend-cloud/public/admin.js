@@ -595,6 +595,7 @@ function formatAuditOperation(operation) {
     remove_devices: "Geräte entfernt",
     remove_superseded_devices: "Ersetzte Geräte entfernt",
     remove_offline_devices: "Offline-Geräte entfernt",
+    remove_orphan_history: "Reste gelöschter Profile (Wiedergabe) entfernt",
     cleanup_device_events: "Alte Geräte-Ereignisse bereinigt",
   };
   const global = typeof operation === "string" && operation.startsWith("global_");
@@ -2193,30 +2194,40 @@ function renderOrphanProfiles(orphans) {
   byId("orphan-profiles").classList.toggle("hidden", !orphans.length);
   if (!orphans.length) return;
   const total = orphans.reduce((sum, orphan) => sum + orphan.items, 0);
+  const rows = orphans.reduce((sum, orphan) => sum + (orphan.historyRows || 0), 0);
+  const parts = [];
+  if (total) parts.push(`${total} ${total === 1 ? "Datenbereich" : "Datenbereiche"} im Cloud-Snapshot (z. B. Weiterschauen, Einstellungen, Zeitstempel)`);
+  if (rows) parts.push(`${rows} ${rows === 1 ? "Eintrag" : "Einträge"} in der Server-Tabelle der Wiedergabe`);
   byId("orphan-profiles-text").textContent =
-    `Im Cloud-Snapshot liegen noch Daten von ${orphans.length} gelöschten ${orphans.length === 1 ? "Profil" : "Profilen"} ` +
-    `(${total} ${total === 1 ? "Datenbereich" : "Datenbereiche"}, z. B. Weiterschauen, Einstellungen, Zeitstempel). Entfernen macht den Snapshot kleiner ` +
-    `und blendet diese Einträge aus der Verlaufsansicht aus. Bestehende Profile bleiben unverändert.`;
+    `Von ${orphans.length} gelöschten ${orphans.length === 1 ? "Profil" : "Profilen"} liegen noch Daten vor: ${parts.join(" und ")}. ` +
+    `Entfernen räumt beides auf und blendet diese Einträge aus der Verlaufsansicht aus. Bestehende Profile bleiben unverändert.`;
 }
 
 async function cleanupOrphanProfiles() {
   const confirmed = await confirmAction({
     title: "Verwaiste Profildaten entfernen",
-    message: "Die Daten gelöschter Profile werden aus dem Snapshot entfernt. Bestehende Profile bleiben unverändert.",
+    message: "Die Daten gelöschter Profile werden aus dem Snapshot und aus der Server-Tabelle der Wiedergabe entfernt. Bestehende Profile bleiben unverändert.",
     confirmLabel: "Daten entfernen",
     danger: true,
   });
   if (!confirmed) return;
   const accountId = state.selectedAccount.account.id;
+  const orphans = state.selectedAccount.snapshot?.orphanProfiles || [];
   try {
-    await api(`/admin-api/accounts/${encodeURIComponent(accountId)}/snapshot`, {
-      method: "PATCH",
-      body: JSON.stringify({
-        operation: "cleanup_orphan_profiles",
-        data: {},
-        expectedRevision: state.selectedAccount.snapshot.revision,
-      }),
-    });
+    if (orphans.some((orphan) => orphan.items > 0)) {
+      await api(`/admin-api/accounts/${encodeURIComponent(accountId)}/snapshot`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          operation: "cleanup_orphan_profiles",
+          data: {},
+          expectedRevision: state.selectedAccount.snapshot.revision,
+        }),
+      });
+    }
+    // Rows that only the table still has (the snapshot operation above already took those of its own orphans).
+    if (orphans.some((orphan) => orphan.historyRows > 0)) {
+      await api(`/admin-api/accounts/${encodeURIComponent(accountId)}/watch-history/remove-orphans`, { method: "POST", body: "{}" });
+    }
     showToast("Verwaiste Profildaten entfernt.");
     await openAccount(accountId);
   } catch (error) {
@@ -3225,7 +3236,7 @@ const auditKinds = {
   config: ["Konfiguration", "is-info"],
   maintenance: ["Wartung", "is-ok"],
 };
-const auditDestructive = new Set(["delete_account", "revoke_sessions", "delete_profile", "clear_addons", "clear_playlists", "cleanup_orphan_profiles", "delete_addon", "delete_playlist", "delete_catalog"]);
+const auditDestructive = new Set(["delete_account", "revoke_sessions", "delete_profile", "clear_addons", "clear_playlists", "cleanup_orphan_profiles", "remove_orphan_history", "delete_addon", "delete_playlist", "delete_catalog"]);
 
 function auditKind(operation) {
   if (operation.startsWith("maintenance_")) return "maintenance";
@@ -3261,6 +3272,8 @@ function auditSummary(audit) {
       const list = Array.isArray(details.devices) ? details.devices.map((device) => `${deviceTypeLabels[device.deviceType] || device.deviceType || "Gerät"} ${device.version || ""}`.trim()) : [];
       return [list.join(", "), details.removedEvents ? `${details.removedEvents} Ereignisse` : ""].filter(Boolean).join(" · ");
     }
+    case "remove_orphan_history":
+      return `${details.profiles ?? "?"} Profil${details.profiles === 1 ? "" : "e"}, ${details.rows ?? "?"} Einträge`;
     case "remove_offline_devices":
       return `${details.removedDevices ?? 0} Geräte, ${details.removedEvents ?? 0} Ereignisse`;
     case "cleanup_device_events":

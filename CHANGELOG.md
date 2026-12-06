@@ -4,6 +4,11 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.074] - 2026-12-06
+
+- Backend: Der Cloud-Snapshot behält jetzt bis zu **200** statt 50 Weiterschauen-Einträge je Profil (die Apps zeigen weiterhin ihre neuesten 50). Die Grenze ist nur noch ein Sicherheitsnetz gegen einen ständig wachsenden Snapshot; gesehene Titel werden vorher entfernt und belegen keine Plätze. Die Server-Tabelle `watch_history` hatte nie eine Grenze.
+- Backend, Admin-Panel: **Reste gelöschter Profile in der Server-Tabelle der Wiedergabe lassen sich entfernen.** Die Tabelle `watch_history` kennt keine Profilliste, ein gelöschtes Profil ließ dort seine Einträge zurück (bei einem echten Account ein zweites Profil mit einem Eintrag, das es im Snapshot längst nicht mehr gab). Die Karte „Verwaiste Profildaten“ in der Danger Zone zeigt jetzt auch solche Einträge an und entfernt sie mit („Daten entfernen“, neue Route `POST /admin-api/accounts/:id/watch-history/remove-orphans`, im Audit-Protokoll als „Reste gelöschter Profile (Wiedergabe) entfernt“). Als verwaist gilt nur eine Profil-Id, die nicht im Snapshot steht; Einträge ohne Profil und die alte Kennung „default“ bleiben unberührt, und ohne Profil im Snapshot wird nichts entfernt.
+- Backend: Beim Löschen eines Profils im Panel, bei „Verwaiste Profildaten entfernen“ und im automatischen Wartungsschritt „Verwaiste Profile“ werden dessen Einträge in `watch_history` ab jetzt mit gelöscht (Anzahl im Audit-Protokoll als `removedHistory`). Keine Migration nötig.
 ## [Backend 2.6.073] - 2026-12-06
 
 - Backend: **Fertig gesehene Titel verdrängten gültige ältere Einträge aus der Weiterschauen-Liste im Cloud-Snapshot.** Die Liste ist auf 50 Einträge begrenzt, und die Löschmarken (2.6.072) wurden erst nach dem Kürzen angewendet. Bei einem echten Account (Dump vom 06.12.) waren 39 von 50 Plätzen mit längst gesehenen oder entfernten Titeln belegt, ältere angefangene Titel (z. B. Reacher, Lupin, Tulsa King, The Holdovers) waren aus dem Snapshot herausgefallen. Der Server entfernt gelöschte Einträge jetzt vor dem Kürzen auf 50.

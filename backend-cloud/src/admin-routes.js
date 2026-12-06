@@ -13,6 +13,8 @@ import { registerCatalogConfigRoutes } from "./catalog-config.js";
 import { registerMaintenanceRoutes } from "./admin-maintenance-routes.js";
 import { registerIptvPanelRoutes } from "./admin-iptv-routes.js";
 import { registerSettingsRoutes } from "./admin-settings-routes.js";
+import { deleteProfileHistory, historyOrphans, mergeOrphanLists } from "./orphan-history.js";
+import { orphanProfileData } from "./admin-snapshots.js";
 import { registerServerSettingsRoutes } from "./admin-server-settings-routes.js";
 import { createRuntimeSettings } from "./runtime-settings.js";
 import { profileSettingGroups, normalizeAppSettings } from "./profile-settings-catalog.js";
@@ -1162,6 +1164,10 @@ export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLo
     const account = result.rows[0];
     if (!account) return reply.code(404).send({ error: "Account not found" });
     const summary = summarizeAdminPayload(account.payload);
+    // Profiles that only the watch_history table still knows come on top of the snapshot's own leftovers.
+    const orphanProfiles = account.payload
+      ? mergeOrphanLists(summary.orphanProfiles, await historyOrphans(pool, account.id, account.payload))
+      : [];
     return {
       account: {
         id: account.id,
@@ -1224,6 +1230,7 @@ export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLo
             updated_at: account.snapshot_updated_at,
             ...payloadMetrics(account.payload),
             ...summary,
+            orphanProfiles,
           }
         : null,
     };
@@ -1392,6 +1399,14 @@ export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLo
             payloadUpdatedAtMillis(nextPayload),
           ],
         );
+        // A deleted profile takes its Continue Watching rows of the server table with it.
+        let removedHistory = 0;
+        if (mutationBody.operation === "delete_profile") {
+          removedHistory = await deleteProfileHistory(client, accountId, [String(mutationBody.profileId || "")]);
+        } else if (mutationBody.operation === "cleanup_orphan_profiles") {
+          const gone = orphanProfileData(current.payload, { minAgeDays: mutationBody.minAgeDays ?? null }).map((orphan) => orphan.id);
+          removedHistory = await deleteProfileHistory(client, accountId, gone);
+        }
         const auditId = crypto.randomUUID();
         await client.query(
           `insert into admin_audit_logs (
@@ -1405,7 +1420,7 @@ export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLo
             mutationBody.operation,
             mutationBody.profileId,
             reason,
-            JSON.stringify(auditDetails(mutationBody)),
+            JSON.stringify({ ...auditDetails(mutationBody), ...(removedHistory ? { removedHistory } : {}) }),
             revision,
             nextRevision,
             request.ip || null,
@@ -1427,6 +1442,22 @@ export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLo
       }
     },
   );
+
+  // Continue Watching rows of profiles the account no longer has (the cloud snapshot is the list of profiles).
+  app.post("/admin-api/accounts/:accountId/watch-history/remove-orphans", async (request, reply) => {
+    reply.header("Cache-Control", "no-store");
+    const admin = await authenticatedAdmin(request, pool, jwtKey);
+    const accountId = validAccountId(request, reply);
+    if (!accountId) return;
+    const snapshot = await pool.query("select payload from account_sync_snapshots where account_id = $1", [accountId]);
+    if (!snapshot.rows[0]) return reply.code(404).send({ error: "Account snapshot not found" });
+    const orphans = await historyOrphans(pool, accountId, snapshot.rows[0].payload);
+    const removed = await deleteProfileHistory(pool, accountId, orphans.map((orphan) => orphan.id));
+    if (removed) {
+      await logDeviceAction(admin, request, accountId, "remove_orphan_history", { profiles: orphans.length, rows: removed });
+    }
+    return { removed, profiles: orphans.length };
+  });
 
   app.post(
     "/admin-api/accounts/:accountId/sessions/revoke-all",

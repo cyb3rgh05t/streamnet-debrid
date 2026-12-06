@@ -4,6 +4,7 @@
 import crypto from "node:crypto";
 import { deleteAccountData } from "./account-deletion.js";
 import { applyAdminSnapshotMutation, orphanProfileData } from "./admin-snapshots.js";
+import { deleteProfileHistory } from "./orphan-history.js";
 import {
   deadLoginCondition,
   expiredPairingCondition,
@@ -182,6 +183,8 @@ async function cleanOrphans(client, { actor, params }) {
       revisionAfter: revision + 1,
       actor,
     });
+    // The Continue Watching rows of the deleted profiles go with them.
+    await deleteProfileHistory(client, accountId, orphans.map((orphan) => orphan.id));
     accounts += 1;
     for (const orphan of orphans) {
       profiles.add(`${accountId}:${orphan.id}`);

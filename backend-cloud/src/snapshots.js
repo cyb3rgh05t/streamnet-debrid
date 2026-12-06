@@ -200,8 +200,11 @@ function continueWatchingItemKey(item) {
   return `${mediaType}:${id}`;
 }
 
-// Dismissed entries are dropped before the list is cut to 50: otherwise finished titles would use up the slots and push
-// valid, older entries out of the snapshot for good.
+// The snapshot keeps up to this many entries per profile (the apps show their newest 50). It is a safety net against
+// an ever growing snapshot, not a limit users should reach: dismissed entries are dropped before the list is cut,
+// otherwise finished titles would use up the slots and push valid, older entries out of the snapshot for good.
+const maxContinueWatchingPerProfile = 200;
+
 function mergeContinueWatchingProfiles(incoming, current, dismissals = null) {
   const incomingProfiles = isPlainObject(incoming) ? incoming : {};
   const currentProfiles = isPlainObject(current) ? current : {};
@@ -232,7 +235,7 @@ function mergeContinueWatchingProfiles(incoming, current, dismissals = null) {
           (left, right) =>
             Number(right.updatedAtMs || 0) - Number(left.updatedAtMs || 0),
         )
-        .slice(0, 50);
+        .slice(0, maxContinueWatchingPerProfile);
     }
   }
   return mergedProfiles;
