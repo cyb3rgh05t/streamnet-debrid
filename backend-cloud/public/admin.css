@@ -4493,52 +4493,124 @@ body.is-sorting-active * {
   font-size: 12px;
   white-space: nowrap;
 }
-/* IPTV panel */
-.iptv-detail {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 16px;
-  margin-top: 20px;
+/* More accent colour on the statistics pages: tiles get an accent edge, a soft glow and accent labels. */
+#iptv-view .stat-tile,
+#version-stats-view .stat-tile,
+#sync-stats-view .stat-tile {
+  border-color: rgba(229, 162, 9, 0.22);
+  border-top: 2px solid var(--accent);
+  background: linear-gradient(165deg, var(--accent-soft), rgba(255, 255, 255, 0.02) 70%);
 }
-.iptv-detail:empty {
+#iptv-view .stat-tile-label,
+#version-stats-view .stat-tile-label,
+#sync-stats-view .stat-tile-label {
+  color: var(--accent);
+}
+#iptv-view .stat-tile-sub,
+#version-stats-view .stat-tile-sub,
+#sync-stats-view .stat-tile-sub {
+  color: var(--text);
+  opacity: 0.7;
+}
+.stat-tile.is-accent .stat-tile-value {
+  color: var(--accent);
+}
+#iptv-view .stat-tile.is-accent {
+  background: linear-gradient(165deg, rgba(229, 162, 9, 0.26), rgba(229, 162, 9, 0.05) 75%);
+  border-color: var(--line-strong);
+}
+#sync-health-facts {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#version-stats-view .version-count {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+#version-stats-view th,
+#sync-stats-view th {
+  color: var(--accent);
+}
+@media (max-width: 900px) {
+  #sync-health-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* IPTV panel */
+.iptv-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+}
+.iptv-cards:empty {
   display: none;
 }
-.iptv-detail > .message {
+.iptv-cards > .message {
   grid-column: 1 / -1;
 }
 .iptv-list {
   min-width: 0;
-  padding: 14px 16px;
-  border: 1px solid var(--line);
+  padding: 16px 18px;
+  border: 1px solid rgba(229, 162, 9, 0.2);
+  border-top: 2px solid var(--accent);
   border-radius: var(--radius);
-  background: var(--surface-raised);
+  background: linear-gradient(170deg, var(--accent-soft), rgba(255, 255, 255, 0.02) 60%);
 }
 .iptv-list h3 {
-  margin: 0 0 10px;
-  color: var(--muted);
-  font-size: 11px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  color: var(--accent);
+  font-size: 12px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+.iptv-list-rows {
+  display: grid;
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
 .iptv-list-row {
   display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 5px 0;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
   font-size: 13px;
 }
 .iptv-list-row + .iptv-list-row {
   border-top: 1px solid var(--line);
 }
 .iptv-list-name {
+  flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.iptv-list-name small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted);
+  font-size: 11px;
+}
 .iptv-list-row strong {
   flex: none;
+  min-width: 24px;
+  text-align: right;
   font-variant-numeric: tabular-nums;
+}
+.iptv-app-chip {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  border: 1px solid var(--line-strong);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
 }
 .iptv-list-empty {
   margin: 0;
@@ -4593,4 +4665,71 @@ body.is-sorting-active * {
   background: var(--accent);
   opacity: 0.55;
   filter: brightness(1.4);
+}
+
+/* Settings page */
+.settings-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 14px;
+}
+.settings-link {
+  display: grid;
+  gap: 6px;
+  padding: 16px 18px;
+  border: 1px solid rgba(229, 162, 9, 0.22);
+  border-top: 2px solid var(--accent);
+  border-radius: var(--radius);
+  background: linear-gradient(165deg, var(--accent-soft), rgba(255, 255, 255, 0.02) 70%);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s var(--ease), transform 0.15s var(--ease);
+}
+.settings-link:hover,
+.settings-link:focus-visible {
+  border-color: var(--line-strong);
+  transform: translateY(-1px);
+}
+.settings-link strong {
+  color: var(--accent);
+  font-size: 14px;
+}
+.settings-link span {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.settings-env-table tr:not(.settings-env-group) td:first-child {
+  display: grid;
+  gap: 2px;
+}
+.settings-env-table td:first-child code {
+  color: var(--muted);
+  font-size: 11px;
+}
+.settings-env-table td {
+  overflow-wrap: anywhere;
+}
+.settings-env-group td {
+  padding-top: 18px;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.settings-env-default {
+  color: var(--muted);
+}
+.settings-env-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
 }

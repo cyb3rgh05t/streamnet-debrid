@@ -152,13 +152,15 @@ The **IPTV-Panel** page shows the connections of an Xtream-style IPTV panel (Liv
 come from the StreamNet app. The app is recognised by its User-Agent (`StreamNet/<version> …`); a custom User-Agent
 set in the app is not recognised. Migration `018_iptv_panel.sql` adds the tables.
 
-The panel address, access code and Admin-API key are entered on that page (the key is as powerful as the panel admin, so
+The panel address, access code and Admin-API key are entered on the **Einstellungen** page (the key is as powerful as the panel admin, so
 use a key of its own and regenerate it if it was ever shared). The access code and key are write-only: they are stored
 encrypted with AES-256-GCM using a key derived from `JWT_SECRET`, never sent to the browser (only the last four characters
 of the key are shown), never logged and never part of an error message or the audit log. If `JWT_SECRET` changes they
 have to be entered again. With the switch on, the backend asks the panel once a minute (`live_connections`) and stores
-only counts in `iptv_panel_samples` (30 days): no lines, user names or IP addresses. Routes: `GET /admin-api/iptv-panel`,
+only counts in `iptv_panel_samples` (30 days) plus the all-time records in `iptv_panel_peaks` (migration `019`): no lines, user names or IP addresses. Removing the access keeps both. Routes: `GET /admin-api/iptv-panel`,
 `POST /admin-api/iptv-panel/refresh`, `PUT …/settings`, `POST …/test`, `POST …/clear`.
+
+The **Einstellungen** page also lists the server configuration (`.env`) read-only (`GET /admin-api/settings/overview`): which variables are set, never the secret values, and whether a value can already be changed in the panel.
 For a database-free local UI preview, run `npm run preview:admin` and open
 `http://127.0.0.1:4173/admin`. Sign in with `preview` / `preview1234`.
 The preview uses fake data, does not load `.env`, binds only to loopback, and

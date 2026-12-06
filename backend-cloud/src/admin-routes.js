@@ -12,6 +12,7 @@ import { deleteAccountData } from "./account-deletion.js";
 import { registerCatalogConfigRoutes } from "./catalog-config.js";
 import { registerMaintenanceRoutes } from "./admin-maintenance-routes.js";
 import { registerIptvPanelRoutes } from "./admin-iptv-routes.js";
+import { registerSettingsRoutes } from "./admin-settings-routes.js";
 import { profileSettingGroups, normalizeAppSettings } from "./profile-settings-catalog.js";
 import { appSettingDefaultsId, readAppSettingDefaults } from "./app-setting-defaults.js";
 import { readSyncHealth } from "./sync-health.js";
@@ -687,6 +688,7 @@ export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLo
     ...maintenanceOptions,
   });
 
+  registerSettingsRoutes(app, { authenticateAdmin: (request) => authenticatedAdmin(request, pool, jwtKey) });
   registerIptvPanelRoutes(app, {
     pool,
     jwtKey,

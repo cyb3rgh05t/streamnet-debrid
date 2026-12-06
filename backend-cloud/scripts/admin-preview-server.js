@@ -401,7 +401,20 @@ const server = createServer(async (request, reply) => {
     if (url.pathname === "/admin-api/info") {
       return json(reply, 200, { version: "2.6.043" });
     }
-    if (url.pathname.startsWith("/admin-api/iptv-panel")) {
+    if (url.pathname === "/admin-api/settings/overview") {
+      const entry = (key, group, label, where, extra = {}) => ({ key, group, label, secret: false, isSet: true, value: null, fallback: null, where, view: null, note: null, ...extra });
+      return json(reply, 200, {
+        environment: [
+          entry("PUBLIC_BASE_URL", "Server", "Öffentliche Adresse", "env", { value: "https://cloud.example.com", note: "Wird für Links in E-Mails gebraucht." }),
+          entry("PORT", "Server", "Port", "env", { isSet: false, fallback: "3000" }),
+          entry("DATABASE_URL", "Server", "Datenbank-Adresse", "env", { secret: true }),
+          entry("JWT_SECRET", "Sicherheit", "Geheimer Schlüssel für Logins", "env", { secret: true, note: "Signiert alle Logins." }),
+          entry("RESEND_API_KEY", "E-Mail", "Resend-Schlüssel (Mailversand)", "possible", { secret: true }),
+          entry("TMDB_API_KEY", "Dienste", "TMDB-Schlüssel", "possible", { secret: true, isSet: false }),
+          entry("MAINTENANCE_ENABLED", "Wartung", "Automatische Wartung", "ui", { isSet: false, fallback: "an", view: "maintenance" }),
+        ],
+      });
+    }    if (url.pathname.startsWith("/admin-api/iptv-panel")) {
       const hours = Array.from({ length: 24 }, (_, index) => {
         const total = Math.round(240 + 190 * Math.sin((index - 6) / 3.8) + (index * 7) % 23);
         return { hour: new Date(Date.now() - (23 - index) * 3_600_000).toISOString(), total, app: Math.round(total * 0.045) };
@@ -411,7 +424,13 @@ const server = createServer(async (request, reply) => {
       return json(reply, 200, {
         settings,
         error: null,
-        history: { hours, peakTotal: Math.max(...hours.map((hour) => hour.total)), peakApp: 21 },
+        devicesOnline: { total: 14, app: 12 },
+        history: {
+          hours,
+          peakTotal: Math.max(...hours.map((hour) => hour.total)),
+          peakApp: 21,
+          record: { total: 531, totalAt: new Date(Date.now() - 3 * 86_400_000).toISOString(), app: 27, appAt: new Date(Date.now() - 2 * 86_400_000).toISOString(), since: new Date(Date.now() - 9 * 86_400_000).toISOString() },
+        },
         live: {
           sampledAt: new Date().toISOString(),
           truncated: false,
@@ -421,7 +440,9 @@ const server = createServer(async (request, reply) => {
           other: 376,
           appVersions: [{ version: "2.6.046", connections: 12 }, { version: "2.6.040", connections: 3 }],
           otherClients: [{ name: "TiviMate", connections: 140 }, { name: "XCIPTV", connections: 96 }, { name: "Mozilla", connections: 40 }],
-          topStreams: [{ name: "Sky Sport Bundesliga HD", connections: 38, app: 2 }, { name: "RTL HD", connections: 25, app: 1 }, { name: "Dune: Part Two", connections: 7, app: 3 }],
+          topStreams: [{ name: "Sky Sport Bundesliga HD", connections: 38, app: 2 }, { name: "RTL HD", connections: 25, app: 1 }, { name: "ZDF", connections: 17, app: 0 }],
+          watchingMovies: [{ name: "Dune: Part Two", connections: 7, app: 3 }, { name: "Mamma Mia!", connections: 4, app: 0 }, { name: "Avengers: Infinity War", connections: 3, app: 1 }],
+          watchingSeries: [{ name: "Dexter", connections: 5, app: 1, episodes: ["S01E01", "S01E02"] }, { name: "Grimm", connections: 2, app: 0, episodes: ["S03E09"] }],
         },
       });
     }

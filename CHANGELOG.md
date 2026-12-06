@@ -4,6 +4,14 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.069] - 2026-12-06
+
+- Backend, Admin-Panel: **IPTV-Panel-Seite neu aufgebaut**, mit mehr Akzentfarbe (auch in „Version Stats“ und „Sync Stats“). Neue Karten: „Höchststände“ (Rekord der App und gesamt gleichzeitig mit Datum, dazu die Spitzen der letzten 24 Stunden), „Gerade gesehen“ mit den laufenden **Filmen** und **Serien** (Folgen zählen für ihre Serie, darunter die laufenden Folgen) sowie den Live-Sendern, jeweils mit der Zahl der Zuschauer über die App, und „Womit geschaut wird“ (App-Versionen, andere Programme).
+- Backend, Admin-Panel: Die Kachel „Geräte online (Cloud)“ steht jetzt auch auf der IPTV-Seite, mit derselben Zahl wie auf dem Dashboard. Sie ist nicht gleich der Zahl im Panel: eine geöffnete App streamt nicht unbedingt, ein Gerät kann mehrere Verbindungen haben, und ältere App-Versionen melden keinen Heartbeat.
+- Backend, Admin-Panel: Die Zahlen der Sync-Gesundheit stehen nicht mehr als lose Zeile, sondern als Kacheln mit Tooltips.
+- Backend, Admin-Panel: **Neue Rubrik „Einstellungen“.** Hier stehen jetzt die Zugangsdaten des IPTV-Panels (von der IPTV-Seite hierher verschoben), Verweise auf Wartung, Remote Config und Audit-Protokoll und eine Übersicht der Server-Konfiguration (`.env`): welche Variablen gesetzt sind (Geheimnisse nur als „gesetzt“, nie der Wert), der Standardwert, und ob sich der Wert schon im Panel ändern lässt oder nur in der `.env` (neue Route `GET /admin-api/settings/overview`).
+- Backend, Tests: `npm test` startet die Testdateien nacheinander (`--test-concurrency=1`). Gegen eine echte Datenbank blockierten sich die Wartungstests über die gemeinsame Wartungssperre und schlugen gelegentlich fehl.
+- Backend: Der Rekord bleibt erhalten: Neue Tabelle `iptv_panel_peaks` (**Migration `019_iptv_panel_peaks.sql`**, danach `npm run migrate`). „Zugang entfernen“ löscht nur noch die Zugangsdaten, nicht mehr die Messwerte und Rekorde, damit ein getauschter Schlüssel nichts verliert.
 ## [Backend 2.6.068] - 2026-12-06
 
 - Backend, Admin-Panel: **Neue Seite „IPTV-Panel“** mit den Verbindungen im IPTV-Panel (Xtream-Panel mit Admin-API): Live, Filme und Serien jetzt, und wie viele davon über die StreamNet-App laufen. Die App wird am User-Agent `StreamNet/<Version>` erkannt, dazu kommen die Zahl der Leitungen, die Verteilung der App-Versionen, die meistgesehenen Streams und die anderen Programme (TiviMate, XCIPTV, Browser …). Der Web-Player meldet sich nur mit der allgemeinen VLC-Kennung und wird deshalb als Schätzung gezeigt.

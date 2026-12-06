@@ -6,8 +6,8 @@
     <meta name="robots" content="noindex,nofollow,noarchive" />
     <title>StreamNet Admin</title>
     <link rel="icon" href="/assets/streamnet-icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/admin/admin.css?v=1.0.077" />
-    <script src="/admin/admin.js?v=1.0.077" defer></script>
+    <link rel="stylesheet" href="/admin/admin.css?v=1.0.078" />
+    <script src="/admin/admin.js?v=1.0.078" defer></script>
   </head>
   <body>
     <div id="page-loading"></div>
@@ -159,6 +159,13 @@
                 <path d="M8 20h8M12 16v4" />
               </svg>
               IPTV-Panel
+            </button>
+            <button class="nav-item" data-view="settings">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" />
+              </svg>
+              Einstellungen
             </button>
             <button class="nav-item" data-view="audits">
               <svg
@@ -518,7 +525,7 @@
               </div>
             </div>
             <p id="sync-health-status" role="status"></p>
-            <dl id="sync-health-facts" class="dashboard-facts"></dl>
+            <div id="sync-health-facts" class="stat-tiles"></div>
             <div id="sync-health-table" class="table-wrap hidden">
               <table>
                 <thead>
@@ -2313,9 +2320,10 @@
                 </svg>
                 IPTV-Panel
               </h2>
-              <p class="dashboard-panel-description">Verbindungen im Panel: Live, Filme und Serien, und wie viele davon über die StreamNet-App laufen.</p>
+              <p class="dashboard-panel-description">Verbindungen im Panel: Live, Filme und Serien, und wie viele davon über die StreamNet-App laufen. Adresse und Schlüssel stehen unter Einstellungen.</p>
             </div>
             <div class="dashboard-header-actions">
+              <button id="iptv-setup" class="button primary hidden" type="button" data-goto-view="settings">Zugang einrichten</button>
               <button id="iptv-refresh" class="button secondary" type="button">
                 <svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M20 7v5h-5" />
@@ -2329,7 +2337,7 @@
           </header>
           <p id="iptv-status" role="status"></p>
 
-          <section class="version-panel" aria-labelledby="iptv-live-title">
+          <section class="version-panel iptv-panel" aria-labelledby="iptv-live-title">
             <div class="section-heading">
               <div>
                 <p class="eyebrow">JETZT</p>
@@ -2337,10 +2345,39 @@
               </div>
             </div>
             <div id="iptv-tiles" class="stat-tiles"></div>
-            <div id="iptv-detail" class="iptv-detail"></div>
           </section>
 
-          <section class="version-panel" aria-labelledby="iptv-history-title">
+          <section class="version-panel iptv-panel" aria-labelledby="iptv-record-title">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">REKORDE</p>
+                <h2 id="iptv-record-title">Höchststände</h2>
+              </div>
+            </div>
+            <div id="iptv-records" class="stat-tiles"></div>
+          </section>
+
+          <section class="version-panel iptv-panel" aria-labelledby="iptv-watching-title">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">WER SCHAUT WAS</p>
+                <h2 id="iptv-watching-title">Gerade gesehen</h2>
+              </div>
+            </div>
+            <div id="iptv-watching" class="iptv-cards"></div>
+          </section>
+
+          <section class="version-panel iptv-panel" aria-labelledby="iptv-clients-title">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">PROGRAMME</p>
+                <h2 id="iptv-clients-title">Womit geschaut wird</h2>
+              </div>
+            </div>
+            <div id="iptv-clients" class="iptv-cards"></div>
+          </section>
+
+          <section class="version-panel iptv-panel" aria-labelledby="iptv-history-title">
             <div class="section-heading">
               <div>
                 <p class="eyebrow">24 STUNDEN</p>
@@ -2349,12 +2386,27 @@
             </div>
             <div id="iptv-history" class="iptv-history"></div>
           </section>
+        </section>
 
-          <section class="version-panel" aria-labelledby="iptv-settings-title">
+        <section id="settings-view" class="hidden">
+          <header class="dashboard-panel-header">
+            <div>
+              <h2 class="dashboard-panel-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="3" />
+                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                </svg>
+                Einstellungen
+              </h2>
+              <p class="dashboard-panel-description">Alles, was sich im Admin-Panel einstellen lässt, an einem Ort: Verbindungen zu anderen Diensten, die Wartung und ein Überblick über die Server-Konfiguration (.env).</p>
+            </div>
+          </header>
+
+          <section class="version-panel settings-panel" aria-labelledby="iptv-settings-title">
             <div class="section-heading">
               <div>
                 <p class="eyebrow">VERBINDUNG</p>
-                <h2 id="iptv-settings-title">Einstellungen</h2>
+                <h2 id="iptv-settings-title">IPTV-Panel</h2>
               </div>
             </div>
             <form id="iptv-form" class="iptv-form" autocomplete="off">
@@ -2375,6 +2427,47 @@
               </div>
               <p id="iptv-form-note" class="dashboard-note" data-keep role="status"></p>
             </form>
+          </section>
+
+          <section class="version-panel settings-panel" aria-labelledby="settings-links-title">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">WEITERE SEITEN</p>
+                <h2 id="settings-links-title">Weitere Einstellungen</h2>
+              </div>
+            </div>
+            <div class="settings-links">
+              <button class="settings-link" type="button" data-goto-view="maintenance">
+                <strong>Automatische Wartung</strong>
+                <span>Welche Aufräum-Schritte nachts laufen und nach wie vielen Tagen.</span>
+              </button>
+              <button class="settings-link" type="button" data-goto-view="global">
+                <strong>Remote Config</strong>
+                <span>Franchise-Listen, Default-Listen und Standardwerte für neue Accounts.</span>
+              </button>
+              <button class="settings-link" type="button" data-goto-view="audits">
+                <strong>Audit-Protokoll</strong>
+                <span>Was im Admin-Panel geändert wurde, auch an diesen Einstellungen.</span>
+              </button>
+            </div>
+          </section>
+
+          <section class="version-panel settings-panel" aria-labelledby="settings-env-title">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">SERVER</p>
+                <h2 id="settings-env-title">Server-Konfiguration (.env)</h2>
+              </div>
+            </div>
+            <p id="settings-env-note" class="dashboard-note" data-keep>Nur zum Ansehen. Geheime Werte werden nie angezeigt, nur ob sie gesetzt sind. Änderungen an der <code>.env</code> brauchen einen Neustart des Containers.</p>
+            <div class="table-wrap">
+              <table class="settings-env-table">
+                <thead>
+                  <tr><th>Einstellung</th><th>Wert</th><th>Ändern</th></tr>
+                </thead>
+                <tbody id="settings-env-body"></tbody>
+              </table>
+            </div>
           </section>
         </section>
         <section id="audits-view" class="hidden">

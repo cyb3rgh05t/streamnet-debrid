@@ -62,9 +62,29 @@ test("connections are counted by kind and by client, and only counts and stream 
   assert.equal(summary.other, 3);
   assert.deepEqual(summary.appVersions, [{ version: "2.6.046", connections: 3 }]);
   assert.deepEqual(summary.otherClients[0], { name: "TiviMate", connections: 2 });
-  assert.deepEqual(summary.topStreams[0], { name: "Kanal", connections: 6, app: 2 });
+  assert.deepEqual(summary.topStreams[0], { name: "Kanal", connections: 5, app: 2 });
+  assert.deepEqual(summary.watchingMovies, [{ name: "Film", connections: 1, app: 1 }]);
+  assert.deepEqual(summary.watchingSeries, [{ name: "Kanal", connections: 1, app: 0, episodes: [] }]);
   const text = JSON.stringify(summary);
   assert.ok(!text.includes("geheim") && !text.includes("203.0.113.9"));
+});
+
+test("movies and series are listed apart, and episodes count for their show", () => {
+  const app = "StreamNet/2.6.046 VLC/3.0.20 LibVLC/3.0.20";
+  const summary = summarizeConnections([
+    row(5, app, { stream_display_name: "Dexter - S01E02 - Der Tod" }),
+    row(5, "TiviMate/5.0", { stream_display_name: "Dexter - S01E01 - Anfang" }),
+    row(5, "TiviMate/5.0", { stream_display_name: "Dexter - S01E01 - Anfang" }),
+    row(5, "TiviMate/5.0", { stream_display_name: "Grimm - S03E09" }),
+    row(2, "TiviMate/5.0", { stream_display_name: "Mamma Mia!" }),
+    row(1, "TiviMate/5.0", { stream_display_name: "RTL" }),
+  ]);
+  assert.deepEqual(summary.watchingSeries, [
+    { name: "Dexter", connections: 3, app: 1, episodes: ["S01E01", "S01E02"] },
+    { name: "Grimm", connections: 1, app: 0, episodes: ["S03E09"] },
+  ]);
+  assert.deepEqual(summary.watchingMovies.map((entry) => entry.name), ["Mamma Mia!"]);
+  assert.deepEqual(summary.topStreams.map((entry) => entry.name), ["RTL"]);
 });
 
 test("all pages are read and the request carries the key and access code only in the address", async () => {
@@ -105,10 +125,12 @@ test("panel errors are explained without leaking the address, the access code or
 });
 
 function fixture(t, fetchImpl) {
-  const store = { row: null, samples: [], audits: [] };
+  const store = { row: null, samples: [], audits: [], peaks: [], sql: [] };
   const pool = {
     async query(sql, params = []) {
       const text = sql.trim();
+      store.sql.push(text);
+      if (text.startsWith("insert into iptv_panel_peaks")) { store.peaks.push(params); return { rows: [] }; }
       if (text.startsWith("select url, enabled")) return { rows: store.row ? [store.row] : [] };
       if (text.startsWith("insert into iptv_panel_settings")) {
         const [url, enabled, code, key] = params;
@@ -159,6 +181,7 @@ test("the secrets are stored encrypted, never sent back and never written to the
   assert.equal(body.live.total.all, 2);
   assert.equal(body.live.app.all, 1);
   assert.equal(store.samples.length, 1);
+  assert.deepEqual(store.peaks, [[2, 1]]);
   const everything = JSON.stringify([body, (await send("GET", "/admin-api/iptv-panel")).json(), store.audits]);
   for (const secret of [credentials.apiKey, credentials.accessCode]) assert.ok(!everything.includes(secret), `${secret} leaked`);
   assert.deepEqual(store.audits.map((audit) => audit.operation), ["catalog_iptv_panel_save"]);
@@ -201,7 +224,7 @@ test("the test button uses typed values first and reports failure without detail
   assert.deepEqual(seen, [credentials.apiKey, credentials.apiKey]);
 });
 
-test("removing the access deletes everything and is audited", async (t) => {
+test("removing the access keeps the measurements and records, and is audited", async (t) => {
   const { send, store } = fixture(t, goodPanel);
   await send("PUT", "/admin-api/iptv-panel/settings", { ...credentials, enabled: true });
   const cleared = await send("POST", "/admin-api/iptv-panel/clear", {});
@@ -209,5 +232,7 @@ test("removing the access deletes everything and is audited", async (t) => {
   assert.equal(store.row, null);
   assert.equal(cleared.json().settings.hasApiKey, false);
   assert.equal(cleared.json().live, null);
+  assert.equal(store.samples.length, 1);
+  assert.ok(!store.sql.some((text) => /^delete from iptv_panel_(samples|peaks)\s*$/.test(text)));
   assert.deepEqual(store.audits.map((audit) => audit.operation), ["catalog_iptv_panel_save", "catalog_iptv_panel_clear"]);
 });

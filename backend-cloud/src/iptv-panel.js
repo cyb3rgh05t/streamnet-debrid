@@ -71,6 +71,8 @@ export function summarizeConnections(rows) {
   const appLines = new Set();
   const appVersions = new Map();
   const streams = new Map();
+  const movies = new Map();
+  const series = new Map();
   const clients = new Map();
   for (const row of rows) {
     const kind = connectionKind(row.type);
@@ -86,12 +88,22 @@ export function summarizeConnections(rows) {
     if (family) clients.set(family, (clients.get(family) ?? 0) + 1);
     const name = String(row.stream_display_name ?? "").trim().slice(0, 120);
     if (name) {
-      const entry = streams.get(name) ?? { name, connections: 0, app: 0 };
+      // Live channels, movies and series are listed apart; an episode counts for its show ("Show - S01E02 - Title").
+      const target = kind === "live" ? streams : kind === "movies" ? movies : series;
+      const episode = kind === "series" ? /^(.+?) - (S\d{1,3}E\d{1,3})(?: - .*)?$/i.exec(name) : null;
+      const label = episode ? episode[1] : name;
+      const entry = target.get(label) ?? { name: label, connections: 0, app: 0, ...(kind === "series" ? { episodes: new Set() } : {}) };
       entry.connections += 1;
       if (client.kind === "app") entry.app += 1;
-      streams.set(name, entry);
+      if (episode) entry.episodes.add(episode[2].toUpperCase());
+      target.set(label, entry);
     }
   }
+  const ranked = (map, limit) =>
+    [...map.values()]
+      .sort((a, b) => b.connections - a.connections || b.app - a.app || a.name.localeCompare(b.name))
+      .slice(0, limit)
+      .map((entry) => (entry.episodes ? { ...entry, episodes: [...entry.episodes].sort().slice(0, 4) } : entry));
   const sum = (part) => part.live + part.movies + part.series;
   return {
     total: { ...total, all: sum(total) },
@@ -100,7 +112,9 @@ export function summarizeConnections(rows) {
     other,
     appVersions: [...appVersions].map(([version, connections]) => ({ version, connections })).sort((a, b) => b.connections - a.connections),
     otherClients: [...clients].map(([name, connections]) => ({ name, connections })).sort((a, b) => b.connections - a.connections).slice(0, 8),
-    topStreams: [...streams.values()].sort((a, b) => b.connections - a.connections || b.app - a.app).slice(0, 8),
+    topStreams: ranked(streams, 10),
+    watchingMovies: ranked(movies, 25),
+    watchingSeries: ranked(series, 25),
   };
 }
 
@@ -217,9 +231,9 @@ export async function saveSettings(pool, jwtKey, input) {
   };
 }
 
+/** Removes the access only: the measurements and records stay, so a replaced key does not lose them. */
 export async function clearSettings(pool) {
   await pool.query("delete from iptv_panel_settings where id = 1");
-  await pool.query("delete from iptv_panel_samples");
 }
 
 /** Credentials for a test: values typed into the form win over the stored ones. */
@@ -257,6 +271,15 @@ export function createIptvPanelService({ pool, jwtKey, log = null, fetchImpl = f
         [summary.total.live, summary.total.movies, summary.total.series, summary.app.live, summary.app.movies, summary.app.series, summary.app.lines, summary.web + summary.other],
       );
       await pool.query("delete from iptv_panel_samples where sampled_at < now() - make_interval(days => $1)", [keepSampleDays]);
+      await pool.query(
+        `insert into iptv_panel_peaks (id, peak_total, peak_total_at, peak_app, peak_app_at) values (1, $1, now(), $2, now())
+         on conflict (id) do update set
+           peak_total = greatest(iptv_panel_peaks.peak_total, excluded.peak_total),
+           peak_total_at = case when excluded.peak_total > iptv_panel_peaks.peak_total then now() else iptv_panel_peaks.peak_total_at end,
+           peak_app = greatest(iptv_panel_peaks.peak_app, excluded.peak_app),
+           peak_app_at = case when excluded.peak_app > iptv_panel_peaks.peak_app then now() else iptv_panel_peaks.peak_app_at end`,
+        [summary.total.all, summary.app.all],
+      );
     } catch (error) {
       lastError = error instanceof PanelError ? error.message : "Die Abfrage des Panels ist fehlgeschlagen.";
       if (!(error instanceof PanelError)) log?.warn?.({ err: error.name }, "iptv panel sample failed");
@@ -289,7 +312,17 @@ export function createIptvPanelService({ pool, jwtKey, log = null, fetchImpl = f
            from iptv_panel_samples where sampled_at > now() - interval '24 hours'`,
       )
     ).rows[0];
+    const record = (await pool.query("select peak_total, peak_total_at, peak_app, peak_app_at, started_at from iptv_panel_peaks where id = 1")).rows[0];
     return {
+      record: record
+        ? {
+            total: Number(record.peak_total),
+            totalAt: record.peak_total_at ? new Date(record.peak_total_at).toISOString() : null,
+            app: Number(record.peak_app),
+            appAt: record.peak_app_at ? new Date(record.peak_app_at).toISOString() : null,
+            since: new Date(record.started_at).toISOString(),
+          }
+        : null,
       hours: rows.map((row) => ({ hour: new Date(row.hour).toISOString(), total: Number(row.total), app: Number(row.app) })),
       peakTotal: peak?.total === null || peak?.total === undefined ? null : Number(peak.total),
       peakApp: peak?.app === null || peak?.app === undefined ? null : Number(peak.app),

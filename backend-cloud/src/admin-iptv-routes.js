@@ -1,6 +1,7 @@
 // Admin routes for the IPTV panel connection (settings, test, live numbers). The secrets are write-only: no route
 // ever returns them, and the audit log only records that they were changed.
 import crypto from "node:crypto";
+import { presenceTimeoutSeconds } from "./presence.js";
 import {
   clearSettings,
   createIptvPanelService,
@@ -27,6 +28,17 @@ export function registerIptvPanelRoutes(app, { pool, jwtKey, authenticateAdmin, 
       ],
     );
 
+  // The same count as the dashboard card "Geräte online": heartbeats of the last 90 seconds, so the two can be compared.
+  async function devicesOnline() {
+    const row = (
+      await pool.query(
+        `select count(*)::int as total, (count(*) filter (where platform <> 'web'))::int as app
+           from device_presence where last_seen >= now() - interval '${presenceTimeoutSeconds} seconds'`,
+      )
+    ).rows[0];
+    return { total: Number(row?.total ?? 0), app: Number(row?.app ?? 0) };
+  }
+
   async function overview() {
     const settings = await readSettings(pool, jwtKey);
     const { live, error } = panel.current();
@@ -34,7 +46,8 @@ export function registerIptvPanelRoutes(app, { pool, jwtKey, authenticateAdmin, 
       settings: publicSettings(settings),
       live,
       error,
-      history: settings.hasApiKey ? await panel.history() : { hours: [], peakTotal: null, peakApp: null },
+      devicesOnline: await devicesOnline(),
+      history: await panel.history(),
     };
   }
 

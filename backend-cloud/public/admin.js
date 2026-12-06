@@ -1007,14 +1007,18 @@ async function renderSyncHealth(ids, onlyConspicuous) {
   const { totals } = health;
   const percent = (value) => `${(value * 100).toLocaleString("de-DE", { maximumFractionDigits: 0 })} %`;
   if (facts) {
-    renderDashboardFacts(ids.facts, [
-      ["Pushes", totals.pushes],
-      ["Davon ohne Änderung", totals.pushes ? `${totals.unchanged.toLocaleString("de-DE")} (${percent(totals.unchanged / totals.pushes)})` : 0],
-      ["Konflikte (409)", totals.conflicts],
-      ["Upload gesamt", formatBytes(totals.bytes)],
-      ["Accounts mit Pushes", totals.accounts],
-      ["Anteil der 10 häufigsten Accounts", totals.pushes ? percent(totals.topShare) : "—"],
-    ]);
+    facts.replaceChildren(
+      statTile("Pushes", totals.pushes.toLocaleString("de-DE"), { tone: "accent", hint: "So oft haben Geräte in den letzten 24 Stunden ihren Stand in die Cloud hochgeladen." }),
+      statTile("Davon ohne Änderung", totals.unchanged.toLocaleString("de-DE"), {
+        sub: totals.pushes ? percent(totals.unchanged / totals.pushes) : "",
+        tone: totals.pushes && totals.unchanged / totals.pushes >= 0.4 ? "warn" : "",
+        hint: "Uploads, die nichts Neues enthielten. Sie kosten Datenverkehr, ändern aber nichts.",
+      }),
+      statTile("Konflikte (409)", totals.conflicts.toLocaleString("de-DE"), { hint: "Ein Gerät wollte auf einen veralteten Stand aufbauen und wurde abgewiesen. Einzelne sind normal." }),
+      statTile("Upload gesamt", formatBytes(totals.bytes), { hint: "Alle hochgeladenen Daten der letzten 24 Stunden." }),
+      statTile("Accounts mit Pushes", totals.accounts.toLocaleString("de-DE"), { hint: "Wie viele Accounts in den letzten 24 Stunden hochgeladen haben." }),
+      statTile("Anteil der 10 häufigsten", totals.pushes ? percent(totals.topShare) : "—", { hint: "Wie viel der Pushes von den zehn Accounts mit den meisten Pushes kommt." }),
+    );
   }
   const levels = syncLevels;
   const accounts = onlyConspicuous ? health.accounts.filter((account) => account.level !== "ok") : health.accounts;
@@ -5620,14 +5624,14 @@ async function downloadBackup() {
   }
 }
 
-// IPTV panel: live connections counted by the backend, plus the (write-only) connection settings.
+// IPTV panel: live connections counted by the backend. The connection settings live on the Einstellungen page.
 const iptvState = { settings: null };
 
 function iptvNumber(value) {
   return Number(value ?? 0).toLocaleString("de-DE");
 }
 
-function iptvTile(label, value, { sub = "", hint = "", tone = "" } = {}) {
+function statTile(label, value, { sub = "", hint = "", tone = "" } = {}) {
   const node = document.createElement("div");
   node.className = `stat-tile${tone ? ` is-${tone}` : ""}`;
   const title = document.createElement("span");
@@ -5651,48 +5655,68 @@ function iptvShare(part, total) {
   return total ? `${Math.round((part / total) * 100)} % der Verbindungen` : "";
 }
 
-function iptvList(title, rows, format) {
-  const block = document.createElement("div");
-  block.className = "iptv-list";
+const iptvDate = (value) =>
+  value ? new Date(value).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+
+// A card with a ranked list; each row is { name, detail, count, app }.
+function iptvCard(title, rows, { hint = "", empty = "Gerade nichts" } = {}) {
+  const card = document.createElement("div");
+  card.className = "iptv-list";
   const heading = document.createElement("h3");
   heading.textContent = title;
-  block.append(heading);
+  if (hint) heading.append(infoTip(hint));
+  card.append(heading);
   if (!rows.length) {
-    const empty = document.createElement("p");
-    empty.className = "iptv-list-empty";
-    empty.textContent = "Keine";
-    block.append(empty);
-    return block;
+    const none = document.createElement("p");
+    none.className = "iptv-list-empty";
+    none.textContent = empty;
+    card.append(none);
+    return card;
   }
+  const list = document.createElement("div");
+  list.className = "iptv-list-rows";
   for (const row of rows) {
     const line = document.createElement("div");
     line.className = "iptv-list-row";
     const name = document.createElement("span");
     name.className = "iptv-list-name";
-    const [text, count] = format(row);
-    name.textContent = text;
-    name.title = text;
-    const value = document.createElement("strong");
-    value.textContent = count;
-    line.append(name, value);
-    block.append(line);
+    name.title = row.detail ? `${row.name} · ${row.detail}` : row.name;
+    name.textContent = row.name;
+    if (row.detail) {
+      const detail = document.createElement("small");
+      detail.textContent = row.detail;
+      name.append(detail);
+    }
+    const count = document.createElement("strong");
+    count.textContent = iptvNumber(row.count);
+    line.append(name);
+    if (row.app) {
+      const chip = document.createElement("span");
+      chip.className = "iptv-app-chip";
+      chip.textContent = `App ${iptvNumber(row.app)}`;
+      line.append(chip);
+    }
+    line.append(count);
+    list.append(line);
   }
-  return block;
+  card.append(list);
+  return card;
 }
 
-function renderIptvLive(live, error, settings) {
+function renderIptvLive(live, error, settings, devicesOnline) {
   const tiles = byId("iptv-tiles");
-  const detail = byId("iptv-detail");
-  tiles.replaceChildren();
-  detail.replaceChildren();
+  const watching = byId("iptv-watching");
+  const clients = byId("iptv-clients");
+  for (const node of [tiles, watching, clients]) node.replaceChildren();
   const status = byId("iptv-status");
   const stamp = live ? new Date(live.sampledAt).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "";
+  byId("iptv-setup").classList.toggle("hidden", Boolean(settings.hasApiKey));
   status.textContent = error
     ? `Panel-Fehler: ${error}`
     : !settings.hasApiKey
-      ? "Noch nicht eingerichtet: unten Adresse, Zugangscode und API-Schlüssel eintragen."
+      ? "Noch nicht eingerichtet: Adresse, Zugangscode und API-Schlüssel stehen unter Einstellungen."
       : !settings.enabled
-        ? "Abfrage ist ausgeschaltet."
+        ? "Die Abfrage ist ausgeschaltet (Einstellungen)."
         : live
           ? `Stand ${stamp} Uhr · wird jede Minute aktualisiert`
           : "Warte auf die erste Abfrage …";
@@ -5701,32 +5725,63 @@ function renderIptvLive(live, error, settings) {
   if (!live) return;
   const total = live.total.all;
   tiles.append(
-    iptvTile("Verbindungen gesamt", iptvNumber(total), { hint: "Alle Verbindungen, die das Panel gerade offen hat, egal von welchem Programm." }),
-    iptvTile("Live", iptvNumber(live.total.live), { sub: `${iptvNumber(live.app.live)} über die App`, hint: "Laufende Live-Streams (Sender)." }),
-    iptvTile("Filme", iptvNumber(live.total.movies), { sub: `${iptvNumber(live.app.movies)} über die App`, hint: "Laufende Filme (VOD)." }),
-    iptvTile("Serien", iptvNumber(live.total.series), { sub: `${iptvNumber(live.app.series)} über die App`, hint: "Laufende Serienfolgen (VOD)." }),
-    iptvTile("Über die StreamNet-App", iptvNumber(live.app.all), {
+    statTile("Verbindungen gesamt", iptvNumber(total), { tone: "accent", hint: "Alle Verbindungen, die das Panel gerade offen hat, egal von welchem Programm." }),
+    statTile("Live", iptvNumber(live.total.live), { sub: `${iptvNumber(live.app.live)} über die App`, hint: "Laufende Live-Streams (Sender)." }),
+    statTile("Filme", iptvNumber(live.total.movies), { sub: `${iptvNumber(live.app.movies)} über die App`, hint: "Laufende Filme (VOD)." }),
+    statTile("Serien", iptvNumber(live.total.series), { sub: `${iptvNumber(live.app.series)} über die App`, hint: "Laufende Serienfolgen (VOD)." }),
+    statTile("Über die StreamNet-App", iptvNumber(live.app.all), {
       sub: iptvShare(live.app.all, total),
-      tone: "ok",
+      tone: "accent",
       hint: "Erkannt am User-Agent „StreamNet/…“. Wer in den App-Einstellungen einen eigenen User-Agent setzt, wird hier nicht erkannt und zählt unter „Andere Programme“.",
     }),
-    iptvTile("Leitungen über die App", iptvNumber(live.app.lines), { hint: "Wie viele verschiedene Panel-Zugänge (Leitungen) gerade über die App streamen. Eine Leitung kann mehrere Verbindungen haben." }),
-    iptvTile("Web-Player", iptvNumber(live.web), {
-      sub: iptvShare(live.web, total),
-      hint: "Der Web-Player meldet sich nur mit der allgemeinen VLC-Kennung. Das kann auch ein echter VLC-Player sein, die Zahl ist deshalb eine Schätzung.",
+    statTile("Leitungen über die App", iptvNumber(live.app.lines), { hint: "Wie viele verschiedene Panel-Zugänge (Leitungen) gerade über die App streamen. Eine Leitung kann mehrere Verbindungen haben." }),
+    statTile("Geräte online (Cloud)", iptvNumber(devicesOnline?.total), {
+      sub: `${iptvNumber(devicesOnline?.app)} App`,
+      hint: "Dieselbe Zahl wie auf dem Dashboard: Geräte mit einem Heartbeat in den letzten 90 Sekunden. Sie ist nicht dieselbe wie die Panel-Zahl: Eine geöffnete App streamt nicht unbedingt, ein streamendes Gerät kann mehrere Verbindungen haben, und ältere App-Versionen melden keinen Heartbeat.",
     }),
-    iptvTile("Andere Programme", iptvNumber(live.other), { sub: iptvShare(live.other, total), hint: "TiviMate, XCIPTV, Browser und alles andere." }),
+    statTile("Andere Programme", iptvNumber(live.other + live.web), { sub: iptvShare(live.other + live.web, total), hint: "TiviMate, XCIPTV, Browser, der Web-Player und alles andere." }),
   );
   if (live.truncated) {
     const note = document.createElement("p");
     note.className = "message error";
     note.textContent = "Es gibt mehr Verbindungen als abgefragt werden (20.000). Die Zahlen sind nicht vollständig.";
-    detail.append(note);
+    watching.append(note);
   }
-  detail.append(
-    iptvList("App-Versionen", live.appVersions, (row) => [row.version, iptvNumber(row.connections)]),
-    iptvList("Meistgesehen jetzt", live.topStreams, (row) => [row.name, row.app ? `${iptvNumber(row.connections)} (${iptvNumber(row.app)} App)` : iptvNumber(row.connections)]),
-    iptvList("Andere Programme", live.otherClients, (row) => [row.name, iptvNumber(row.connections)]),
+  watching.append(
+    iptvCard("Live-Sender", live.topStreams.map((row) => ({ name: row.name, count: row.connections, app: row.app })), { hint: "Die zehn Sender mit den meisten Zuschauern." }),
+    iptvCard("Filme", live.watchingMovies.map((row) => ({ name: row.name, count: row.connections, app: row.app })), { empty: "Gerade läuft kein Film." }),
+    iptvCard("Serien", live.watchingSeries.map((row) => ({ name: row.name, detail: row.episodes.join(", "), count: row.connections, app: row.app })), {
+      empty: "Gerade läuft keine Serie.",
+      hint: "Folgen zählen für ihre Serie; darunter stehen die Folgen, die gerade laufen.",
+    }),
+  );
+  const programs = [
+    ...(live.web ? [{ name: "Web-Player (Schätzung)", count: live.web }] : []),
+    ...live.otherClients.map((row) => ({ name: row.name, count: row.connections })),
+  ];
+  clients.append(
+    iptvCard("App-Versionen", live.appVersions.map((row) => ({ name: row.version, count: row.connections })), { empty: "Gerade streamt niemand über die App.", hint: "Die Versionen der StreamNet-App, die gerade streamen." }),
+    iptvCard("Andere Programme", programs, { hint: "Der Web-Player meldet sich nur mit der allgemeinen VLC-Kennung. Das kann auch ein echter VLC-Player sein, die Zahl ist deshalb eine Schätzung." }),
+  );
+}
+
+function renderIptvRecords(history) {
+  const container = byId("iptv-records");
+  container.replaceChildren();
+  const record = history.record;
+  const since = record ? `Messung seit ${new Date(record.since).toLocaleDateString("de-DE")}` : "";
+  container.append(
+    statTile("Rekord: App gleichzeitig", record ? iptvNumber(record.app) : "—", {
+      tone: "accent",
+      sub: record?.appAt ? iptvDate(record.appAt) : "",
+      hint: `Die meisten Verbindungen über die StreamNet-App zur gleichen Zeit. ${since || "Der Rekord wächst, sobald die Abfrage läuft."}`.trim(),
+    }),
+    statTile("Rekord: gesamt gleichzeitig", record ? iptvNumber(record.total) : "—", {
+      sub: record?.totalAt ? iptvDate(record.totalAt) : "",
+      hint: "Die meisten Verbindungen im Panel zur gleichen Zeit, von allen Programmen.",
+    }),
+    statTile("Spitze 24 Stunden: App", history.peakApp === null ? "—" : iptvNumber(history.peakApp), { hint: "Höchster gemessener Wert der letzten 24 Stunden (eine Messung pro Minute)." }),
+    statTile("Spitze 24 Stunden: gesamt", history.peakTotal === null ? "—" : iptvNumber(history.peakTotal), { hint: "Höchster gemessener Wert der letzten 24 Stunden (eine Messung pro Minute)." }),
   );
 }
 
@@ -5767,7 +5822,6 @@ function renderIptvHistory(history) {
   legend.textContent = "Je Balken eine Stunde (höchster Wert). Dunkel: alle Verbindungen, hell: über die App.";
   container.append(summary, bars, legend);
 }
-
 function renderIptvSettings(settings) {
   iptvState.settings = settings;
   const url = byId("iptv-url");
@@ -5803,10 +5857,86 @@ function renderIptvSettings(settings) {
 
 function renderIptv(data) {
   renderIptvSettings(data.settings);
-  renderIptvLive(data.live, data.error, data.settings);
+  renderIptvLive(data.live, data.error, data.settings, data.devicesOnline);
+  renderIptvRecords(data.history);
   renderIptvHistory(data.history);
 }
 
+const envWhere = {
+  ui: ["Im Admin-Panel", "count-badge is-ok"],
+  possible: ["Nur in .env, könnte ins Panel", "changed-badge"],
+  env: ["Nur in .env", "count-badge"],
+};
+
+function renderEnvOverview(entries) {
+  const body = byId("settings-env-body");
+  body.replaceChildren();
+  let group = null;
+  for (const entry of entries) {
+    if (entry.group !== group) {
+      group = entry.group;
+      const head = document.createElement("tr");
+      head.className = "settings-env-group";
+      const cell = document.createElement("td");
+      cell.colSpan = 3;
+      cell.textContent = group;
+      head.append(cell);
+      body.append(head);
+    }
+    const row = document.createElement("tr");
+    const name = document.createElement("td");
+    const label = document.createElement("strong");
+    label.textContent = entry.label;
+    if (entry.note) label.append(infoTip(entry.note));
+    const key = document.createElement("code");
+    key.textContent = entry.key;
+    name.append(label, key);
+    const value = document.createElement("td");
+    if (entry.secret) {
+      const badge = document.createElement("span");
+      badge.className = entry.isSet ? "count-badge is-ok" : "count-badge";
+      badge.textContent = entry.isSet ? "gesetzt" : "nicht gesetzt";
+      value.append(badge);
+    } else if (entry.isSet) {
+      value.textContent = entry.value;
+    } else {
+      value.className = "settings-env-default";
+      value.textContent = entry.fallback ? `Standard: ${entry.fallback}` : "nicht gesetzt";
+    }
+    const where = document.createElement("td");
+    const [text, badgeClass] = envWhere[entry.where] ?? envWhere.env;
+    if (entry.view) {
+      const link = document.createElement("button");
+      link.type = "button";
+      link.className = "settings-env-link";
+      link.textContent = text;
+      link.addEventListener("click", () => selectView(entry.view));
+      where.append(link);
+    } else {
+      const badge = document.createElement("span");
+      badge.className = badgeClass;
+      badge.textContent = text;
+      where.append(badge);
+    }
+    row.append(name, value, where);
+    body.append(row);
+  }
+}
+
+async function loadEnvOverview() {
+  const token = state.token;
+  try {
+    const data = await api("/admin-api/settings/overview");
+    if (token !== state.token) return;
+    renderEnvOverview(data.environment);
+  } catch (error) {
+    if (token !== state.token) return;
+    byId("settings-env-body").replaceChildren();
+    byId("settings-env-note").textContent = `Konnte nicht geladen werden: ${error.message}`;
+  }
+}
+
+const loadSettings = () => Promise.all([loadIptv(), loadEnvOverview()]);
 async function loadIptv() {
   const token = state.token;
   try {
@@ -5874,7 +6004,7 @@ byId("iptv-clear").addEventListener("click", async (event) => {
   const confirmed = await confirmAction({
     title: "Zugang zum Panel entfernen?",
     eyebrow: "IPTV-PANEL",
-    message: "Adresse, Zugangscode und API-Schlüssel werden gelöscht und die gesammelten Messwerte auch. Die Abfrage stoppt.",
+    message: "Adresse, Zugangscode und API-Schlüssel werden gelöscht und die Abfrage stoppt. Die gesammelten Messwerte und die Rekorde bleiben erhalten.",
     confirmLabel: "Entfernen",
     danger: true,
   });
@@ -6031,6 +6161,7 @@ function selectView(view) {
   byId("version-stats-view").classList.toggle("hidden", view !== "versions");
   byId("maintenance-view").classList.toggle("hidden", view !== "maintenance");
   byId("iptv-view").classList.toggle("hidden", view !== "iptv");
+  byId("settings-view").classList.toggle("hidden", view !== "settings");
   const viewTitles = {
     dashboard: "Dashboard",
     accounts: "Accounts",
@@ -6038,6 +6169,7 @@ function selectView(view) {
     versions: "Version Stats",
     maintenance: "Wartung",
     iptv: "IPTV-Panel",
+    settings: "Einstellungen",
     global: "Remote Config",
     audits: "Audit-Protokoll",
   };
@@ -6048,6 +6180,7 @@ function selectView(view) {
     versions: loadVersionStatus,
     maintenance: loadMaintenance,
     iptv: loadIptv,
+    settings: loadSettings,
     global: loadGlobal,
     audits: loadAudits,
   };
@@ -6382,7 +6515,7 @@ document.querySelectorAll("select").forEach(enhanceSelect);
 if (state.token) {
   showDashboard();
   const nav = readNav();
-  selectView(["dashboard", "accounts", "sync", "versions", "maintenance", "iptv", "global", "audits"].includes(nav.view) ? nav.view : "dashboard");
+  selectView(["dashboard", "accounts", "sync", "versions", "maintenance", "iptv", "settings", "global", "audits"].includes(nav.view) ? nav.view : "dashboard");
   if (nav.view === "global" && document.querySelector(`[data-rc-tab="${nav.rcTab}"]`)) selectRcTab(nav.rcTab);
   if (nav.view === "accounts" && nav.accountId) {
     openAccount(nav.accountId)
