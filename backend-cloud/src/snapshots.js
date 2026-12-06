@@ -234,6 +234,36 @@ function mergeContinueWatchingProfiles(incoming, current) {
   return mergedProfiles;
 }
 
+/**
+ * Same rule as the apps: an entry is gone once it was dismissed (finished or removed) at or after its last update,
+ * by its exact key ("movie:1", "tv:1:2:3") or for the whole show ("tv:1"). The union above would otherwise keep a
+ * finished title for ever, because the app that finished it simply no longer sends it.
+ */
+function dropDismissedContinueWatching(itemsByProfile, dismissalsByProfile) {
+  const dismissals = isPlainObject(dismissalsByProfile) ? dismissalsByProfile : {};
+  const result = {};
+  for (const [profileId, items] of Object.entries(isPlainObject(itemsByProfile) ? itemsByProfile : {})) {
+    const marks = new Map();
+    for (const entry of String(dismissals[profileId] || "").split("|")) {
+      const separator = entry.lastIndexOf(",");
+      const timestamp = Number(entry.slice(separator + 1));
+      if (separator > 0 && Number.isFinite(timestamp)) marks.set(entry.slice(0, separator), timestamp);
+    }
+    result[profileId] = Array.isArray(items) && marks.size
+      ? items.filter((item) => {
+          if (!isPlainObject(item)) return true;
+          const type = String(item.mediaType || "movie").toLowerCase() === "tv" ? "tv" : "movie";
+          const id = Number(item.id || 0);
+          const show = `${type}:${id}`;
+          const exact = type === "tv" && item.season != null && item.episode != null ? `${show}:${item.season}:${item.episode}` : show;
+          const dismissedAt = Math.max(marks.get(exact) || 0, marks.get(show) || 0);
+          return !(dismissedAt > 0 && dismissedAt >= Number(item.updatedAtMs || 0));
+        })
+      : items;
+  }
+  return result;
+}
+
 function mergeContinueWatchingDismissals(incoming, current) {
   const incomingProfiles = isPlainObject(incoming) ? incoming : {};
   const currentProfiles = isPlainObject(current) ? current : {};
@@ -313,6 +343,12 @@ export function mergePushPayloadByFieldTimestamps(
         incoming.dismissedContinueWatchingByProfile,
         currentPayload.dismissedContinueWatchingByProfile,
       );
+    if (Object.hasOwn(incoming, "localContinueWatchingByProfile")) {
+      incoming.localContinueWatchingByProfile = dropDismissedContinueWatching(
+        incoming.localContinueWatchingByProfile,
+        incoming.dismissedContinueWatchingByProfile,
+      );
+    }
   }
   const incomingTs = isPlainObject(incoming.fieldUpdatedAt)
     ? incoming.fieldUpdatedAt

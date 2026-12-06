@@ -2695,9 +2695,10 @@ async function renderHistoryTab() {
 
   // Weiterschauen: the cloud snapshot, per profile, paged in the browser.
   const byProfile = data.snapshot?.payload?.localContinueWatchingByProfile || {};
+  const dismissedByProfile = data.snapshot?.payload?.dismissedContinueWatchingByProfile || {};
   const entries = Object.entries(byProfile)
     .filter(([id]) => !history.profile || id === history.profile)
-    .flatMap(([id, items]) => (Array.isArray(items) ? items.map((item) => ({ item, id })) : []))
+    .flatMap(([id, items]) => (Array.isArray(items) ? visibleContinueWatching(items, dismissedByProfile[id]).map((item) => ({ item, id })) : []))
     .sort((a, b) => Number(b.item.updatedAtMs || 0) - Number(a.item.updatedAtMs || 0));
   const pageSize = history.limit;
   if (history.continueOffset >= entries.length) history.continueOffset = 0;
@@ -6131,6 +6132,29 @@ byId("iptv-clear").addEventListener("click", async (event) => {
   }
 });
 
+// The app's rule for its Continue Watching row: an entry disappears once it was finished or dismissed after its last
+// update (the snapshot keeps the old entry together with the dismissal), and a show appears once, with its newest entry.
+function visibleContinueWatching(items, dismissedRaw) {
+  const marks = new Map();
+  for (const entry of String(dismissedRaw || "").split("|")) {
+    const separator = entry.lastIndexOf(",");
+    const timestamp = Number(entry.slice(separator + 1));
+    if (separator > 0 && Number.isFinite(timestamp)) marks.set(entry.slice(0, separator), timestamp);
+  }
+  const newest = new Map();
+  for (const item of items) {
+    if (!item || typeof item !== "object") continue;
+    const type = String(item.mediaType || "movie").toLowerCase() === "tv" ? "tv" : "movie";
+    const show = `${type}:${Number(item.id || 0)}`;
+    const exact = type === "tv" && item.season != null && item.episode != null ? `${show}:${item.season}:${item.episode}` : show;
+    const dismissedAt = Math.max(marks.get(exact) || 0, marks.get(show) || 0);
+    const updatedAt = Number(item.updatedAtMs || 0);
+    if (dismissedAt > 0 && dismissedAt >= updatedAt) continue;
+    const existing = newest.get(show);
+    if (!existing || updatedAt > Number(existing.updatedAtMs || 0)) newest.set(show, item);
+  }
+  return [...newest.values()];
+}
 function measureSelection() {
   return [...document.querySelectorAll("#maintenance-measure-steps [data-measure]")].filter((box) => box.checked).map((box) => box.dataset.measure);
 }

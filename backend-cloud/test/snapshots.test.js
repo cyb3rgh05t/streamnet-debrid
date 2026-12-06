@@ -233,3 +233,41 @@ test("a push that checked the revision is authoritative and may remove a profile
   assert.deepEqual(merged.profiles.map((profile) => profile.id), ["p1"]);
   assert.equal(keepProfilesMissingFromPush(staleCopy(), null), false);
 });
+
+test("server-side push merge drops Continue Watching entries that were finished or dismissed after their last update", () => {
+  const current = {
+    localContinueWatchingByProfile: {
+      ivory: [
+        { id: 1, mediaType: "MOVIE", progress: 86, updatedAtMs: 1000 },
+        { id: 2, mediaType: "MOVIE", progress: 30, updatedAtMs: 1000 },
+        { id: 3, mediaType: "TV", season: 4, episode: 1, progress: 83, updatedAtMs: 1000 },
+        { id: 3, mediaType: "TV", season: 4, episode: 2, progress: 3, updatedAtMs: 3000 },
+        { id: 4, mediaType: "TV", season: 1, episode: 1, progress: 50, updatedAtMs: 1000 },
+      ],
+    },
+  };
+  // The app that finished the film no longer sends it, and writes the dismissal.
+  const incoming = {
+    localContinueWatchingByProfile: { ivory: [] },
+    dismissedContinueWatchingByProfile: {
+      ivory: "movie:1,2000|movie:2,500|tv:3:4:1,2000|tv:4,2000",
+    },
+  };
+
+  const merged = mergePushPayloadByFieldTimestamps(incoming, current);
+  const kept = merged.localContinueWatchingByProfile.ivory.map((item) => `${item.mediaType}:${item.id}:${item.season ?? ""}:${item.episode ?? ""}`);
+
+  assert.deepEqual(kept, ["TV:3:4:2", "MOVIE:2::"]);
+  assert.match(merged.dismissedContinueWatchingByProfile.ivory, /movie:1,2000/, "the dismissal itself is kept");
+});
+
+test("a title watched again after it was dismissed comes back", () => {
+  const merged = mergePushPayloadByFieldTimestamps(
+    {
+      localContinueWatchingByProfile: { ivory: [{ id: 1, mediaType: "MOVIE", progress: 10, updatedAtMs: 5000 }] },
+      dismissedContinueWatchingByProfile: { ivory: "movie:1,2000" },
+    },
+    { localContinueWatchingByProfile: { ivory: [{ id: 1, mediaType: "MOVIE", progress: 86, updatedAtMs: 1000 }] } },
+  );
+  assert.deepEqual(merged.localContinueWatchingByProfile.ivory.map((item) => item.progress), [10]);
+});

@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.072] - 2026-12-06
+
+- Backend: **Fertig gesehene Titel blieben in der Cloud-Weiterschauen-Liste stehen.** Wer einen Film zu Ende schaut, entfernt ihn in der App aus seiner Liste und schreibt eine Löschmarke (`dismissedContinueWatchingByProfile`). Der Server führt die Listen der Geräte aber als Vereinigung zusammen (damit z. B. der Web-Player nichts von Android Gelöschtes überschreibt) und hat die Löschmarke nie angewendet, der alte Eintrag blieb also für immer im Snapshot. Die App selbst blendet ihn dank der Löschmarke aus, das Admin-Panel zeigte ihn trotzdem (z. B. „Resident Evil“ bei 86 %, obwohl gesehen). Der Server wendet jetzt dieselbe Regel an wie die App: Ein Eintrag fällt weg, wenn er zu oder nach seiner letzten Änderung gelöscht wurde (genauer Schlüssel wie `movie:1` oder `tv:1:2:3`, oder die ganze Serie `tv:1`). Wird ein Titel danach erneut angeschaut, kommt er zurück. Bereinigt wird beim nächsten Push des Accounts; die Löschmarke selbst bleibt.
+- Backend, Admin-Panel: Die Weiterschauen-Liste im Reiter „Wiedergabe“ blendet gelöschte Einträge schon jetzt aus (auch in noch nicht bereinigten Snapshots) und zeigt jede Serie nur einmal mit ihrer neuesten Folge, wie die App. Vorher standen z. B. vier Folgen derselben Serie untereinander.
 ## [Backend 2.6.071] - 2026-12-06
 
 - Backend, Admin-Panel: Hinweise über dem Seiteninhalt sind jetzt eine eigene Meldungskarte mit Symbol, Titel und Text statt einer einfachen Textzeile (Warnung gelb, Fehler rot, ruhiger Status ohne Rahmen). Auf der IPTV-Seite erscheint „IPTV-Panel nicht eingerichtet“ bzw. „Die Abfrage ist ausgeschaltet“ als Warnung mit dem Knopf „Zugang einrichten“, ein Panel-Fehler als Fehlermeldung.
