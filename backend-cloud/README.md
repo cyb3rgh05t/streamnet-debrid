@@ -161,6 +161,8 @@ only counts in `iptv_panel_samples` (30 days) plus the all-time records in `iptv
 `POST /admin-api/iptv-panel/refresh`, `PUT …/settings`, `POST …/test`, `POST …/clear`.
 
 The **Einstellungen** page also lists the server configuration (`.env`) read-only (`GET /admin-api/settings/overview`): which variables are set, never the secret values, and whether a value can already be changed in the panel.
+
+The TMDB key, the Resend key and the mail sender (`TMDB_API_KEY`, `RESEND_API_KEY`, `EMAIL_FROM`) can be set on the same page (migration `020_server_settings.sql`). A value saved there wins over the .env variable and applies without a restart; without one the .env is used. The keys are encrypted like the IPTV panel key and never returned to the browser. Routes: `GET`/`PUT /admin-api/settings/server`, `POST /admin-api/settings/server/test`.
 For a database-free local UI preview, run `npm run preview:admin` and open
 `http://127.0.0.1:4173/admin`. Sign in with `preview` / `preview1234`.
 The preview uses fake data, does not load `.env`, binds only to loopback, and

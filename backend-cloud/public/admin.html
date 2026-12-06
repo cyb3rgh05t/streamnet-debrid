@@ -6,8 +6,8 @@
     <meta name="robots" content="noindex,nofollow,noarchive" />
     <title>StreamNet Admin</title>
     <link rel="icon" href="/assets/streamnet-icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/admin/admin.css?v=1.0.078" />
-    <script src="/admin/admin.js?v=1.0.078" defer></script>
+    <link rel="stylesheet" href="/admin/admin.css?v=1.0.079" />
+    <script src="/admin/admin.js?v=1.0.079" defer></script>
   </head>
   <body>
     <div id="page-loading"></div>
@@ -2429,6 +2429,50 @@
             </form>
           </section>
 
+          <section class="version-panel settings-panel" aria-labelledby="mail-settings-title">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">E-MAIL</p>
+                <h2 id="mail-settings-title">Passwort-Mails (Resend)</h2>
+              </div>
+            </div>
+            <form id="mail-form" class="iptv-form settings-form" autocomplete="off">
+              <label>Resend-Schlüssel
+                <input id="mail-resend-key" type="password" autocomplete="new-password" spellcheck="false" />
+              </label>
+              <label>Absender
+                <input id="mail-from" type="text" autocomplete="off" spellcheck="false" />
+              </label>
+              <p id="mail-source" class="settings-source" role="status"></p>
+              <div class="maint-actions">
+                <button id="mail-save" class="button primary" type="submit">Speichern</button>
+                <button id="mail-test" class="button secondary" type="button">Schlüssel testen</button>
+                <button id="mail-clear" class="button secondary danger" type="button">Panel-Werte entfernen</button>
+              </div>
+              <p id="mail-form-note" class="dashboard-note" data-keep role="status"></p>
+            </form>
+          </section>
+
+          <section class="version-panel settings-panel" aria-labelledby="tmdb-settings-title">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">TITEL UND POSTER</p>
+                <h2 id="tmdb-settings-title">TMDB</h2>
+              </div>
+            </div>
+            <form id="tmdb-form" class="iptv-form settings-form" autocomplete="off">
+              <label>TMDB-Schlüssel
+                <input id="tmdb-key" type="password" autocomplete="new-password" spellcheck="false" />
+              </label>
+              <p id="tmdb-source" class="settings-source" role="status"></p>
+              <div class="maint-actions">
+                <button id="tmdb-save" class="button primary" type="submit">Speichern</button>
+                <button id="tmdb-test" class="button secondary" type="button">Schlüssel testen</button>
+                <button id="tmdb-clear" class="button secondary danger" type="button">Panel-Wert entfernen</button>
+              </div>
+              <p id="tmdb-form-note" class="dashboard-note" data-keep role="status"></p>
+            </form>
+          </section>
           <section class="version-panel settings-panel" aria-labelledby="settings-links-title">
             <div class="section-heading">
               <div>

@@ -4,6 +4,12 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.070] - 2026-12-06
+
+- Backend, Admin-Panel: **TMDB-Schlüssel, Resend-Schlüssel und E-Mail-Absender lassen sich jetzt in „Einstellungen“ ändern**, ohne die `.env` anzufassen und ohne Neustart. Ein im Panel gespeicherter Wert hat Vorrang vor der `.env`-Variable (`TMDB_API_KEY`, `RESEND_API_KEY`, `EMAIL_FROM`); ohne Panel-Wert gilt die `.env` wie bisher. Die Karten zeigen, woher der Wert kommt („Aus dem Admin-Panel“, „Aus der .env“, „Standardwert“), mit „Schlüssel testen“ (fragt TMDB bzw. Resend, ob der Schlüssel akzeptiert wird) und „Panel-Werte entfernen“ (dann gilt wieder die `.env`).
+- Backend: Die Schlüssel werden wie der IPTV-Zugang verschlüsselt gespeichert (AES-256-GCM, Schlüssel aus `JWT_SECRET`), nie an den Browser geschickt (nur die letzten vier Zeichen), nie geloggt und stehen weder in Fehlermeldungen noch im Audit-Protokoll. Der Absender wird geprüft (`name@domain.de` oder `Name <name@domain.de>`, keine Zeilenumbrüche). Passwort-Mails und die TMDB-Titelsuche der „Zuletzt gesehen“-Listen lesen den Wert bei Bedarf (30 Sekunden zwischengespeichert, nach dem Speichern sofort neu). **Neue Migration `020_server_settings.sql`:** nach dem Update `npm run migrate` ausführen. Neue Routen: `GET` und `PUT /admin-api/settings/server`, `POST /admin-api/settings/server/test`.
+- Backend, Admin-Panel: In der Übersicht der Server-Konfiguration stehen diese drei Werte jetzt als „Im Admin-Panel“ änderbar.
+- Backend, Admin-Panel: Abstände zwischen den Karten der Seiten „IPTV-Panel“ und „Einstellungen“ ergänzt (sie lagen aneinander).
 ## [Backend 2.6.069] - 2026-12-06
 
 - Backend, Admin-Panel: **IPTV-Panel-Seite neu aufgebaut**, mit mehr Akzentfarbe (auch in „Version Stats“ und „Sync Stats“). Neue Karten: „Höchststände“ (Rekord der App und gesamt gleichzeitig mit Datum, dazu die Spitzen der letzten 24 Stunden), „Gerade gesehen“ mit den laufenden **Filmen** und **Serien** (Folgen zählen für ihre Serie, darunter die laufenden Folgen) sowie den Live-Sendern, jeweils mit der Zahl der Zuschauer über die App, und „Womit geschaut wird“ (App-Versionen, andere Programme).

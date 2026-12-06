@@ -401,7 +401,15 @@ const server = createServer(async (request, reply) => {
     if (url.pathname === "/admin-api/info") {
       return json(reply, 200, { version: "2.6.043" });
     }
-    if (url.pathname === "/admin-api/settings/overview") {
+    if (url.pathname.startsWith("/admin-api/settings/server")) {
+      if (url.pathname.endsWith("/test")) return json(reply, 200, { ok: true, message: "TMDB akzeptiert den Schlüssel." });
+      return json(reply, 200, {
+        tmdb: { source: "env", hint: null },
+        resend: { source: "panel", hint: "x7Qa" },
+        emailFrom: { source: "default", value: "StreamNet Cloud <noreply@example.com>" },
+        unreadable: false,
+      });
+    }    if (url.pathname === "/admin-api/settings/overview") {
       const entry = (key, group, label, where, extra = {}) => ({ key, group, label, secret: false, isSet: true, value: null, fallback: null, where, view: null, note: null, ...extra });
       return json(reply, 200, {
         environment: [

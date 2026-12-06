@@ -4733,3 +4733,14 @@ body.is-sorting-active * {
   text-decoration: underline;
   cursor: pointer;
 }
+/* Stacked panels need air between them (the base style has no margin). */
+#iptv-view .version-panel + .version-panel,
+#settings-view .version-panel + .version-panel {
+  margin-top: 18px;
+}
+.settings-source {
+  margin: 0;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+}

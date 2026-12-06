@@ -591,6 +591,7 @@ function formatAuditOperation(operation) {
     maintenance_automatic: "Wartung: Automatik umgeschaltet",
     catalog_iptv_panel_save: "IPTV-Panel: Einstellungen gespeichert",
     catalog_iptv_panel_clear: "IPTV-Panel: Zugang entfernt",
+    catalog_server_settings_save: "Server-Einstellungen gespeichert",
     remove_devices: "Geräte entfernt",
     remove_superseded_devices: "Ersetzte Geräte entfernt",
     remove_offline_devices: "Offline-Geräte entfernt",
@@ -3230,7 +3231,10 @@ function auditSummary(audit) {
       return details.email ? String(details.email) : "";
     case "app_defaults_save":
       return Array.isArray(details.fields) ? details.fields.join(", ") : "";
-    case "catalog_iptv_panel_save": {
+    case "catalog_server_settings_save": {
+      const names = { tmdbApiKey: "TMDB-Schlüssel", resendApiKey: "Resend-Schlüssel", emailFrom: "Absender" };
+      return Object.entries(details).map(([key, value]) => `${names[key] ?? key}${value === "cleared" ? " entfernt" : ""}`).join(", ");
+    }    case "catalog_iptv_panel_save": {
       const changed = [details.urlChanged ? "Adresse" : null, details.accessCodeChanged ? "Zugangscode" : null, details.apiKeyChanged ? "API-Schlüssel" : null].filter(Boolean);
       return [changed.length ? `geändert: ${changed.join(", ")}` : "nichts geändert", details.enabled ? "Abfrage an" : "Abfrage aus"].join(" · ");
     }
@@ -5936,7 +5940,110 @@ async function loadEnvOverview() {
   }
 }
 
-const loadSettings = () => Promise.all([loadIptv(), loadEnvOverview()]);
+// Settings that used to be .env variables: the Resend key with the mail sender, and the TMDB key. Keys are write-only.
+const serverSourceText = { panel: "Aus dem Admin-Panel", env: "Aus der .env", default: "Standardwert", none: "Nicht gesetzt" };
+
+function renderServerSettings(view) {
+  const keyPlaceholder = (entry) =>
+    entry.source === "panel" ? `gespeichert (…${entry.hint ?? "????"}) · leer lassen zum Behalten` : entry.source === "env" ? "aus der .env · hier eintragen zum Überschreiben" : "";
+  byId("mail-resend-key").value = "";
+  byId("mail-resend-key").placeholder = keyPlaceholder(view.resend);
+  const from = byId("mail-from");
+  if (document.activeElement !== from) from.value = view.emailFrom.source === "panel" ? view.emailFrom.value : "";
+  from.placeholder = view.emailFrom.value;
+  byId("mail-source").textContent = `Schlüssel: ${serverSourceText[view.resend.source]} · Absender: ${serverSourceText[view.emailFrom.source]}`;
+  byId("mail-clear").disabled = view.resend.source !== "panel" && view.emailFrom.source !== "panel";
+  byId("tmdb-key").value = "";
+  byId("tmdb-key").placeholder = keyPlaceholder(view.tmdb);
+  byId("tmdb-source").textContent = `Schlüssel: ${serverSourceText[view.tmdb.source]}`;
+  byId("tmdb-clear").disabled = view.tmdb.source !== "panel";
+  const unreadable = view.unreadable ? "Der gespeicherte Schlüssel lässt sich nicht mehr entschlüsseln (JWT_SECRET geändert). Bitte neu eintragen." : "";
+  byId("mail-form-note").textContent = unreadable;
+  byId("tmdb-form-note").textContent = unreadable;
+  if (!byId("mail-form").dataset.tipped) {
+    byId("mail-form").dataset.tipped = "1";
+    const tips = [
+      ["mail-resend-key", "Der API-Schlüssel von resend.com. Ohne ihn werden keine Passwort-Mails verschickt. Er wird verschlüsselt gespeichert und nie wieder angezeigt."],
+      ["mail-from", "Von wem die Mails kommen, z. B. „StreamNet Cloud <noreply@deine-domain.de>“. Die Domain muss bei Resend freigegeben sein. Leer lassen = Wert aus der .env oder der Standardwert."],
+      ["tmdb-key", "Der TMDB-Schlüssel (v3-Key oder v4-Token). Damit zeigen die „Zuletzt gesehen“-Listen Titel und Poster statt nur Zahlen."],
+    ];
+    for (const [id, text] of tips) {
+      const label = byId(id).parentElement;
+      const caption = document.createElement("span");
+      caption.append(label.firstChild, infoTip(text));
+      label.prepend(caption);
+    }
+  }
+}
+
+async function loadServerSettings() {
+  const token = state.token;
+  try {
+    const view = await api("/admin-api/settings/server");
+    if (token !== state.token) return;
+    renderServerSettings(view);
+  } catch (error) {
+    if (token !== state.token) return;
+    byId("mail-source").textContent = `Konnte nicht geladen werden: ${error.message}`;
+  }
+}
+
+async function saveServerSettings(button, body, done) {
+  setButtonBusy(button, true, "Speichern …");
+  try {
+    renderServerSettings(await api("/admin-api/settings/server", { method: "PUT", body: JSON.stringify(body) }));
+    showToast(done);
+  } catch (error) {
+    showApiError(error);
+  } finally {
+    setButtonBusy(button, false);
+  }
+}
+
+async function testServerKey(button, service, apiKey, note) {
+  setButtonBusy(button, true, "Teste …");
+  try {
+    const result = await api("/admin-api/settings/server/test", { method: "POST", body: JSON.stringify({ service, apiKey }) });
+    byId(note).textContent = result.message;
+    showToast(result.message, result.ok ? "success" : "error");
+  } catch (error) {
+    showApiError(error);
+  } finally {
+    setButtonBusy(button, false);
+  }
+}
+
+byId("mail-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  saveServerSettings(byId("mail-save"), { resendApiKey: byId("mail-resend-key").value, emailFrom: byId("mail-from").value }, "E-Mail-Einstellungen gespeichert.");
+});
+byId("mail-test").addEventListener("click", (event) => testServerKey(event.currentTarget, "resend", byId("mail-resend-key").value, "mail-form-note"));
+byId("mail-clear").addEventListener("click", async (event) => {
+  const confirmed = await confirmAction({
+    title: "Werte aus dem Panel entfernen?",
+    eyebrow: "E-MAIL",
+    message: "Schlüssel und Absender werden aus dem Panel gelöscht. Danach gelten wieder die Werte aus der .env (oder der Standardwert).",
+    confirmLabel: "Entfernen",
+    danger: true,
+  });
+  if (confirmed) saveServerSettings(event.currentTarget, { clear: ["resendApiKey", "emailFrom"] }, "Panel-Werte entfernt.");
+});
+byId("tmdb-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  saveServerSettings(byId("tmdb-save"), { tmdbApiKey: byId("tmdb-key").value }, "TMDB-Schlüssel gespeichert.");
+});
+byId("tmdb-test").addEventListener("click", (event) => testServerKey(event.currentTarget, "tmdb", byId("tmdb-key").value, "tmdb-form-note"));
+byId("tmdb-clear").addEventListener("click", async (event) => {
+  const confirmed = await confirmAction({
+    title: "Schlüssel aus dem Panel entfernen?",
+    eyebrow: "TMDB",
+    message: "Der Schlüssel wird aus dem Panel gelöscht. Danach gilt wieder der Wert aus der .env, ohne ihn zeigen die Listen nur Zahlen.",
+    confirmLabel: "Entfernen",
+    danger: true,
+  });
+  if (confirmed) saveServerSettings(event.currentTarget, { clear: ["tmdbApiKey"] }, "Schlüssel entfernt.");
+});
+const loadSettings = () => Promise.all([loadIptv(), loadServerSettings(), loadEnvOverview()]);
 async function loadIptv() {
   const token = state.token;
   try {

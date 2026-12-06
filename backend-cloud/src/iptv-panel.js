@@ -2,7 +2,7 @@
 // from the StreamNet app. Only counts leave this module: no lines, no IP addresses, no user names are kept or stored.
 // The panel address and the two secrets live in iptv_panel_settings; the secrets are encrypted with a key derived from
 // JWT_SECRET and are never returned to the browser, never logged and never part of an error message.
-import crypto from "node:crypto";
+import { decryptSecret, encryptSecret } from "./secret-box.js";
 
 const pageSize = 1000;
 const maxPages = 20;
@@ -10,29 +10,6 @@ const requestTimeoutMs = 15_000;
 const keepSampleDays = 30;
 export const sampleIntervalMs = 60_000;
 const minRefreshGapMs = 5_000;
-
-const secretKey = (jwtKey) =>
-  crypto.createHash("sha256").update(Buffer.concat([Buffer.from("streamnet-iptv-panel:"), Buffer.from(jwtKey)])).digest();
-
-export function encryptSecret(value, jwtKey) {
-  const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv("aes-256-gcm", secretKey(jwtKey), iv);
-  const body = Buffer.concat([cipher.update(String(value), "utf8"), cipher.final()]);
-  return `v1:${Buffer.concat([iv, cipher.getAuthTag(), body]).toString("base64")}`;
-}
-
-/** The plain secret, or null when it is missing or was encrypted with another JWT_SECRET. */
-export function decryptSecret(stored, jwtKey) {
-  if (!stored || !String(stored).startsWith("v1:")) return null;
-  try {
-    const raw = Buffer.from(String(stored).slice(3), "base64");
-    const decipher = crypto.createDecipheriv("aes-256-gcm", secretKey(jwtKey), raw.subarray(0, 12));
-    decipher.setAuthTag(raw.subarray(12, 28));
-    return Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString("utf8");
-  } catch {
-    return null;
-  }
-}
 
 /** "nimbus.example.com", "https://nimbus.example.com/" and friends become "https://nimbus.example.com"; null when unusable. */
 export function normalizePanelUrl(input) {
@@ -49,6 +26,8 @@ export function normalizePanelUrl(input) {
 
 /** Access codes and API keys are pasted by hand; refuse anything that could change the request path. */
 const validSecret = (value) => /^[A-Za-z0-9_-]{4,200}$/.test(value);
+
+export { decryptSecret, encryptSecret };
 
 export class PanelError extends Error {}
 

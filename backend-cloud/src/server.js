@@ -23,7 +23,7 @@ import { deleteAccountData } from "./account-deletion.js";
 import { isValidWatchHistoryIdentity } from "./watch-history.js";
 import { registerAdminRoutes } from "./admin-routes.js";
 import { createIptvPanelService } from "./iptv-panel.js";
-import { createTmdbLookup } from "./tmdb-lookup.js";
+import { createRuntimeSettings } from "./runtime-settings.js";
 import { applyAppSettingValues } from "./admin-snapshots.js";
 import { readAppSettingDefaults } from "./app-setting-defaults.js";
 import { registerPresenceRoutes } from "./presence.js";
@@ -73,13 +73,25 @@ app.addHook("onRequest", async (request, reply) => {
 });
 
 const iptvPanel = createIptvPanelService({ pool, jwtKey, log: app.log });
+const runtimeSettings = createRuntimeSettings({
+  pool,
+  jwtKey,
+  log: app.log,
+  fallback: {
+    tmdbApiKey: config.tmdbApiKey,
+    resendApiKey: config.resendApiKey,
+    emailFrom: config.emailFrom,
+    emailFromSource: process.env.EMAIL_FROM?.trim() ? "env" : "default",
+  },
+});
 registerAdminRoutes(app, {
   pool,
   jwtKey,
   iptvPanel,
+  runtimeSettings,
   publicDirectory,
   databaseUrl: config.databaseUrl,
-  tmdbLookup: createTmdbLookup({ apiKey: config.tmdbApiKey }),
+  tmdbLookup: () => runtimeSettings.tmdbLookup(),
 });
 registerPresenceRoutes(app, { pool, authenticatedAccount });
 
@@ -160,7 +172,9 @@ function escapeHtml(value) {
 }
 
 async function sendPasswordResetEmail(account, token) {
-  if (!config.resendApiKey) {
+  // The panel value wins over the .env variable.
+  const { resendApiKey, emailFrom } = await runtimeSettings.get();
+  if (!resendApiKey.value) {
     const error = new Error("Password reset mail delivery is not configured");
     error.statusCode = 503;
     throw error;
@@ -169,11 +183,11 @@ async function sendPasswordResetEmail(account, token) {
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${config.resendApiKey}`,
+      Authorization: `Bearer ${resendApiKey.value}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      from: config.emailFrom,
+      from: emailFrom.value,
       to: [account.email],
       subject: "StreamNet Cloud password reset",
       text: `StreamNet Cloud password reset / Passwort zurücksetzen

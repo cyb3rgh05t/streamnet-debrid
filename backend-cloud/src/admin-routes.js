@@ -13,6 +13,8 @@ import { registerCatalogConfigRoutes } from "./catalog-config.js";
 import { registerMaintenanceRoutes } from "./admin-maintenance-routes.js";
 import { registerIptvPanelRoutes } from "./admin-iptv-routes.js";
 import { registerSettingsRoutes } from "./admin-settings-routes.js";
+import { registerServerSettingsRoutes } from "./admin-server-settings-routes.js";
+import { createRuntimeSettings } from "./runtime-settings.js";
 import { profileSettingGroups, normalizeAppSettings } from "./profile-settings-catalog.js";
 import { appSettingDefaultsId, readAppSettingDefaults } from "./app-setting-defaults.js";
 import { readSyncHealth } from "./sync-health.js";
@@ -396,7 +398,8 @@ async function mdblistListTitle(slug) {
   return title;
 }
 
-export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLookup = null, databaseUrl = "", maintenanceOptions = {}, iptvPanel = null, iptvFetch = fetch }) {
+export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLookup = null, databaseUrl = "", maintenanceOptions = {}, iptvPanel = null, iptvFetch = fetch, runtimeSettings = null }) {
+  const runtime = runtimeSettings ?? createRuntimeSettings({ pool, jwtKey });
   const globalAccountsQuery = `select a.id as account_id, a.email, a.created_at, s.payload, s.revision, s.updated_at,
       (select max(d.last_seen) from device_presence d where d.account_id = a.id) as last_device_seen_at
     from accounts a left join account_sync_snapshots s on s.account_id = a.id
@@ -689,6 +692,7 @@ export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLo
   });
 
   registerSettingsRoutes(app, { authenticateAdmin: (request) => authenticatedAdmin(request, pool, jwtKey) });
+  registerServerSettingsRoutes(app, { pool, jwtKey, runtime, authenticateAdmin: (request) => authenticatedAdmin(request, pool, jwtKey), fetchImpl: iptvFetch });
   registerIptvPanelRoutes(app, {
     pool,
     jwtKey,
@@ -1297,15 +1301,17 @@ export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLo
     );
     const { movies, series } = recentlyWatched(snapshot.rows[0]?.payload, { profileId, limit });
     let details = new Map();
-    if (tmdbLookup) {
-      details = await tmdbLookup.lookupMany([
+    // A function so the key can be changed in the admin panel without a restart.
+    const lookup = typeof tmdbLookup === "function" ? await tmdbLookup() : tmdbLookup;
+    if (lookup) {
+      details = await lookup.lookupMany([
         ...movies.map((item) => ({ type: "movie", id: item.tmdb_id })),
         ...series.map((item) => ({ type: "tv", id: item.tmdb_id })),
       ]);
     }
     const withDetails = (type) => (item) => ({ ...item, ...(details.get(`${type}:${item.tmdb_id}`) ?? {}) });
     return {
-      tmdb_available: Boolean(tmdbLookup),
+      tmdb_available: Boolean(lookup),
       movies: movies.map(withDetails("movie")),
       series: series.map(withDetails("tv")),
     };
