@@ -15,6 +15,8 @@ import { profileSettingGroups, normalizeAppSettings } from "./profile-settings-c
 import { appSettingDefaultsId, readAppSettingDefaults } from "./app-setting-defaults.js";
 import { readSyncHealth } from "./sync-health.js";
 import { readVersionStatus } from "./version-status.js";
+import { supersededDefaultDays, supersededDeviceCondition } from "./cleanup-conditions.js";
+import { parseCleanupDays } from "./db-cleanup.js";
 import {
   applyAdminSnapshotMutation,
   adminGlobalInventory,
@@ -158,6 +160,8 @@ async function authenticatedAdmin(request, pool, jwtKey) {
     throw error;
   }
 }
+
+const auditCategories = ["account", "global", "config", "maintenance"];
 
 function parseLimit(value, fallback, maximum) {
   const parsed = Number(value);
@@ -1502,7 +1506,7 @@ export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLo
     "/admin-api/accounts/:accountId/devices/offline",
     async (request, reply) => {
       reply.header("Cache-Control", "no-store");
-      await authenticatedAdmin(request, pool, jwtKey);
+      const admin = await authenticatedAdmin(request, pool, jwtKey);
       const accountId = validAccountId(request, reply);
       if (!accountId) return;
       const result = await pool.query(
@@ -1534,6 +1538,10 @@ export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLo
                 ) removed) as removed_devices`,
         [accountId],
       );
+      await logDeviceAction(admin, request, accountId, "remove_offline_devices", {
+        removedDevices: Number(result.rows[0].removed_devices),
+        removedEvents: Number(result.rows[0].removed_events),
+      });
       return { accepted: true, ...result.rows[0] };
     },
   );
@@ -1542,7 +1550,7 @@ export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLo
     "/admin-api/accounts/:accountId/devices/cleanup",
     async (request, reply) => {
       reply.header("Cache-Control", "no-store");
-      await authenticatedAdmin(request, pool, jwtKey);
+      const admin = await authenticatedAdmin(request, pool, jwtKey);
       const accountId = validAccountId(request, reply);
       if (!accountId) return;
       // Only app-start events are cleaned up here. Logins are never revoked: a device keeps exactly one valid login,
@@ -1563,33 +1571,126 @@ export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLo
             and ranked_events.rank > 1`,
         [accountId],
       );
+      await logDeviceAction(admin, request, accountId, "cleanup_device_events", { removedEvents: eventsResult.rowCount });
       return { accepted: true, removed_events: eventsResult.rowCount };
     },
   );
+
+  // Removes the live-status entry of devices and their app-start events. A device that is still in use shows up again
+  // on its next start, so this never logs anyone out and never touches profiles, history or logins.
+  async function removeDevices(accountId, installIds) {
+    const result = await pool.query(
+      `with removed_presence as (
+         delete from device_presence where account_id = $1 and install_id = any($2::text[]) returning install_id
+       ), removed_events as (
+         delete from app_usage_events
+          where account_id = $1 and install_id = any($2::text[]) returning install_id
+       )
+       select (select count(*)::int from removed_events) as removed_events,
+              (select count(*)::int from (
+                select install_id from removed_events union select install_id from removed_presence
+              ) removed) as removed_devices`,
+      [accountId, installIds],
+    );
+    return result.rows[0];
+  }
+
+  // What the protocol keeps about a removal: kind and version of each device, never the full device id.
+  const describeDevices = (rows) =>
+    rows.map((row) => ({ id: String(row.install_id).slice(0, 8), platform: row.platform, deviceType: row.device_type, version: row.app_version }));
+
+  async function logDeviceAction(admin, request, accountId, operation, details) {
+    await pool.query(
+      `insert into admin_audit_logs (
+         id, admin_id, account_id, operation, profile_id, reason,
+         details, revision_before, revision_after, request_ip, user_agent
+       ) values ($1, $2, $3, $4, null, $5, $6::jsonb, 0, 0, $7, $8)`,
+      [
+        crypto.randomUUID(), admin.id, accountId, operation, optionalAuditReason(request.body?.reason),
+        JSON.stringify(details), request.ip || null,
+        String(request.headers["user-agent"] || "").slice(0, 500) || null,
+      ],
+    );
+  }
+
+  // Several devices at once (the selection in the device list).
+  app.post("/admin-api/accounts/:accountId/devices/remove", async (request, reply) => {
+    reply.header("Cache-Control", "no-store");
+    const admin = await authenticatedAdmin(request, pool, jwtKey);
+    const accountId = validAccountId(request, reply);
+    if (!accountId) return;
+    const given = Array.isArray(request.body?.install_ids) ? request.body.install_ids : [];
+    const installIds = [...new Set(given.map(cleanInstallId).filter(Boolean))];
+    if (!installIds.length) return reply.code(400).send({ error: "Bitte mindestens ein Gerät wählen." });
+    if (installIds.length > 200) return reply.code(400).send({ error: "Höchstens 200 Geräte auf einmal." });
+    const described = await pool.query(
+      "select install_id, platform, device_type, app_version from device_presence where account_id = $1 and install_id = any($2::text[])",
+      [accountId, installIds],
+    );
+    const removed = await removeDevices(accountId, installIds);
+    await logDeviceAction(admin, request, accountId, "remove_devices", {
+      devices: describeDevices(described.rows),
+      removedDevices: Number(removed.removed_devices),
+      removedEvents: Number(removed.removed_events),
+    });
+    return { accepted: true, ...removed };
+  });
+
+  // Devices that a newer one of the same kind has replaced (see cleanup-conditions.js). With dry_run only the list.
+  app.post("/admin-api/accounts/:accountId/devices/superseded", async (request, reply) => {
+    reply.header("Cache-Control", "no-store");
+    const admin = await authenticatedAdmin(request, pool, jwtKey);
+    const accountId = validAccountId(request, reply);
+    if (!accountId) return;
+    let days;
+    try {
+      days = parseCleanupDays(request.body?.days, supersededDefaultDays, "Tage");
+    } catch (error) {
+      return reply.code(400).send({ error: error.message });
+    }
+    const candidates = await pool.query(
+      `select d.install_id, d.platform, d.device_type, d.app_version, d.last_seen
+         from device_presence d
+        where d.account_id = $1 and ${supersededDeviceCondition("d", "$2")}
+        order by d.last_seen desc`,
+      [accountId, days],
+    );
+    const devices = candidates.rows.map((row) => ({
+      install_id: row.install_id, platform: row.platform, device_type: row.device_type, app_version: row.app_version, last_seen: row.last_seen,
+    }));
+    if (request.body?.dry_run === true) return { accepted: true, dry_run: true, days, devices };
+    if (!devices.length) return { accepted: true, days, removed_devices: 0, removed_events: 0, devices: [] };
+    const removed = await removeDevices(accountId, devices.map((device) => device.install_id));
+    await logDeviceAction(admin, request, accountId, "remove_superseded_devices", {
+      days,
+      devices: describeDevices(candidates.rows),
+      removedDevices: Number(removed.removed_devices),
+      removedEvents: Number(removed.removed_events),
+    });
+    return { accepted: true, days, ...removed, devices };
+  });
+
   app.delete(
     "/admin-api/accounts/:accountId/devices/:installId",
     async (request, reply) => {
       reply.header("Cache-Control", "no-store");
-      await authenticatedAdmin(request, pool, jwtKey);
+      const admin = await authenticatedAdmin(request, pool, jwtKey);
       const accountId = validAccountId(request, reply);
       if (!accountId) return;
       const installId = cleanInstallId(request.params.installId);
       if (!installId)
         return reply.code(400).send({ error: "Invalid device id" });
-      const result = await pool.query(
-        `with removed_presence as (
-           delete from device_presence where account_id = $1 and install_id = $2 returning install_id
-         ), removed_events as (
-         delete from app_usage_events
-          where account_id = $1 and install_id = $2 returning install_id
-         )
-         select (select count(*)::int from removed_events) as removed_events,
-                (select count(*)::int from (
-                  select install_id from removed_events union select install_id from removed_presence
-                ) removed) as removed_devices`,
+      const described = await pool.query(
+        "select install_id, platform, device_type, app_version from device_presence where account_id = $1 and install_id = $2",
         [accountId, installId],
       );
-      return { accepted: true, ...result.rows[0] };
+      const removed = await removeDevices(accountId, [installId]);
+      await logDeviceAction(admin, request, accountId, "remove_devices", {
+        devices: described.rows.length ? describeDevices(described.rows) : [{ id: installId.slice(0, 8) }],
+        removedDevices: Number(removed.removed_devices),
+        removedEvents: Number(removed.removed_events),
+      });
+      return { accepted: true, ...removed };
     },
   );
 
@@ -1645,22 +1746,53 @@ export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLo
     }
   });
 
+  // The protocol, optionally narrowed to one account, a kind of entry and a search text. A global action writes one row
+  // per account it reached (same batchId); those are folded into one entry that says how many accounts it touched.
   app.get("/admin-api/audits", async (request, reply) => {
     reply.header("Cache-Control", "no-store");
     await authenticatedAdmin(request, pool, jwtKey);
     const limit = parseLimit(request.query?.limit, 50, 100);
     const offset = parseOffset(request.query?.offset);
     const accountId = String(request.query?.account_id || "").trim();
+    const category = String(request.query?.category || "").trim();
+    if (category && !auditCategories.includes(category)) return reply.code(400).send({ error: "Unbekannte Kategorie" });
+    const search = String(request.query?.q || "").trim().slice(0, 100);
+    const filter = `
+      where ($1 = '' or audit.account_id::text = $1)
+        and ($2 = '' or case $2
+              when 'maintenance' then audit.operation like 'maintenance\\_%'
+              when 'global' then audit.operation like 'global\\_%'
+              when 'config' then (audit.operation like 'catalog\\_%' or audit.operation in ('app_defaults_save', 'set_app_settings'))
+              else not (audit.operation like 'maintenance\\_%' or audit.operation like 'global\\_%' or audit.operation like 'catalog\\_%'
+                        or audit.operation in ('app_defaults_save', 'set_app_settings'))
+            end)
+        and ($3 = '' or strpos(lower(coalesce(accounts.email, '') || ' ' || admins.email || ' ' || coalesce(audit.reason, '') || ' ' || audit.operation), lower($3)) > 0)`;
+    const base = `
+      select audit.id, audit.operation, audit.profile_id, audit.reason, audit.details,
+             audit.revision_before, audit.revision_after, audit.created_at, audit.account_id,
+             accounts.email as account_email, admins.email as admin_email,
+             coalesce(audit.details->>'batchId', audit.id::text) as group_key
+        from admin_audit_logs audit
+        join admin_accounts admins on admins.id = audit.admin_id
+        left join accounts on accounts.id = audit.account_id
+        ${filter}`;
     const [result, count] = await Promise.all([
       pool.query(
-        `select audit.id, audit.operation, audit.profile_id, audit.reason,
+        `with base as (${base}),
+              grouped as (
+                select distinct on (group_key) base.*, count(*) over (partition by group_key)::int as group_count
+                  from base
+                 order by group_key, created_at desc, id desc
+              ),
+              page as (
+                select * from grouped order by created_at desc, id desc limit $4 offset $5
+              )
+         select audit.id, audit.operation, audit.profile_id, audit.reason,
                 audit.details, audit.revision_before, audit.revision_after,
-                audit.created_at, audit.account_id, accounts.email as account_email,
-                admins.email as admin_email,
+                audit.created_at, audit.account_id, audit.account_email,
+                audit.admin_email, audit.group_count,
                 profile.name as profile_name
-           from admin_audit_logs audit
-           join admin_accounts admins on admins.id = audit.admin_id
-           left join accounts on accounts.id = audit.account_id
+           from page audit
            left join account_sync_snapshots snapshots on snapshots.account_id = audit.account_id
            left join lateral (
              select item->>'name' as name
@@ -1671,16 +1803,12 @@ export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLo
               where item->>'id' = audit.profile_id
               limit 1
            ) profile on true
-          where ($1 = '' or audit.account_id::text = $1)
-          order by audit.created_at desc
-          limit $2 offset $3`,
-        [accountId, limit, offset],
+          order by audit.created_at desc, audit.id desc`,
+        [accountId, category, search, limit, offset],
       ),
       pool.query(
-        `select count(*)::int as total
-           from admin_audit_logs audit
-          where ($1 = '' or audit.account_id::text = $1)`,
-        [accountId],
+        `with base as (${base}) select count(distinct group_key)::int as total from base`,
+        [accountId, category, search],
       ),
     ]);
     return {
@@ -1688,13 +1816,13 @@ export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLo
         ...row,
         revision_before: Number(row.revision_before),
         revision_after: Number(row.revision_after),
+        group_count: Number(row.group_count || 1),
       })),
       total: Number(count.rows[0].total),
       limit,
       offset,
     };
   });
-
   app.delete("/admin-api/audits", async (request, reply) => {
     reply.header("Cache-Control", "no-store");
     await authenticatedAdmin(request, pool, jwtKey);

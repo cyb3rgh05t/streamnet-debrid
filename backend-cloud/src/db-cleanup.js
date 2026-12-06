@@ -140,7 +140,7 @@ async function cleanOrphans(client, { actor, params }) {
   const options = { minAgeDays: params.orphanDays, now: Date.now() };
   const candidates = rows.filter((row) => orphanProfileData(row.payload, options).length > 0);
   const kept = rows.reduce((sum, row) => sum + orphanProfileData(row.payload).length - orphanProfileData(row.payload, options).length, 0);
-  const keptNote = kept ? [`${number(kept)} Profile bleiben unberührt: nicht ${params.orphanDays} Tage gelöscht oder ohne Löschmarkierung.`] : [];
+  const keptNote = kept ? [`${number(kept)} ${kept === 1 ? "Profil bleibt" : "Profile bleiben"} unberührt: nicht ${params.orphanDays} Tage gelöscht oder ohne Löschmarkierung.`] : [];
   if (!candidates.length) return { facts: [], notes: ["Keine verwaisten Profildaten, die alt genug sind.", ...keptNote] };
   const adminId = actor.adminId ?? (await firstAdminId(client));
   const profiles = new Set();

@@ -4367,3 +4367,129 @@ body.is-sorting-active * {
 .auto-steps .maintenance-step-description {
   display: block;
 }
+/* Audit log: filter bar, readable rows and the opened details. */
+.audit-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.audit-categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.audit-categories .button[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.audit-search {
+  flex: 1 1 260px;
+  max-width: 380px;
+  min-height: 38px;
+  padding: 0 12px;
+  color: var(--text);
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.audit-search:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.audit-table td {
+  vertical-align: top;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.audit-table td:first-child {
+  white-space: nowrap;
+}
+.audit-row {
+  cursor: pointer;
+}
+.audit-row:hover td {
+  background: rgba(255, 255, 255, 0.03);
+}
+.audit-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.audit-action-cell {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  min-width: 180px;
+}
+.audit-action-cell .count-badge {
+  justify-self: start;
+}
+.audit-action {
+  font-size: 13px;
+}
+.audit-sub {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.audit-detail td {
+  padding: 4px 16px 16px;
+  background: var(--surface);
+}
+.audit-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 16px;
+  margin: 0 0 10px;
+  font-size: 12px;
+}
+.audit-facts dt {
+  color: var(--accent);
+}
+.audit-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.audit-raw {
+  max-height: 240px;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  color: var(--muted);
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  line-height: 1.5;
+}
+#version-stats-view .version-panel + .version-panel {
+  margin-top: 18px;
+}
+/* Device list of an account: selection and actions. */
+.device-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 14px;
+}
+.device-select-cell {
+  width: 36px;
+  padding-right: 0;
+}
+.device-select-cell input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.device-remove-button {
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: 12px;
+  white-space: nowrap;
+}

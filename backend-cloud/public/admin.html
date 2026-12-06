@@ -6,8 +6,8 @@
     <meta name="robots" content="noindex,nofollow,noarchive" />
     <title>StreamNet Admin</title>
     <link rel="icon" href="/assets/streamnet-icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/admin/admin.css?v=1.0.074" />
-    <script src="/admin/admin.js?v=1.0.074" defer></script>
+    <link rel="stylesheet" href="/admin/admin.css?v=1.0.076" />
+    <script src="/admin/admin.js?v=1.0.076" defer></script>
   </head>
   <body>
     <div id="page-loading"></div>
@@ -1696,6 +1696,10 @@
             angemeldete Geräte, sobald eine aktualisierte App einen Heartbeat
             sendet.
           </p>
+          <div id="account-device-actions" class="device-actions hidden">
+            <button id="account-devices-remove-selected" class="button danger" type="button" disabled>Ausgewählte entfernen</button>
+            <button id="account-devices-remove-superseded" class="button secondary" type="button">Ersetzte Geräte entfernen</button>
+          </div>
           <div class="device-history-actions">
             <button
               id="account-devices-toggle"
@@ -1711,12 +1715,14 @@
             <table>
               <thead>
                 <tr>
+                  <th class="device-select-cell"><input id="account-devices-select-all" type="checkbox" aria-label="Alle sichtbaren Geräte auswählen" /></th>
                   <th>Status</th>
                   <th>Gerät</th>
                   <th>Profil</th>
                   <th>App</th>
                   <th>Letztes Event</th>
                   <th>Zuletzt gesehen</th>
+                  <th></th>
                 </tr>
               </thead>
               <tbody id="account-devices-body"></tbody>
@@ -2269,14 +2275,14 @@
               </div>
             </div>
             <div id="account-audits" class="table-wrap hidden">
-              <table>
+              <table class="audit-table">
                 <thead>
                   <tr>
                     <th>Zeit</th>
-                    <th>Operation</th>
+                    <th>Aktion</th>
                     <th>Profil</th>
+                    <th>Details</th>
                     <th>Revision</th>
-                    <th>Grund</th>
                   </tr>
                 </thead>
                 <tbody id="account-audits-body"></tbody>
@@ -2303,16 +2309,26 @@
               Protokoll leeren
             </button>
           </div>
+          <div class="audit-toolbar">
+            <div id="audits-categories" class="audit-categories" role="group" aria-label="Art der Einträge">
+              <button type="button" class="button secondary" data-audit-category="" aria-pressed="true">Alle</button>
+              <button type="button" class="button secondary" data-audit-category="account" aria-pressed="false">Account</button>
+              <button type="button" class="button secondary" data-audit-category="global" aria-pressed="false">Global</button>
+              <button type="button" class="button secondary" data-audit-category="config" aria-pressed="false">Konfiguration</button>
+              <button type="button" class="button secondary" data-audit-category="maintenance" aria-pressed="false">Wartung</button>
+            </div>
+            <input id="audits-search" class="audit-search" type="search" placeholder="Suchen: Account, Admin, Aktion, Grund" aria-label="Protokoll durchsuchen" maxlength="100" />
+          </div>
+          <p id="audits-note" class="dashboard-note">Eine Aktion für alle Accounts (Kategorie „Global“) steht hier als ein Eintrag mit der Zahl der betroffenen Accounts, nicht einmal je Account. Ein Klick auf eine Zeile zeigt die Einzelheiten. Die Revision steht nur bei Änderungen an Cloud-Daten eines Accounts.</p>
           <div class="table-wrap">
-            <table>
+            <table class="audit-table">
               <thead>
                 <tr>
                   <th>Zeit</th>
-                  <th>Account</th>
-                  <th>Operation</th>
-                  <th>Profil</th>
+                  <th>Aktion</th>
+                  <th>Betrifft</th>
+                  <th>Details</th>
                   <th>Revision</th>
-                  <th>Grund</th>
                 </tr>
               </thead>
               <tbody id="audits-body"></tbody>

@@ -5,7 +5,7 @@ const state = {
   pendingRequests: 0,
   accounts: { limit: 10, offset: 0, total: 0 },
   onlineOnly: false,
-  audits: { limit: 10, offset: 0, total: 0 },
+  audits: { limit: 25, offset: 0, total: 0, category: "", q: "" },
   accountAudits: { limit: 10, offset: 0, total: 0 },
   history: { profile: "", limit: 12, continueOffset: 0 },
   global: null,
@@ -589,6 +589,10 @@ function formatAuditOperation(operation) {
     maintenance_vacuum: "Wartung: VACUUM",
     maintenance_backup: "Wartung: Backup heruntergeladen",
     maintenance_automatic: "Wartung: Automatik umgeschaltet",
+    remove_devices: "Geräte entfernt",
+    remove_superseded_devices: "Ersetzte Geräte entfernt",
+    remove_offline_devices: "Offline-Geräte entfernt",
+    cleanup_device_events: "Alte Geräte-Ereignisse bereinigt",
   };
   const global = typeof operation === "string" && operation.startsWith("global_");
   const key = global ? operation.slice(7) : operation;
@@ -1829,8 +1833,51 @@ function liveDeviceEntries(devices) {
   return devices.filter(device => device.kind !== "session" && device.event_name === "heartbeat");
 }
 
+// The devices ticked in the list of the open account. The list is redrawn every 15 seconds, so the choice is kept here.
+const deviceSelection = { accountId: null, ids: new Set() };
+
+function updateDeviceSelectionUi() {
+  const count = deviceSelection.ids.size;
+  const button = byId("account-devices-remove-selected");
+  button.disabled = count === 0;
+  button.textContent = count ? `Ausgewählte entfernen (${count})` : "Ausgewählte entfernen";
+  const boxes = [...byId("account-devices-body").querySelectorAll("input[data-install-id]")].filter((box) => !box.closest("tr").classList.contains("hidden"));
+  const all = byId("account-devices-select-all");
+  all.checked = boxes.length > 0 && boxes.every((box) => box.checked);
+  all.indeterminate = !all.checked && boxes.some((box) => box.checked);
+}
+
+async function removeDevicesWithConfirmation({ title, message, confirmLabel, button, request, successText }) {
+  const confirmed = await confirmDeletion({ title, message, confirmLabel });
+  if (!confirmed) return;
+  setButtonBusy(button, true, "Wird entfernt…");
+  try {
+    const result = await request();
+    showToast(successText(result));
+    deviceSelection.ids.clear();
+    await openAccount(state.selectedAccount.account.id);
+  } catch (error) {
+    showToast(error.message, "error");
+  } finally {
+    setButtonBusy(button, false);
+  }
+}
+
+function describeDeviceForDialog(device) {
+  return `${deviceTypeLabels[device.device_type] || device.device_type || "Gerät"} ${device.app_version || "ohne Version"} (zuletzt ${formatDate(device.last_seen)})`;
+}
+
 function renderDeviceBadges(devices, preserveExpansion = false, web = null) {
   const liveDevices = liveDeviceEntries(devices);
+  const accountId = state.selectedAccount?.account?.id ?? null;
+  if (deviceSelection.accountId !== accountId) {
+    deviceSelection.accountId = accountId;
+    deviceSelection.ids.clear();
+  }
+  // Devices that are gone from the list lose their tick.
+  const present = new Set(liveDevices.map((device) => device.install_id));
+  for (const id of [...deviceSelection.ids]) if (!present.has(id)) deviceSelection.ids.delete(id);
+  byId("account-device-actions").classList.toggle("hidden", liveDevices.length === 0);
   const webLine = byId("account-web-summary");
   webLine.classList.toggle("hidden", !web?.profiles);
   webLine.textContent = web?.profiles
@@ -1859,6 +1906,7 @@ function renderDeviceBadges(devices, preserveExpansion = false, web = null) {
     toggle.setAttribute("aria-expanded", String(expanded));
     toggle.textContent = expanded ? "Ältere Einträge ausblenden" : `Ältere Einträge anzeigen (${olderCount})`;
     body.querySelectorAll("[data-older-device]").forEach(row => row.classList.toggle("hidden", !expanded));
+    updateDeviceSelectionUi();
   };
   for (const { device, older } of entries) {
     const row = document.createElement("tr");
@@ -1903,17 +1951,103 @@ function renderDeviceBadges(devices, preserveExpansion = false, web = null) {
     const eventBadge = badgeNode(formatDeviceEvent(device.event_name));
     eventBadge.classList.add("device-event-badge");
     eventCell.append(eventBadge);
+    const selectCell = document.createElement("td");
+    selectCell.className = "device-select-cell";
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.dataset.installId = device.install_id;
+    box.checked = deviceSelection.ids.has(device.install_id);
+    box.setAttribute("aria-label", `Gerät auswählen: ${deviceTypeLabels[device.device_type] || device.device_type || "Gerät"} ${device.app_version || ""}`.trim());
+    box.addEventListener("change", () => {
+      if (box.checked) deviceSelection.ids.add(device.install_id);
+      else deviceSelection.ids.delete(device.install_id);
+      updateDeviceSelectionUi();
+    });
+    selectCell.append(box);
+    const actionCell = document.createElement("td");
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "button secondary device-remove-button";
+    remove.textContent = "Entfernen";
+    remove.addEventListener("click", () => {
+      removeDevicesWithConfirmation({
+        title: "Gerät entfernen",
+        message: `${describeDeviceForDialog(device)} wird aus der Geräteliste gelöscht, samt seiner Start-Ereignisse. Logins, Profile und Verlauf bleiben. Läuft das Gerät noch, erscheint es beim nächsten Start der App wieder.`,
+        confirmLabel: "Gerät entfernen",
+        button: remove,
+        request: () => api(`/admin-api/accounts/${encodeURIComponent(accountId)}/devices/${encodeURIComponent(device.install_id)}`, { method: "DELETE" }),
+        successText: () => "Gerät entfernt.",
+      });
+    });
+    actionCell.append(remove);
     row.append(
+      selectCell,
       statusCell,
       deviceCell,
       profileCell,
       appCell,
       eventCell,
       textCell(formatDate(device.last_seen)),
+      actionCell,
     );
     body.append(row);
   }
+  updateDeviceSelectionUi();
 }
+
+byId("account-devices-select-all").addEventListener("change", (event) => {
+  byId("account-devices-body").querySelectorAll("input[data-install-id]").forEach((box) => {
+    if (box.closest("tr").classList.contains("hidden")) return;
+    box.checked = event.target.checked;
+    if (box.checked) deviceSelection.ids.add(box.dataset.installId);
+    else deviceSelection.ids.delete(box.dataset.installId);
+  });
+  updateDeviceSelectionUi();
+});
+
+byId("account-devices-remove-selected").addEventListener("click", (event) => {
+  const ids = [...deviceSelection.ids];
+  if (!ids.length) return;
+  const accountId = state.selectedAccount.account.id;
+  removeDevicesWithConfirmation({
+    title: "Ausgewählte Geräte entfernen",
+    message: `${ids.length} ${ids.length === 1 ? "Gerät wird" : "Geräte werden"} aus der Geräteliste gelöscht, samt der Start-Ereignisse. Logins, Profile und Verlauf bleiben. Läuft ein Gerät noch, erscheint es beim nächsten Start der App wieder.`,
+    confirmLabel: "Entfernen",
+    button: event.currentTarget,
+    request: () => api(`/admin-api/accounts/${encodeURIComponent(accountId)}/devices/remove`, { method: "POST", body: JSON.stringify({ install_ids: ids }) }),
+    successText: (result) => `${result.removed_devices ?? ids.length} ${result.removed_devices === 1 ? "Gerät" : "Geräte"} entfernt.`,
+  });
+});
+
+byId("account-devices-remove-superseded").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  const accountId = state.selectedAccount.account.id;
+  const url = `/admin-api/accounts/${encodeURIComponent(accountId)}/devices/superseded`;
+  setButtonBusy(button, true, "Wird geprüft…");
+  let preview;
+  try {
+    preview = await api(url, { method: "POST", body: JSON.stringify({ dry_run: true }) });
+  } catch (error) {
+    showToast(error.message, "error");
+    return;
+  } finally {
+    setButtonBusy(button, false);
+  }
+  if (!preview.devices.length) {
+    showToast("Keine ersetzten Geräte gefunden.");
+    return;
+  }
+  removeDevicesWithConfirmation({
+    title: "Ersetzte Geräte entfernen",
+    message:
+      `Es wird ${preview.devices.length === 1 ? "1 Gerät" : `${preview.devices.length} Geräte`} entfernt, das sich seit ${preview.days} Tagen nicht gemeldet hat, obwohl ein neueres Gerät derselben Art aktiv ist: ` +
+      `${preview.devices.map(describeDeviceForDialog).join("; ")}. Läuft eines davon noch, erscheint es beim nächsten Start der App wieder.`,
+    confirmLabel: "Ersetzte entfernen",
+    button,
+    request: () => api(url, { method: "POST", body: JSON.stringify({}) }),
+    successText: (result) => `${result.removed_devices ?? 0} ersetzte Geräte entfernt.`,
+  });
+});
 
 let presenceRefreshPending = false;
 let presenceRefreshFailed = false;
@@ -3038,22 +3172,177 @@ function auditAccountLabel(audit, removedLabel) {
   return audit.admin_email ? `Admin: ${audit.admin_email}` : "Ohne Account";
 }
 
+const auditKinds = {
+  account: ["Account", "is-accent"],
+  global: ["Global", "is-violet"],
+  config: ["Konfiguration", "is-info"],
+  maintenance: ["Wartung", "is-ok"],
+};
+const auditDestructive = new Set(["delete_account", "revoke_sessions", "delete_profile", "clear_addons", "clear_playlists", "cleanup_orphan_profiles", "delete_addon", "delete_playlist", "delete_catalog"]);
+
+function auditKind(operation) {
+  if (operation.startsWith("maintenance_")) return "maintenance";
+  if (operation.startsWith("global_")) return "global";
+  if (operation.startsWith("catalog_") || ["app_defaults_save", "set_app_settings"].includes(operation)) return "config";
+  return "account";
+}
+
+const auditNumberLabels = {
+  rows: "Reihen", covers: "Cover", extras: "Zusätze", hidden: "ausgeblendet", newRows: "neue Reihen", sources: "Quellen",
+  movie: "Filme", series: "Serien", timeline: "Zeitleiste",
+};
+
+// A readable one-line summary of what an entry did, built from its details. Unknown shapes fall back to the plain values.
+function auditSummary(audit) {
+  const details = audit.details && typeof audit.details === "object" ? audit.details : {};
+  const operation = audit.operation.replace(/^global_/, "");
+  const global = audit.operation.startsWith("global_");
+  const named = details.itemName || details.itemId || details.targetId;
+  if (audit.operation.startsWith("maintenance_")) return maintenanceRunSummary({ operation: audit.operation, details });
+  switch (operation) {
+    case "set_profile_field":
+    case "set_account_setting":
+      return details.field ? `Einstellung ${details.field}` : "";
+    case "upsert_addon": case "add_addon": case "edit_addon": case "delete_addon":
+    case "upsert_playlist": case "add_playlist": case "edit_playlist": case "delete_playlist":
+      return named ? String(named) : "";
+    case "change_streamnet_host": case "change_xtream_host":
+      return [details.targetId && global ? details.targetId : "", details.host ? `→ ${details.host}` : ""].filter(Boolean).join(" ");
+    case "clear_streamnet_host_override":
+      return global && details.targetId ? String(details.targetId) : "";
+    case "remove_devices": case "remove_superseded_devices": {
+      const list = Array.isArray(details.devices) ? details.devices.map((device) => `${deviceTypeLabels[device.deviceType] || device.deviceType || "Gerät"} ${device.version || ""}`.trim()) : [];
+      return [list.join(", "), details.removedEvents ? `${details.removedEvents} Ereignisse` : ""].filter(Boolean).join(" · ");
+    }
+    case "remove_offline_devices":
+      return `${details.removedDevices ?? 0} Geräte, ${details.removedEvents ?? 0} Ereignisse`;
+    case "cleanup_device_events":
+      return `${details.removedEvents ?? 0} Ereignisse`;
+    case "cleanup_orphan_profiles":
+      return `${details.orphanProfiles ?? "?"} Profil${details.orphanProfiles === 1 ? "" : "e"}, ${details.entries ?? "?"} Einträge entfernt`;
+    case "delete_account":
+      return details.email ? String(details.email) : "";
+    case "app_defaults_save":
+      return Array.isArray(details.fields) ? details.fields.join(", ") : "";
+    case "catalog_franchise_save": case "catalog_franchise_reset": case "catalog_franchise_delete":
+      return details.franchiseId ? String(details.franchiseId) : "";
+    case "catalog_overrides_save": {
+      const counts = {};
+      for (const [key, value] of Object.entries(details)) if (typeof value === "number" && value > 0) counts[key] = value;
+      return Object.entries(counts).map(([key, value]) => `${value} ${auditNumberLabels[key] ?? key}`).join(", ");
+    }
+    default:
+      break;
+  }
+  if (global && named) return String(named);
+  return Object.entries(details)
+    .filter(([key, value]) => key !== "batchId" && ["string", "number", "boolean"].includes(typeof value))
+    .slice(0, 3)
+    .map(([key, value]) => `${key}: ${value}`)
+    .join(" · ");
+}
+
+function auditActionCell(audit) {
+  const cell = document.createElement("td");
+  const kind = auditKind(audit.operation);
+  const [kindLabel, kindClass] = auditKinds[kind];
+  const badge = document.createElement("span");
+  badge.className = `count-badge ${auditDestructive.has(audit.operation.replace(/^global_/, "")) ? "is-danger" : kindClass}`;
+  badge.textContent = kindLabel;
+  const title = document.createElement("strong");
+  title.className = "audit-action";
+  title.textContent = formatAuditOperation(audit.operation).replace(/^(Global|Wartung): /, "");
+  const by = document.createElement("small");
+  by.className = "audit-sub";
+  by.textContent = audit.admin_email ? `von ${audit.admin_email}` : "";
+  const stack = document.createElement("div");
+  stack.className = "audit-action-cell";
+  stack.append(badge, title, by);
+  cell.append(stack);
+  return cell;
+}
+
+function auditTarget(audit) {
+  if (audit.group_count > 1) return `${audit.group_count.toLocaleString("de-DE")} Accounts`;
+  // Entries without an account (maintenance, configuration) name the admin in their action cell already.
+  return audit.account_email || (audit.account_id ? "Gelöschter Account" : "");
+}
+
+function auditProfile(audit) {
+  return audit.profile_name || (audit.profile_id ? `Entferntes Profil · ${audit.profile_id}` : "");
+}
+
+function auditDetailsCell(audit) {
+  const cell = document.createElement("td");
+  const summary = document.createElement("span");
+  summary.textContent = auditSummary(audit) || "—";
+  cell.append(summary);
+  // The reason only says something when an admin typed one or the action names it (VACUUM FULL ...).
+  if (audit.reason && audit.reason !== "Ohne Kommentar" && audit.reason !== "Wartungsseite") {
+    const reason = document.createElement("small");
+    reason.className = "audit-sub";
+    reason.textContent = audit.reason;
+    cell.append(reason);
+  }
+  return cell;
+}
+
+function auditRevisionText(audit) {
+  return audit.revision_before === audit.revision_after ? "—" : `${audit.revision_before} → ${audit.revision_after}`;
+}
+
+// One row per entry; a click opens a second row with everything that was logged for it.
 function renderAuditRows(body, audits, includeAccount) {
   body.replaceChildren();
+  const columns = 5;
   for (const audit of audits) {
     const row = document.createElement("tr");
-    const cells = [
-      formatDate(audit.created_at),
-      ...(includeAccount
-        ? [auditAccountLabel(audit, audit.account_id || "Gelöscht")]
-        : []),
-      formatAuditOperation(audit.operation),
-      audit.profile_name || (audit.profile_id ? `Unbekanntes / entferntes Profil · ${audit.profile_id}` : "—"),
-      `${audit.revision_before} → ${audit.revision_after}`,
-      audit.reason,
+    row.className = "audit-row";
+    row.tabIndex = 0;
+    row.setAttribute("aria-expanded", "false");
+    row.append(
+      textCell(formatDate(audit.created_at)),
+      auditActionCell(audit),
+      textCell((includeAccount ? [auditTarget(audit), auditProfile(audit)].filter(Boolean).join(" · ") : auditProfile(audit)) || "—"),
+      auditDetailsCell(audit),
+      textCell(auditRevisionText(audit)),
+    );
+    const detail = document.createElement("tr");
+    detail.className = "audit-detail hidden";
+    const cell = document.createElement("td");
+    cell.colSpan = columns;
+    const facts = [
+      ["Operation", audit.operation],
+      ["Admin", audit.admin_email || "—"],
+      ["Grund", audit.reason || "—"],
+      ...(audit.group_count > 1 ? [["Betroffene Accounts", String(audit.group_count)]] : []),
     ];
-    row.append(...cells.map((value) => textCell(value)));
-    body.append(row);
+    const list = document.createElement("dl");
+    list.className = "audit-facts";
+    for (const [label, value] of facts) {
+      const term = document.createElement("dt");
+      term.textContent = label;
+      const description = document.createElement("dd");
+      description.textContent = value;
+      list.append(term, description);
+    }
+    const raw = document.createElement("pre");
+    raw.className = "audit-raw";
+    raw.textContent = JSON.stringify(audit.details ?? {}, null, 2);
+    cell.append(list, raw);
+    detail.append(cell);
+    const toggle = () => {
+      const open = detail.classList.toggle("hidden") === false;
+      row.setAttribute("aria-expanded", String(open));
+    };
+    row.addEventListener("click", toggle);
+    row.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        toggle();
+      }
+    });
+    body.append(row, detail);
   }
 }
 
@@ -3083,14 +3372,16 @@ async function loadAccountAudits(accountId) {
 }
 
 async function loadAudits() {
-  const result = await api(
-    `/admin-api/audits?limit=${state.audits.limit}&offset=${state.audits.offset}`,
-  );
+  const query = new URLSearchParams({ limit: state.audits.limit, offset: state.audits.offset });
+  if (state.audits.category) query.set("category", state.audits.category);
+  if (state.audits.q) query.set("q", state.audits.q);
+  const result = await api(`/admin-api/audits?${query}`);
   state.audits.total = result.total;
   state.audits.limit = result.limit;
   state.audits.offset = result.offset;
   const body = byId("audits-body");
   byId("audits-empty").classList.toggle("hidden", result.audits.length !== 0);
+  byId("audits-empty").textContent = state.audits.category || state.audits.q ? "Keine Einträge für diese Auswahl." : "Noch keine Änderungen protokolliert.";
   renderAuditRows(body, result.audits, true);
   renderPagination("audits-pagination", state.audits, (offset) => {
     state.audits.offset = offset;
@@ -5058,7 +5349,8 @@ function maintenanceRunSummary(run) {
   }
   if (run.operation === "maintenance_backup") return formatBytes(details.sizeBytes);
   if (run.operation === "maintenance_automatic") {
-    const kinds = Object.fromEntries((maintenanceState.data?.automatic?.kinds ?? []).map((kind) => [kind.key, kind.label]));
+    const kinds = { sessions: "Tote Logins", pairing: "Einmal-Codes", devices: "Stille Geräte", superseded: "Ersetzte Geräte", events: "Start-Ereignisse",
+      ...Object.fromEntries((maintenanceState.data?.automatic?.kinds ?? []).map((kind) => [kind.key, kind.label])) };
     const active = Object.entries(details.steps ?? {}).filter(([, setting]) => setting.on).map(([key, setting]) => `${kinds[key] ?? key}${setting.days ? ` (${setting.days} Tage)` : ""}`);
     return `${details.enabled ? "An" : "Aus"}${active.length ? ` · ${active.join(", ")}` : ""}`;
   }
@@ -5071,7 +5363,8 @@ function maintenanceRunSummary(run) {
     orphans: (counts) => counts.accounts,
     accounts: (counts) => counts.deleted,
   };
-  const labels = Object.fromEntries((maintenanceState.data?.steps ?? []).map((step) => [step.key, step.label]));
+  const labels = { sessions: "Tote Logins", pairing: "Einmal-Codes", devices: "Stille Geräte", superseded: "Ersetzte Geräte", events: "Start-Ereignisse", orphans: "Verwaiste Profildaten", accounts: "Accounts gelöscht",
+    ...Object.fromEntries((maintenanceState.data?.steps ?? []).map((step) => [step.key, step.label])) };
   return Object.entries(details.results ?? {})
     .map(([key, counts]) => (counts.error ? `${labels[key] ?? key}: Fehler` : `${labels[key] ?? key}: ${Number(primary[key]?.(counts) ?? 0).toLocaleString("de-DE")}`))
     .join(" · ") || "—";
@@ -5752,6 +6045,23 @@ byId("payload-edit-form").addEventListener("submit", async (event) => {
   } finally {
     setButtonBusy(submitButton, false);
   }
+});
+document.querySelectorAll("[data-audit-category]").forEach((button) => {
+  button.addEventListener("click", () => {
+    state.audits.category = button.dataset.auditCategory;
+    state.audits.offset = 0;
+    document.querySelectorAll("[data-audit-category]").forEach((other) => other.setAttribute("aria-pressed", String(other === button)));
+    loadAudits().catch((error) => showToast(error.message, "error"));
+  });
+});
+let auditSearchTimer = null;
+byId("audits-search").addEventListener("input", (event) => {
+  clearTimeout(auditSearchTimer);
+  auditSearchTimer = setTimeout(() => {
+    state.audits.q = event.target.value.trim();
+    state.audits.offset = 0;
+    loadAudits().catch((error) => showToast(error.message, "error"));
+  }, 300);
 });
 byId("clear-audits-button").addEventListener("click", async (event) => {
   const button = event.currentTarget;

@@ -861,11 +861,32 @@ const server = createServer(async (request, reply) => {
       });
     }
     if (url.pathname === "/admin-api/audits") {
+      const ago = (hours) => new Date(Date.now() - hours * 3_600_000).toISOString();
+      const entry = (hours, operation, details, extra = {}) => ({
+        id: `demo-${hours}-${operation}`, operation, profile_id: null, reason: "Ohne Kommentar", details, revision_before: 0, revision_after: 0,
+        created_at: ago(hours), account_id: null, account_email: null, admin_email: "preview", group_count: 1, profile_name: null, ...extra,
+      });
+      const all = [
+        entry(0.2, "maintenance_automatic", { enabled: true, steps: { sessions: { on: true, days: 7 }, pairing: { on: true }, superseded: { on: true, days: 3 } } }, { reason: "Automatische Wartung: Auswahl geändert" }),
+        entry(0.5, "maintenance_vacuum", { mode: "full", table: null, sizeBefore: 22_297_623, sizeAfter: 20_627_983 }, { reason: "VACUUM FULL (ganze Datenbank)" }),
+        entry(1, "maintenance_run", { results: { sessions: { rows: 1252 }, pairing: { tvPairings: 38, discordLogins: 1 }, superseded: { presence: 7 } } }, { reason: "Wartungsseite" }),
+        entry(5, "global_clear_streamnet_host_override", { targetId: "streamnet_tv", batchId: "b1" }, { group_count: 121 }),
+        entry(6, "global_add_catalog", { targetId: null, itemId: "custom_7e9f31c7a0e00a4c", batchId: "b2" }, { group_count: 140 }),
+        entry(20, "set_profile_field", { field: "trailerDelaySeconds", rootKey: "profileSettingsById" }, { account_id: "demo-1", account_email: "viel.push@example.test", profile_id: "p1", profile_name: "Wohnzimmer", revision_before: 53228, revision_after: 53229 }),
+        entry(24, "delete_addon", { itemId: "community.streamnzb", itemName: "StreamNet NZB" }, { account_id: "demo-2", account_email: "mehrere.geraete@example.test", revision_before: 410, revision_after: 411, reason: "Kaputtes Add-on" }),
+        entry(30, "cleanup_orphan_profiles", { orphanProfiles: 1, entries: 14 }, { account_id: "demo-1", account_email: "viel.push@example.test", revision_before: 120, revision_after: 121 }),
+        entry(48, "catalog_overrides_save", { rows: 0, covers: 0, extras: 0, hidden: 0, newRows: 1, sources: 3 }),
+        entry(60, "delete_account", { email: "weg@example.test", accountId: "x" }),
+      ];
+      const category = url.searchParams.get("category") || "";
+      const q = (url.searchParams.get("q") || "").toLowerCase();
+      const kind = (op) => op.startsWith("maintenance_") ? "maintenance" : op.startsWith("global_") ? "global" : op.startsWith("catalog_") || op === "app_defaults_save" ? "config" : "account";
+      const audits = all.filter((item) => (!category || kind(item.operation) === category) && (!q || `${item.operation} ${item.reason} ${item.account_email ?? ""}`.toLowerCase().includes(q)));
       return json(reply, 200, {
-        audits: [],
-        total: 0,
+        audits,
+        total: audits.length,
         limit: Number(url.searchParams.get("limit") || 10),
-        offset: Number(url.searchParams.get("offset") || 0),
+        offset: 0,
       });
     }
     return json(reply, 501, {

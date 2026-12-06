@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 import { registerAdminRoutes } from "../src/admin-routes.js";
 
 const accountId = "c359e606-48d3-4f16-924c-243178cbcc01";
-async function fixture(t) {
+async function fixture(t, custom = () => null) {
   const queries = [];
   const key = new TextEncoder().encode("test-admin-presence-key");
   const app = Fastify();
@@ -15,6 +15,8 @@ async function fixture(t) {
     pool: {
       async query(sql, params) {
         queries.push({ sql, params });
+        const answer = custom(sql, params);
+        if (answer) return answer;
         if (sql.includes("from admin_accounts")) return { rows: [{ id: "admin" }] };
         if (sql.includes("presence_supported")) return { rows: [
           { install_id: "live", online: true, presence_supported: true },
@@ -88,7 +90,7 @@ test("removal deletes presence and analytics, while offline cleanup excludes rec
   assert.match(removals[0].sql, /presence.last_seen >= now\(\) - interval '90 seconds'/);
   assert.match(removals[0].sql, /not exists/);
   assert.deepEqual(removals[0].params, [accountId]);
-  assert.deepEqual(removals[1].params, [accountId, "install-a"]);
+  assert.deepEqual(removals[1].params, [accountId, ["install-a"]]);
   for (const { sql } of removals) assert.match(sql, /delete from app_usage_events/);
 });
 
@@ -96,4 +98,60 @@ test("presence is bounded per account and installation and cascades on account d
   const sql = await readFile(new URL("../migrations/012_device_presence.sql", import.meta.url), "utf8");
   assert.match(sql, /references accounts\(id\) on delete cascade/);
   assert.match(sql, /primary key \(account_id, install_id\)/);
+});
+
+test("several devices can be removed at once; it is checked, bounded and logged without the full device ids", async t => {
+  const { app, headers, queries } = await fixture(t, (sql) =>
+    sql.includes("select install_id, platform, device_type, app_version from device_presence")
+      ? { rows: [{ install_id: "abcdef12-1111", platform: "android", device_type: "tv", app_version: "2.6.031" }] }
+      : null);
+  const url = `/admin-api/accounts/${accountId}/devices/remove`;
+  assert.equal((await app.inject({ method: "POST", url, payload: { install_ids: ["a"] } })).statusCode, 401);
+  for (const payload of [{}, { install_ids: [] }, { install_ids: ["", "  "] }, { install_ids: Array.from({ length: 201 }, (_, index) => `id-${index}`) }]) {
+    assert.equal((await app.inject({ method: "POST", url, headers, payload })).statusCode, 400, JSON.stringify(payload).slice(0, 40));
+  }
+  assert.equal(queries.filter(({ sql }) => sql.includes("delete from device_presence")).length, 0);
+
+  const response = await app.inject({ method: "POST", url, headers, payload: { install_ids: ["abcdef12-1111", "abcdef12-1111", "other"] } });
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.json().removed_devices, 1);
+  const removal = queries.find(({ sql }) => sql.includes("delete from device_presence"));
+  assert.deepEqual(removal.params, [accountId, ["abcdef12-1111", "other"]], "duplicates are dropped, nothing but the given ids");
+  const audit = queries.find(({ sql }) => sql.includes("insert into admin_audit_logs"));
+  assert.equal(audit.params[3], "remove_devices");
+  const details = JSON.parse(audit.params[5]);
+  assert.deepEqual(details.devices, [{ id: "abcdef12", platform: "android", deviceType: "tv", version: "2.6.031" }]);
+});
+
+test("replaced devices of one account can be previewed and then removed, with the number of days checked", async t => {
+  const candidate = { install_id: "old-device-1", platform: "android", device_type: "tv", app_version: "2.6.031", last_seen: "2026-12-01T00:00:00.000Z" };
+  const { app, headers, queries } = await fixture(t, (sql) => (sql.includes("from device_presence d") ? { rows: [candidate] } : null));
+  const url = `/admin-api/accounts/${accountId}/devices/superseded`;
+  assert.equal((await app.inject({ method: "POST", url, headers, payload: { days: 0 } })).statusCode, 400);
+
+  const preview = await app.inject({ method: "POST", url, headers, payload: { dry_run: true } });
+  assert.equal(preview.statusCode, 200);
+  assert.equal(preview.json().days, 3);
+  assert.deepEqual(preview.json().devices.map((device) => device.install_id), ["old-device-1"]);
+  assert.equal(queries.filter(({ sql }) => sql.includes("delete from device_presence")).length, 0, "a preview deletes nothing");
+  const selection = queries.find(({ sql }) => sql.includes("from device_presence d"));
+  assert.deepEqual(selection.params, [accountId, 3]);
+  assert.match(selection.sql, /newer\.last_seen > d\.last_seen/);
+
+  const real = await app.inject({ method: "POST", url, headers, payload: { days: 5 } });
+  assert.equal(real.statusCode, 200);
+  assert.equal(real.json().removed_devices, 1);
+  assert.deepEqual(queries.find(({ sql }) => sql.includes("delete from device_presence")).params, [accountId, ["old-device-1"]]);
+  const audit = queries.filter(({ sql }) => sql.includes("insert into admin_audit_logs")).at(-1);
+  assert.equal(audit.params[3], "remove_superseded_devices");
+  assert.equal(JSON.parse(audit.params[5]).days, 5);
+});
+
+test("every device removal of the account page is written to the audit log", async t => {
+  const { app, headers, queries } = await fixture(t);
+  await app.inject({ method: "DELETE", url: `/admin-api/accounts/${accountId}/devices/offline`, headers });
+  await app.inject({ method: "DELETE", url: `/admin-api/accounts/${accountId}/devices/install-a`, headers });
+  await app.inject({ method: "POST", url: `/admin-api/accounts/${accountId}/devices/cleanup`, headers, payload: {} });
+  const operations = queries.filter(({ sql }) => sql.includes("insert into admin_audit_logs")).map(({ params }) => params[3]);
+  assert.deepEqual(operations, ["remove_offline_devices", "remove_devices", "cleanup_device_events"]);
 });
