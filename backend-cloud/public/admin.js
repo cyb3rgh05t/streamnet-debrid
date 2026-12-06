@@ -5707,25 +5707,27 @@ function iptvCard(title, rows, { hint = "", empty = "Gerade nichts" } = {}) {
   return card;
 }
 
+function showIptvNotice({ kind, title, text, setup = false }) {
+  byId("iptv-status").className = `banner is-${kind}`;
+  byId("iptv-status-title").textContent = title;
+  byId("iptv-status-text").textContent = text;
+  byId("iptv-setup").classList.toggle("hidden", !setup);
+}
+
 function renderIptvLive(live, error, settings, devicesOnline) {
   const tiles = byId("iptv-tiles");
   const watching = byId("iptv-watching");
   const clients = byId("iptv-clients");
   for (const node of [tiles, watching, clients]) node.replaceChildren();
-  const status = byId("iptv-status");
   const stamp = live ? new Date(live.sampledAt).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "";
-  byId("iptv-setup").classList.toggle("hidden", Boolean(settings.hasApiKey));
-  status.textContent = error
-    ? `Panel-Fehler: ${error}`
-    : !settings.hasApiKey
-      ? "Noch nicht eingerichtet: Adresse, Zugangscode und API-Schlüssel stehen unter Einstellungen."
+  const notice = !settings.hasApiKey
+    ? { kind: "warn", title: "IPTV-Panel nicht eingerichtet", text: "Panel-Adresse, Zugangscode und API-Schlüssel eintragen, dann erscheinen hier die Verbindungen.", setup: true }
+    : error
+      ? { kind: "error", title: "Das Panel antwortet nicht wie erwartet", text: error }
       : !settings.enabled
-        ? "Die Abfrage ist ausgeschaltet (Einstellungen)."
-        : live
-          ? `Stand ${stamp} Uhr · wird jede Minute aktualisiert`
-          : "Warte auf die erste Abfrage …";
-  status.classList.toggle("message", Boolean(error));
-  status.classList.toggle("error", Boolean(error));
+        ? { kind: "warn", title: "Die Abfrage ist ausgeschaltet", text: "Der Server fragt das Panel gerade nicht ab. Der Schalter steht unter Einstellungen.", setup: true }
+        : { kind: "plain", title: "", text: live ? `Stand ${stamp} Uhr · wird jede Minute aktualisiert` : "Warte auf die erste Abfrage …" };
+  showIptvNotice(notice);
   if (!live) return;
   const total = live.total.all;
   tiles.append(
@@ -6052,7 +6054,7 @@ async function loadIptv() {
     renderIptv(data);
   } catch (error) {
     if (token !== state.token) return;
-    byId("iptv-status").textContent = `Konnte nicht geladen werden: ${error.message}`;
+    showIptvNotice({ kind: "error", title: "Die Seite konnte nicht geladen werden", text: error.message });
   }
 }
 

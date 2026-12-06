@@ -6,8 +6,8 @@
     <meta name="robots" content="noindex,nofollow,noarchive" />
     <title>StreamNet Admin</title>
     <link rel="icon" href="/assets/streamnet-icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/admin/admin.css?v=1.0.079" />
-    <script src="/admin/admin.js?v=1.0.079" defer></script>
+    <link rel="stylesheet" href="/admin/admin.css?v=1.0.080" />
+    <script src="/admin/admin.js?v=1.0.080" defer></script>
   </head>
   <body>
     <div id="page-loading"></div>
@@ -2323,7 +2323,6 @@
               <p class="dashboard-panel-description">Verbindungen im Panel: Live, Filme und Serien, und wie viele davon über die StreamNet-App laufen. Adresse und Schlüssel stehen unter Einstellungen.</p>
             </div>
             <div class="dashboard-header-actions">
-              <button id="iptv-setup" class="button primary hidden" type="button" data-goto-view="settings">Zugang einrichten</button>
               <button id="iptv-refresh" class="button secondary" type="button">
                 <svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M20 7v5h-5" />
@@ -2335,7 +2334,14 @@
               </button>
             </div>
           </header>
-          <p id="iptv-status" role="status"></p>
+          <div id="iptv-status" class="banner hidden" role="status">
+            <span class="banner-icon" aria-hidden="true"></span>
+            <div class="banner-body">
+              <strong id="iptv-status-title"></strong>
+              <span id="iptv-status-text"></span>
+            </div>
+            <button id="iptv-setup" class="button primary hidden" type="button" data-goto-view="settings">Zugang einrichten</button>
+          </div>
 
           <section class="version-panel iptv-panel" aria-labelledby="iptv-live-title">
             <div class="section-heading">

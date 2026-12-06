@@ -4,6 +4,9 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.071] - 2026-12-06
+
+- Backend, Admin-Panel: Hinweise über dem Seiteninhalt sind jetzt eine eigene Meldungskarte mit Symbol, Titel und Text statt einer einfachen Textzeile (Warnung gelb, Fehler rot, ruhiger Status ohne Rahmen). Auf der IPTV-Seite erscheint „IPTV-Panel nicht eingerichtet“ bzw. „Die Abfrage ist ausgeschaltet“ als Warnung mit dem Knopf „Zugang einrichten“, ein Panel-Fehler als Fehlermeldung.
 ## [Backend 2.6.070] - 2026-12-06
 
 - Backend, Admin-Panel: **TMDB-Schlüssel, Resend-Schlüssel und E-Mail-Absender lassen sich jetzt in „Einstellungen“ ändern**, ohne die `.env` anzufassen und ohne Neustart. Ein im Panel gespeicherter Wert hat Vorrang vor der `.env`-Variable (`TMDB_API_KEY`, `RESEND_API_KEY`, `EMAIL_FROM`); ohne Panel-Wert gilt die `.env` wie bisher. Die Karten zeigen, woher der Wert kommt („Aus dem Admin-Panel“, „Aus der .env“, „Standardwert“), mit „Schlüssel testen“ (fragt TMDB bzw. Resend, ob der Schlüssel akzeptiert wird) und „Panel-Werte entfernen“ (dann gilt wieder die `.env`).
