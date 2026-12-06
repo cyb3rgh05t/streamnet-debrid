@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.073] - 2026-12-06
+
+- Backend: **Fertig gesehene Titel verdrängten gültige ältere Einträge aus der Weiterschauen-Liste im Cloud-Snapshot.** Die Liste ist auf 50 Einträge begrenzt, und die Löschmarken (2.6.072) wurden erst nach dem Kürzen angewendet. Bei einem echten Account (Dump vom 06.12.) waren 39 von 50 Plätzen mit längst gesehenen oder entfernten Titeln belegt, ältere angefangene Titel (z. B. Reacher, Lupin, Tulsa King, The Holdovers) waren aus dem Snapshot herausgefallen. Der Server entfernt gelöschte Einträge jetzt vor dem Kürzen auf 50.
+- Backend, Admin-Panel: Die Weiterschauen-Liste im Reiter „Wiedergabe“ zeigte nur den Cloud-Snapshot. Die App baut ihre Startseite aber aus dem Snapshot **und** der Server-Tabelle `watch_history`. Das Panel führt jetzt beide zusammen (pro Profil, gesehene und entfernte Einträge ausgeblendet, eine Serie nur einmal mit ihrer neuesten Folge). Beim genannten Account sind es damit 20 statt der bisherigen, größtenteils veralteten Einträge.
 ## [2.6.047] - 2026-12-06
 
 - Android, Cloud: **Die App sagt jetzt, wenn die Cloud nicht verbunden ist.** Lehnt der Server die gespeicherte Anmeldung ab (Sitzung widerrufen oder abgelaufen), zeigt die App eine Meldung („Cloud getrennt: Die Anmeldung ist abgelaufen. In den Einstellungen erneut anmelden.“) und blendet beim Start so lange einen Hinweis ein, bis man sich wieder anmeldet. Das Merkmal wird gespeichert (`cloud_session_state`), ein bewusstes Abmelden löst es nicht aus. Dazu kommen ein Hinweis „Cloud nicht erreichbar“, wenn die Prüfung beim Start scheitert, und „Verbindung zur Cloud wird neu aufgebaut“, wenn die Echtzeitverbindung länger als 20 Sekunden fehlt; nach der Wiederkehr erscheint „Cloud wieder verbunden“. Der Hinweis steht unten rechts, nicht im Player und nicht auf der Anmeldeseite.

@@ -2664,6 +2664,38 @@ function watchedRow({ title, subtitle, posterPath, changedAt, chips = [] }) {
   return row;
 }
 
+// The rows of the server table watch_history as Continue Watching entries (progress there is 0..1, in the snapshot 0..100).
+async function loadServerContinueWatching(accountId, history) {
+  const cached = history.server;
+  if (cached && cached.accountId === accountId && cached.profile === history.profile && Date.now() - cached.at < 20_000) return cached.items;
+  let items = [];
+  try {
+    const query = new URLSearchParams({ limit: "100" });
+    if (history.profile) query.set("profile_id", history.profile);
+    const result = await api(`/admin-api/accounts/${encodeURIComponent(accountId)}/watch-history?${query}`);
+    items = (result.items || []).map((row) => {
+      const progress = Number(row.progress);
+      return {
+        mediaType: String(row.media_type || "movie").toUpperCase(),
+        id: row.tmdb_id,
+        season: row.season,
+        episode: row.episode,
+        title: row.title,
+        episodeTitle: row.episode_title,
+        posterPath: row.poster_path,
+        progress: Number.isFinite(progress) ? Math.round(progress <= 1 ? progress * 100 : progress) : null,
+        resumePositionSeconds: row.position_seconds,
+        durationSeconds: row.duration_seconds,
+        updatedAtMs: Date.parse(row.updated_at) || 0,
+        profile: String(row.profile_id ?? ""),
+      };
+    });
+  } catch {
+    // The snapshot list below is still useful without the table.
+  }
+  history.server = { accountId, profile: history.profile, at: Date.now(), items };
+  return items;
+}
 async function renderHistoryTab() {
   const data = state.selectedAccount;
   if (!data) return;
@@ -2693,12 +2725,19 @@ async function renderHistoryTab() {
   // Data of a deleted profile has no name any more; say so instead of showing a raw id.
   const profileChip = (id) => (names.has(id) ? names.get(id) : "Gelöschtes Profil");
 
-  // Weiterschauen: the cloud snapshot, per profile, paged in the browser.
+  // Weiterschauen: what the app shows on its home screen comes from two places, the cloud snapshot and the server table
+  // watch_history. Both are merged here per profile, paged in the browser.
   const byProfile = data.snapshot?.payload?.localContinueWatchingByProfile || {};
   const dismissedByProfile = data.snapshot?.payload?.dismissedContinueWatchingByProfile || {};
-  const entries = Object.entries(byProfile)
-    .filter(([id]) => !history.profile || id === history.profile)
-    .flatMap(([id, items]) => (Array.isArray(items) ? visibleContinueWatching(items, dismissedByProfile[id]).map((item) => ({ item, id })) : []))
+  const serverItems = await loadServerContinueWatching(accountId, history);
+  const continueProfiles = new Set([...Object.keys(byProfile), ...serverItems.map((item) => item.profile)]);
+  const entries = [...continueProfiles]
+    .filter((id) => !history.profile || id === history.profile)
+    .flatMap((id) => {
+      const own = Array.isArray(byProfile[id]) ? byProfile[id] : [];
+      const fromServer = serverItems.filter((item) => item.profile === id);
+      return visibleContinueWatching([...own, ...fromServer], dismissedByProfile[id]).map((item) => ({ item, id }));
+    })
     .sort((a, b) => Number(b.item.updatedAtMs || 0) - Number(a.item.updatedAtMs || 0));
   const pageSize = history.limit;
   if (history.continueOffset >= entries.length) history.continueOffset = 0;

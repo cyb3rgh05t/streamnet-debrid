@@ -271,3 +271,15 @@ test("a title watched again after it was dismissed comes back", () => {
   );
   assert.deepEqual(merged.localContinueWatchingByProfile.ivory.map((item) => item.progress), [10]);
 });
+
+test("finished titles do not use up the 50 slots and push valid older entries out", () => {
+  // 60 finished titles (newer, all dismissed) and 20 valid older ones: all 20 must stay.
+  const finished = Array.from({ length: 60 }, (_, index) => ({ id: 1000 + index, mediaType: "MOVIE", progress: 90, updatedAtMs: 5000 + index }));
+  const valid = Array.from({ length: 20 }, (_, index) => ({ id: 2000 + index, mediaType: "MOVIE", progress: 30, updatedAtMs: 1000 + index }));
+  const dismissed = finished.map((item) => `movie:${item.id},${item.updatedAtMs + 1}`).join("|");
+  const merged = mergePushPayloadByFieldTimestamps(
+    { localContinueWatchingByProfile: { ivory: valid }, dismissedContinueWatchingByProfile: { ivory: dismissed } },
+    { localContinueWatchingByProfile: { ivory: finished } },
+  );
+  assert.deepEqual(merged.localContinueWatchingByProfile.ivory.map((item) => item.id).sort(), valid.map((item) => item.id).sort());
+});
