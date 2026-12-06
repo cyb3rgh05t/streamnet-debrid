@@ -11,7 +11,16 @@ import {
   requiredConfirmation,
   runCleanup,
 } from "./db-cleanup.js";
-import { getMaintenanceStatus, maintenanceLockKey, saveMaintenanceSetting, setMaintenanceEnabled } from "./maintenance.js";
+import {
+  automaticSteps,
+  getMaintenanceStatus,
+  maintenanceLockKey,
+  normalizeAutomaticSteps,
+  saveMaintenanceSettings,
+  setAutomaticSteps,
+  setMaintenanceEnabled,
+  validateAutomaticSteps,
+} from "./maintenance.js";
 import { collectSyncStats, syncStatKeys, syncStatSections } from "./sync-stats.js";
 import { createBackup as defaultCreateBackup, pgDumpVersion as defaultPgDumpVersion } from "./pg-backup.js";
 
@@ -62,6 +71,12 @@ export function registerMaintenanceRoutes(
     return result.rows.map((row) => ({ name: row.name, sizeBytes: Number(row.size_bytes), rows: Number(row.rows) }));
   }
 
+  // What the automatic run does (settings per kind, with texts for the panel) and when it ran.
+  const automaticOverview = () => ({
+    ...getMaintenanceStatus(),
+    kinds: automaticSteps.map(({ key, label, description, param, paramLabel }) => ({ key, label, description, param, paramLabel })),
+  });
+
   app.get("/admin-api/maintenance", async (request, reply) => {
     reply.header("Cache-Control", "no-store");
     await authenticateAdmin(request);
@@ -81,7 +96,7 @@ export function registerMaintenanceRoutes(
     ]);
     return {
       database: { sizeBytes: Number(size.rows[0].size_bytes), tables },
-      automatic: getMaintenanceStatus(),
+      automatic: automaticOverview(),
       steps: cleanupSteps.map(({ key, label, description, param, paramLabel, defaultOn, danger, confirmation }) => ({
         key, label, description, param: param ?? null, paramLabel: paramLabel ?? null, defaultOn, danger,
         confirmation: confirmation ?? null,
@@ -93,18 +108,38 @@ export function registerMaintenanceRoutes(
     };
   });
 
-  // The switch for the automatic runs. It is saved, so it also holds after a restart.
+  // The settings of the automatic runs: the main switch and, per kind of row, a switch and a period. Anything not sent
+  // stays as it is. Saved, so it also holds after a restart.
   app.post("/admin-api/maintenance/automatic", async (request, reply) => {
     reply.header("Cache-Control", "no-store");
     const admin = await authenticateAdmin(request);
-    const enabled = request.body?.enabled;
-    if (typeof enabled !== "boolean") return reply.code(400).send({ error: "enabled muss true oder false sein" });
-    await saveMaintenanceSetting(pool, enabled);
+    const body = request.body && typeof request.body === "object" ? request.body : {};
+    if (body.enabled === undefined && body.steps === undefined) {
+      return reply.code(400).send({ error: "enabled muss true oder false sein" });
+    }
+    if (body.enabled !== undefined && typeof body.enabled !== "boolean") {
+      return reply.code(400).send({ error: "enabled muss true oder false sein" });
+    }
+    if (body.steps !== undefined) {
+      try {
+        validateAutomaticSteps(body.steps);
+      } catch (error) {
+        return reply.code(400).send({ error: error.message });
+      }
+    }
+    const before = getMaintenanceStatus();
+    const enabled = body.enabled ?? before.enabled;
+    const steps = body.steps === undefined ? before.steps : normalizeAutomaticSteps(body.steps, before.steps);
+    await saveMaintenanceSettings(pool, { enabled, steps });
     setMaintenanceEnabled(enabled);
-    await audit(pool, admin, request, "maintenance_automatic", enabled ? "Automatische Wartung eingeschaltet" : "Automatische Wartung ausgeschaltet", { enabled });
-    return { automatic: getMaintenanceStatus() };
+    setAutomaticSteps(steps);
+    const switchedOnOff = body.enabled !== undefined && body.enabled !== before.enabled;
+    const reason = switchedOnOff
+      ? (enabled ? "Automatische Wartung eingeschaltet" : "Automatische Wartung ausgeschaltet")
+      : "Automatische Wartung: Auswahl geändert";
+    await audit(pool, admin, request, "maintenance_automatic", reason, { enabled, steps });
+    return { automatic: automaticOverview() };
   });
-
   app.post("/admin-api/maintenance/run", async (request, reply) => {
     reply.header("Cache-Control", "no-store");
     const admin = await authenticateAdmin(request);
@@ -122,6 +157,7 @@ export function registerMaintenanceRoutes(
         sessionDays: parseCleanupDays(given.sessionDays, cleanupDefaults.sessionDays, "Tage für tote Logins"),
         deviceDays: parseCleanupDays(given.deviceDays, cleanupDefaults.deviceDays, "Tage für stille Geräte"),
         eventDays: parseCleanupDays(given.eventDays, cleanupDefaults.eventDays, "Tage für alte Ereignisse"),
+        supersededDays: parseCleanupDays(given.supersededDays, cleanupDefaults.supersededDays, "Tage für ersetzte Geräte"),
         orphanDays: parseCleanupDays(given.orphanDays, cleanupDefaults.orphanDays, "Tage für gelöschte Profile"),
         accountDays: parseCleanupDays(given.accountDays, cleanupDefaults.accountDays, "Tage für inaktive Accounts"),
       };

@@ -4291,10 +4291,72 @@ body.is-sorting-active * {
   opacity: 1;
 }
 
-/* Switch for the automatic maintenance. */
+/* Automatic maintenance: main switch, status tiles and one row per kind of row. */
 .maintenance-auto {
-  margin: 14px 0 16px;
+  margin: 4px 0 16px;
 }
 .maintenance-auto:empty {
   display: none;
+}
+.maintenance-auto .maintenance-step {
+  padding: 16px 18px;
+  border-color: var(--line-strong);
+}
+.auto-state {
+  align-self: center;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.auto-state.is-on {
+  color: var(--ok);
+  border-color: rgba(104, 216, 155, 0.3);
+  background: var(--ok-soft);
+}
+.auto-state.is-off {
+  color: var(--muted);
+}
+.auto-status {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.auto-status > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px 14px;
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.auto-status dt,
+.auto-status .auto-label {
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.auto-status .auto-value {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.auto-status .auto-sub {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.auto-steps.is-off .maintenance-step {
+  opacity: 0.6;
+}
+.auto-steps .maintenance-step-description {
+  display: block;
 }

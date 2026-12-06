@@ -6,8 +6,8 @@
     <meta name="robots" content="noindex,nofollow,noarchive" />
     <title>StreamNet Admin</title>
     <link rel="icon" href="/assets/streamnet-icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/admin/admin.css?v=1.0.070" />
-    <script src="/admin/admin.js?v=1.0.070" defer></script>
+    <link rel="stylesheet" href="/admin/admin.css?v=1.0.071" />
+    <script src="/admin/admin.js?v=1.0.071" defer></script>
   </head>
   <body>
     <div id="page-loading"></div>
@@ -634,16 +634,28 @@
             <div class="section-heading">
               <div>
                 <p class="eyebrow">DATENBANK</p>
-                <h2 id="maintenance-state-title">Zustand, Automatik und Backup</h2>
+                <h2 id="maintenance-state-title">Zustand und Backup</h2>
               </div>
             </div>
             <p id="maintenance-status" role="status"></p>
             <dl id="maintenance-facts" class="dashboard-facts"></dl>
-            <div id="maintenance-auto" class="maintenance-auto"></div>
             <div class="maint-actions">
               <button id="maintenance-backup-button" class="button secondary" type="button">Backup herunterladen</button>
               <p id="maintenance-backup-note" class="dashboard-note"></p>
             </div>
+          </section>
+
+          <section class="version-panel maintenance-panel" aria-labelledby="maintenance-auto-title">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">AUTOMATIK</p>
+                <h2 id="maintenance-auto-title">Automatische Wartung</h2>
+              </div>
+            </div>
+            <div id="maintenance-auto" class="maintenance-auto"></div>
+            <div id="maintenance-auto-status" class="auto-status"></div>
+            <div id="maintenance-auto-steps" class="maintenance-steps auto-steps"></div>
+            <p id="maintenance-auto-note" class="dashboard-note"></p>
           </section>
 
           <section class="version-panel maintenance-panel" aria-labelledby="maintenance-steps-title">

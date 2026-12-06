@@ -1,7 +1,12 @@
 // Which devices of which accounts are not on the current app or web version, for the admin dashboard. The
 // version of a device is whatever it last reported in its live-status heartbeat (device_presence); nothing is
 // stored here. "Current" is the published APK release (Android) and the deployed web player (Web).
+// A device that a newer one of the same kind has replaced (a reinstall creates a new device id, the old entry stays
+// behind silent) is left out, otherwise the same TV would count twice, once with its old version.
+import { supersededDefaultDays, supersededDeviceCondition } from "./cleanup-conditions.js";
+
 export const versionStatusWindowDays = 30;
+export { supersededDefaultDays as versionStatusSupersededDays };
 const maxAccountRows = 100;
 const maxSpreadVersions = 8;
 
@@ -47,7 +52,14 @@ const devicesSql = `
     from device_presence presence
     join accounts on accounts.id = presence.account_id
    where presence.last_seen > now() - interval '${versionStatusWindowDays} days'
+     and not (${supersededDeviceCondition("presence", "$1")})
    order by presence.last_seen desc`;
+
+const supersededSql = `
+  select count(*)::int as hidden
+    from device_presence presence
+   where presence.last_seen > now() - interval '${versionStatusWindowDays} days'
+     and ${supersededDeviceCondition("presence", "$1")}`;
 
 const staleSql = `
   select count(*)::int as devices
@@ -69,12 +81,14 @@ const emptyCounts = () => ({ devices: 0, current: 0, outdated: 0, ahead: 0, unkn
 export async function readVersionStatus(pool, latest) {
   let devices;
   let stale;
+  let superseded;
   let withoutDevice;
   let accountsTotal;
   try {
-    [devices, stale, withoutDevice, accountsTotal] = await Promise.all([
-      pool.query(devicesSql),
+    [devices, stale, superseded, withoutDevice, accountsTotal] = await Promise.all([
+      pool.query(devicesSql, [supersededDefaultDays]),
       pool.query(staleSql),
+      pool.query(supersededSql, [supersededDefaultDays]),
       pool.query(withoutDeviceSql),
       pool.query(accountsTotalSql),
     ]);
@@ -150,6 +164,7 @@ export async function readVersionStatus(pool, latest) {
   return {
     available: true,
     windowDays: versionStatusWindowDays,
+    supersededDays: supersededDefaultDays,
     latest,
     totals: {
       ...totals,
@@ -157,6 +172,7 @@ export async function readVersionStatus(pool, latest) {
       accounts: accounts.size,
       accountsOutdated: outdatedAccounts.length,
       staleDevices: Number(stale.rows[0]?.devices ?? 0),
+      supersededDevices: Number(superseded.rows[0]?.hidden ?? 0),
       accountsWithoutDevice: Number(withoutDevice.rows[0]?.total ?? 0),
     },
     platforms: Object.fromEntries(byPlatform),

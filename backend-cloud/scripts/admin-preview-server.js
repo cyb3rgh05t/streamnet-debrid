@@ -21,6 +21,23 @@ let overridesSaved = {
   newRows: [{ id: "top-horror", title: "Top Horror", url: "https://mdblist.com/lists/demo/top-horror", mediaType: "movie", after: "trending_movies" }],
 };
 let demoAutomaticEnabled = true;
+let demoAutomaticSteps = { sessions: { on: true, days: 7 }, pairing: { on: true }, devices: { on: false, days: 30 }, superseded: { on: true, days: 3 }, events: { on: false, days: 7 } };
+const demoAutomaticKinds = [
+  { key: "sessions", label: "Tote Logins", description: "Logins, die widerrufen oder abgelaufen sind. Jede Erneuerung eines Logins hinterlässt eine solche Zeile. Gültige Logins bleiben immer.", param: "sessionDays", paramLabel: "Tage tot" },
+  { key: "pairing", label: "Abgelaufene Einmal-Codes", description: "TV-Kopplungscodes (10 Minuten gültig), Discord-Logins und Passwort-Reset-Tokens, die seit mehr als einem Tag abgelaufen sind. Das ist nicht die Anmeldung eines Fernsehers: die steht bei den Logins und bleibt unberührt.", param: null, paramLabel: null },
+  { key: "devices", label: "Lange stille Geräte", description: "Geräte, die sich lange nicht gemeldet haben, samt Live-Status und App-Start-Ereignissen. Sie erscheinen beim nächsten Start der App neu.", param: "deviceDays", paramLabel: "Tage still" },
+  { key: "superseded", label: "Ersetzte Geräte", description: "Geräte, die sich seit der Frist nicht gemeldet haben, obwohl ein neueres Gerät derselben Art (Account, Plattform, Gerätetyp) aktiv ist. Typisch nach einer Neuinstallation. Sie erscheinen beim nächsten Start der App neu.", param: "supersededDays", paramLabel: "Tage still" },
+  { key: "events", label: "Alte App-Start-Ereignisse", description: "Ereignisse, die älter als die Frist sind. Je Gerät bleibt das neueste.", param: "eventDays", paramLabel: "Tage alt" },
+];
+const demoAutomatic = (extra = {}) => ({
+  enabled: demoAutomaticEnabled,
+  intervalMs: 6 * 3_600_000,
+  nextRunAt: demoAutomaticEnabled ? new Date(Date.now() + 3 * 3_600_000).toISOString() : null,
+  lastRun: { at: new Date(Date.now() - 3 * 3_600_000).toISOString(), removed: { logins: 912, tvPairings: 4, supersededDevices: 2 }, error: null },
+  steps: demoAutomaticSteps,
+  kinds: demoAutomaticKinds,
+  ...extra,
+});
 let demoAppDefaults = { settings: { autoPlayNext: false, subtitleSize: "Large" }, updatedAt: "2026-11-26T12:00:00.000Z" };
 let demoGaps = [
   { id: "demo-gap-1", email: "nie.geraet@example.test", createdAt: "2026-11-06T07:12:00Z", lastDeviceSeenAt: null, snapshotUpdatedAt: "2026-11-15T12:55:00Z" },
@@ -344,7 +361,7 @@ const server = createServer(async (request, reply) => {
         windowDays: 30,
         latest: { android: "2.6.042", web: "1.0.099" },
         lookupErrors: {},
-        totals: { devices: 143, current: 96, outdated: 41, ahead: 1, unknown: 5, accounts: 88, accountsOutdated: 29, staleDevices: 212, accountsWithoutDevice: 40, accountsTotal: 128 },
+        totals: { devices: 143, current: 96, outdated: 41, ahead: 1, unknown: 5, accounts: 88, accountsOutdated: 29, staleDevices: 212, supersededDevices: 9, accountsWithoutDevice: 40, accountsTotal: 128 },
         platforms: {},
         spread: {
           android: [
@@ -395,22 +412,17 @@ const server = createServer(async (request, reply) => {
             { name: "app_usage_events", sizeBytes: 122_880, rows: 178 },
           ],
         },
-        automatic: {
-          enabled: demoAutomaticEnabled,
-          deadLoginDays: 7,
-          intervalMs: 6 * 3_600_000,
-          nextRunAt: new Date(Date.now() + 3 * 3_600_000).toISOString(),
-          lastRun: { at: ago(3), removed: { logins: 912, tvPairings: 4, discordLogins: 0, passwordResets: 0 }, error: null },
-        },
+        automatic: demoAutomatic(),
         steps: [
           step("sessions", "Tote Logins", "Logins, die widerrufen oder abgelaufen sind. Jede Erneuerung eines Logins hinterlässt eine solche Zeile.", "sessionDays", "Tage tot", true, false, null),
-          step("pairing", "Abgelaufene Kopplungen und Tokens", "TV-Kopplungscodes, Discord-Logins und Passwort-Reset-Tokens, die seit mehr als einem Tag abgelaufen sind.", null, null, true, false, null),
+          step("pairing", "Abgelaufene Einmal-Codes", "TV-Kopplungscodes (10 Minuten gültig), Discord-Logins und Passwort-Reset-Tokens, die seit mehr als einem Tag abgelaufen sind. Das ist nicht die Anmeldung eines Fernsehers: die steht bei den Logins und bleibt unberührt.", null, null, true, false, null),
           step("devices", "Lange stille Geräte", "Geräte, die sich lange nicht gemeldet haben, samt Live-Status und App-Start-Ereignissen. Sie erscheinen beim nächsten Start der App neu.", "deviceDays", "Tage still", true, false, null),
+          step("superseded", "Ersetzte Geräte", "Geräte, die sich seit der Frist nicht gemeldet haben, obwohl ein neueres Gerät derselben Art (Account, Plattform, Gerätetyp) aktiv ist. Typisch nach einer Neuinstallation oder gelöschten App-Daten, weil die App dann eine neue Geräte-Id anlegt. Sie erscheinen beim nächsten Start der App neu.", "supersededDays", "Tage still", true, false, null),
           step("events", "Alte App-Start-Ereignisse", "Ereignisse, die älter als die Frist sind. Je Gerät bleibt das neueste.", "eventDays", "Tage alt", true, false, null),
           step("orphans", "Verwaiste Profildaten", "Daten von Profilen, die in der App gelöscht wurden (Löschmarkierung vorhanden) und seit der Frist unberührt sind. Daten ohne Löschmarkierung bleiben immer. Jeder betroffene Account bekommt eine neue Revision und einen Audit-Eintrag.", "orphanDays", "Tage gelöscht", false, false, null),
           step("accounts", "Inaktive Accounts löschen", "Accounts ohne Gerätemeldung, Login, Sync und Wiedergabe in der Frist werden samt allen Daten endgültig gelöscht. Das lässt sich nicht rückgängig machen.", "accountDays", "Tage inaktiv", false, true, "ACCOUNTS LÖSCHEN"),
         ],
-        defaults: { sessionDays: 7, deviceDays: 30, eventDays: 7, orphanDays: 30, accountDays: 90 },
+        defaults: { sessionDays: 7, deviceDays: 30, supersededDays: 3, eventDays: 7, orphanDays: 30, accountDays: 90 },
         measurements: [
           { key: "snapshots", label: "Snapshot-Größen", description: "Wie groß die Cloud-Snapshots der Accounts sind (Median, p90, p99, Maximum) und wie oft sie schon geschrieben wurden." },
           { key: "sections", label: "Größte Abschnitte im Snapshot", description: "Welche Bereiche eines Snapshots (Profile, Add-ons, Playlists …) zusammen am meisten Platz brauchen." },
@@ -428,22 +440,25 @@ const server = createServer(async (request, reply) => {
     }
     if (url.pathname === "/admin-api/maintenance/automatic" && request.method === "POST") {
       const body = await readBody(request);
-      demoAutomaticEnabled = body.enabled === true;
-      return json(reply, 200, { automatic: { enabled: demoAutomaticEnabled, intervalMs: 6 * 3_600_000, nextRunAt: null, lastRun: null, deadLoginDays: 7 } });
+      if (typeof body.enabled === "boolean") demoAutomaticEnabled = body.enabled;
+      for (const [key, change] of Object.entries(body.steps ?? {})) demoAutomaticSteps = { ...demoAutomaticSteps, [key]: { ...demoAutomaticSteps[key], ...change } };
+      return json(reply, 200, { automatic: demoAutomatic() });
     }
     if (url.pathname === "/admin-api/maintenance/run" && request.method === "POST") {
       const body = await readBody(request);
       const demoResults = {
         sessions: { facts: [["Zeilen", 33]], notes: [] },
-        pairing: { facts: [["TV-Kopplungen", 0], ["Discord-Logins", 0], ["Passwort-Reset-Tokens", 0]], notes: [] },
+        pairing: { facts: [["TV-Kopplungscodes (Einmal-Codes)", 0], ["Discord-Logins", 0], ["Passwort-Reset-Tokens", 0]], notes: [] },
         devices: { facts: [["App-Start-Ereignisse dieser Geräte", 0], ["Geräteeinträge (Live-Status)", 0], ["Ereignisse von Geräten ohne Live-Status, zuletzt vor mehr als der Frist gesehen", 0]], notes: [] },
+        superseded: { facts: [["App-Start-Ereignisse dieser Geräte", 4], ["Geräteeinträge (Live-Status)", 6]], notes: [] },
         events: { facts: [["Zeilen", 0]], notes: [] },
         orphans: { facts: [], notes: ["Keine verwaisten Profildaten, die alt genug sind.", "2 Profile bleiben unberührt: nicht 30 Tage gelöscht oder ohne Löschmarkierung."] },
         accounts: { facts: [], notes: ["Keine Accounts, die seit 90 Tagen ohne Gerät, Login, Sync und Wiedergabe sind."] },
       };
       const titles = {
         sessions: "Logins (widerrufen oder abgelaufen, seit mehr als 7 Tagen)",
-        pairing: "Abgelaufene Kopplungen und Tokens (seit mehr als 1 Tag)",
+        pairing: "Abgelaufene Einmal-Codes (seit mehr als 1 Tag)",
+        superseded: "Ersetzte Geräte (seit 3 Tagen still, neueres Gerät derselben Art aktiv)",
         devices: "Geräte, die seit 30 Tagen nicht gemeldet haben",
         events: "Alte App-Start-Ereignisse (älter als 7 Tage, je Gerät bleibt das neueste)",
         orphans: "Daten gelöschter Profile (seit 30 Tagen gelöscht)",

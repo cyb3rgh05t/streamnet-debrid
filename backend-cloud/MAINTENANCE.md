@@ -10,12 +10,19 @@ Inhalt: [Automatik](#was-automatisch-passiert) · [Admin-Panel](#im-admin-panel-
 
 ## Was automatisch passiert
 
-Das Backend räumt selbst auf: fünf Minuten nach dem Start und danach alle sechs Stunden. Es löscht nur Zeilen, die niemand mehr nutzen kann:
+Das Backend räumt selbst auf: fünf Minuten nach dem Start und danach alle sechs Stunden. Welche Arten von Zeilen dabei entfernt werden, wählst du im Admin-Panel unter **Wartung → Automatische Wartung**: je Art ein Schalter und, wo es passt, eine Frist. Jede Änderung wird sofort gespeichert und steht im Audit-Protokoll.
 
-- Logins, die widerrufen oder abgelaufen sind, seit mehr als **7 Tagen**
-- TV-Kopplungscodes, Discord-Logins und Passwort-Reset-Tokens, die seit mehr als **1 Tag** abgelaufen sind
+| Art | Entfernt | Standard |
+|---|---|---|
+| Tote Logins | Logins, die widerrufen oder abgelaufen sind, seit mehr als N Tagen | an, 7 Tage |
+| Abgelaufene Einmal-Codes | TV-Kopplungscodes, Discord-Logins und Passwort-Reset-Tokens, die seit mehr als **1 Tag** abgelaufen sind | an |
+| Lange stille Geräte | Geräte, die seit N Tagen nichts gemeldet haben, samt Live-Status und Ereignissen | aus, 30 Tage |
+| Ersetzte Geräte | Geräte, die seit N Tagen still sind, obwohl ein neueres Gerät derselben Art desselben Accounts aktiv ist | aus, 3 Tage |
+| Alte App-Start-Ereignisse | Ereignisse älter als N Tage; je Gerät bleibt das neueste | aus, 7 Tage |
 
-Gültige Logins, Geräte, Ereignisse, Snapshots und Accounts fasst die Automatik nie an. Es wird in kleinen Stücken gelöscht (2000 Zeilen je Befehl, höchstens 50 Stücke je Tabelle und Lauf), und nur ein Lauf gleichzeitig arbeitet.
+Gültige Logins, Snapshots, Profildaten und Accounts fasst die Automatik nie an, auch wenn alles eingeschaltet ist. „Verwaiste Profildaten“ und „Inaktive Accounts löschen“ gibt es dort bewusst nicht. Logins und Einmal-Codes werden in kleinen Stücken gelöscht (2000 Zeilen je Befehl, höchstens 50 Stücke je Tabelle und Lauf), Geräte und Ereignisse mit denselben Schritten und Regeln wie auf der Seite „Schritte wählen“. Nur ein Lauf gleichzeitig arbeitet.
+
+Die „Einmal-Codes“ sind **nicht** die Anmeldung eines Fernsehers. Ein Kopplungscode ist nur während der Kopplung gültig (10 Minuten) und wird danach nie mehr gelesen. Die Anmeldung, die der Fernseher dabei erhält, ist eine Zeile bei den Logins, und die entfernt keine Automatik, solange sie gültig ist.
 
 Prüfen, ob und was gelöscht wurde (es steht nur dann eine Zeile im Log, wenn etwas gelöscht wurde):
 
@@ -23,14 +30,15 @@ Prüfen, ob und was gelöscht wurde (es steht nur dann eine Zeile im Log, wenn e
 docker compose logs streamnet-backend --since 24h | grep -i maintenance
 ```
 
-Abschalten: im Admin-Panel unter **Wartung** den Schalter „Automatische Wartung“ ausstellen. Er wird gespeichert, gilt auch nach einem Neustart und hat Vorrang vor der `.env`. Solange dort noch nie geschaltet wurde, entscheidet `MAINTENANCE_ENABLED=false` (dann `docker compose up -d`). Standard ist an.
+Abschalten: im Admin-Panel unter **Wartung** den Schalter „Automatische Wartung“ ausstellen. Er und die Auswahl der Arten werden gespeichert, gelten auch nach einem Neustart und haben Vorrang vor der `.env`. Solange dort noch nie geschaltet wurde, entscheidet `MAINTENANCE_ENABLED=false` (dann `docker compose up -d`). Standard ist an.
 
 ## Im Admin-Panel (Rubrik „Wartung“)
 
 Alles, was das Skript kann, gibt es auch in der Seitenleiste unter **Wartung**, ohne Terminal:
 
-- **Zustand:** Größe der Datenbank, ob die Automatik an ist, was ihr letzter Lauf entfernt hat (seit dem Start des Backends) und wann der nächste kommt.
-- **Aufräumen:** alle sieben Schritte des Skripts als Auswahl, mit den Fristen als Zahlenfelder. „Probelauf“ zeigt die Zahlen, ändert nichts und ist dasselbe wie der Trockenlauf des Skripts. „Ausführen“ ist erst nach einem Probelauf mit **denselben** Einstellungen möglich und fragt noch einmal nach.
+- **Zustand und Backup:** Größe der Datenbank und Backup-Werkzeug.
+- **Automatische Wartung:** Hauptschalter, letzter und nächster Lauf (der letzte Lauf gilt seit dem Start des Backends) und je Art von Zeilen ein Schalter mit Frist.
+- **Aufräumen:** alle acht Schritte des Skripts als Auswahl, mit den Fristen als Zahlenfelder. „Probelauf“ zeigt die Zahlen, ändert nichts und ist dasselbe wie der Trockenlauf des Skripts. „Ausführen“ ist erst nach einem Probelauf mit **denselben** Einstellungen möglich und fragt noch einmal nach.
 - **Gefährlicher Schritt** („Inaktive Accounts löschen“) ist nie vorgewählt. Zum Ausführen muss `ACCOUNTS LÖSCHEN` eingetippt werden. Das prüft auch das Backend, nicht nur die Seite.
 - **Tabellen:** Größe und Zeilenzahl je Tabelle mit einem Knopf „VACUUM FULL“ pro Tabelle, dazu „VACUUM“ und „VACUUM FULL“ für die ganze Datenbank.
 - **Backup:** „Backup herunterladen“ erstellt mit `pg_dump` (Format `custom`, wie der Befehl unten) eine Datei und lädt sie herunter. Sie enthält alle Daten, auch Passwort-Hashes und Logins: sicher aufbewahren. Das Backup-Werkzeug steckt ab Backend 2.6.050 im Image; ist es nicht vorhanden, zeigt die Seite das an.
@@ -67,9 +75,10 @@ Ein Schritt, der einen Fehler hat, wird für sich zurückgenommen, die anderen l
 | Option | Bedeutung | Standard |
 |---|---|---|
 | `--apply` | Änderungen wirklich speichern. Ohne die Option ist es ein Trockenlauf. | aus |
-| `--only=a,b,c` | Nur diese Schritte ausführen (Komma ohne Leerzeichen). | `sessions,pairing,devices,events` |
+| `--only=a,b,c` | Nur diese Schritte ausführen (Komma ohne Leerzeichen). | `sessions,pairing,devices,superseded,events` |
 | `--session-days=N` | Logins zählen als tot, wenn sie seit mehr als N Tagen widerrufen oder abgelaufen sind. | 7 |
 | `--device-days=N` | Geräte entfernen, die seit mehr als N Tagen nichts gemeldet haben. | 30 |
+| `--superseded-days=N` | Geräte als ersetzt entfernen, die seit mehr als N Tagen still sind, während ein neueres Gerät derselben Art aktiv ist. | 3 |
 | `--event-days=N` | App-Start-Ereignisse entfernen, die älter als N Tage sind (das neueste je Gerät bleibt). | 7 |
 | `--orphan-days=N` | Nur mit `--only=orphans`: Profildaten entfernen, die seit mindestens N Tagen als gelöscht markiert und unberührt sind. | 30 |
 | `--account-days=N` | Accounts gelten als inaktiv nach N Tagen ohne jede Aktivität. | 90 |
@@ -80,10 +89,11 @@ Die Zahlen müssen ganze Zahlen ab 1 sein. Ein unbekannter Schrittname bricht so
 
 | Schritt | Was entfernt wird | Standard | Auch durch Automatik |
 |---|---|---|---|
-| `sessions` | tote Logins (widerrufen oder abgelaufen, älter als `--session-days`) | ja | ja |
-| `pairing` | abgelaufene TV-Kopplungen, Discord-Logins, Passwort-Reset-Tokens (älter als 1 Tag) | ja | ja |
-| `devices` | Geräte, die länger als `--device-days` nichts gemeldet haben, samt Live-Status und Ereignissen | ja | nein |
-| `events` | alte App-Start-Ereignisse; je Gerät bleibt das neueste | ja | nein |
+| `sessions` | tote Logins (widerrufen oder abgelaufen, älter als `--session-days`) | ja | wählbar (Standard an) |
+| `pairing` | abgelaufene Einmal-Codes: TV-Kopplungscodes, Discord-Logins, Passwort-Reset-Tokens (älter als 1 Tag). Nicht die Anmeldung eines Fernsehers. | ja | wählbar (Standard an) |
+| `devices` | Geräte, die länger als `--device-days` nichts gemeldet haben, samt Live-Status und Ereignissen | ja | wählbar |
+| `superseded` | Geräte, die länger als `--superseded-days` still sind, obwohl ein neueres Gerät desselben Accounts, derselben Plattform, Art und Herkunft (sideload/play) aktiv ist. Eine Neuinstallation legt eine neue Geräte-Id an, der alte Eintrag bleibt sonst stehen und zählt doppelt (auch in „Version Stats“). | ja | wählbar |
+| `events` | alte App-Start-Ereignisse; je Gerät bleibt das neueste | ja | wählbar |
 | `orphans` | Daten gelöschter Profile in den Cloud-Snapshots, nur wenn die App das Profil als gelöscht markiert hat und seit `--orphan-days` nichts mehr daran geschrieben wurde (neue Revision und Audit-Eintrag je Account) | **nein** | nein |
 | `accounts` | inaktive Accounts samt allen Daten | **nein** | nein |
 

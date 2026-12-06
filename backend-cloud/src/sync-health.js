@@ -1,5 +1,6 @@
 // Cloud sync traffic of the last day for the admin dashboard: how many snapshot pushes there were, which accounts
 // push the most and from which app versions. Reads the push log (migrations 015/016); nothing is stored here.
+import { supersededDefaultDays, supersededDeviceCondition } from "./cleanup-conditions.js";
 import { compareVersions, parseVersion } from "./version-status.js";
 
 export const syncHealthWindowHours = 24;
@@ -82,9 +83,10 @@ const topSql = `
    limit 10`;
 
 const devicesSql = `
-  select account_id, platform, device_type, app_version, last_seen
-    from device_presence
-   where account_id = any($1::uuid[])`;
+  select presence.account_id, presence.platform, presence.device_type, presence.app_version, presence.last_seen
+    from device_presence presence
+   where presence.account_id = any($1::uuid[])
+     and not (${supersededDeviceCondition("presence", "$2")})`;
 
 export async function readSyncHealth(pool) {
   let totals;
@@ -99,7 +101,7 @@ export async function readSyncHealth(pool) {
     throw error;
   }
   const devices = top.rows.length
-    ? await pool.query(devicesSql, [top.rows.map((row) => row.account_id)])
+    ? await pool.query(devicesSql, [top.rows.map((row) => row.account_id), supersededDefaultDays])
     : { rows: [] };
   const summary = totals.rows[0] ?? {};
   const number = (value) => Number(value ?? 0);

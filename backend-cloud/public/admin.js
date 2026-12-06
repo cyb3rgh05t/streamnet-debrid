@@ -1226,6 +1226,7 @@ function renderVersionOverview(data, ids) {
     totals.unknown ? `${number(totals.unknown)} Geräte mit unbekannter Version` : "",
     totals.ahead ? `${number(totals.ahead)} ${totals.ahead === 1 ? "Gerät" : "Geräte"} neuer als das Release` : "",
     totals.staleDevices ? `${number(totals.staleDevices)} ${totals.staleDevices === 1 ? "Gerät" : "Geräte"} in der Liste, aber seit über ${data.windowDays} Tagen still` : "",
+    totals.supersededDevices ? `${number(totals.supersededDevices)} ersetzte ${totals.supersededDevices === 1 ? "Gerät" : "Geräte"} nicht mitgezählt` : "",
   ].filter(Boolean);
   if (extras.length) status.textContent = [status.textContent, `Zusätzlich: ${extras.join(", ")}.`].filter(Boolean).join(" · ");
   for (const tile of tileData) {
@@ -1344,6 +1345,7 @@ async function loadVersionStatus() {
     `Die Version eines Geräts kennt das Panel nur aus dessen Live-Status (Meldung alle 30 Sekunden, solange die App offen ist). ` +
     `„Version bekannt“ sind Accounts, von denen sich in den letzten ${data.windowDays} Tagen ein Gerät gemeldet hat; die Geräte darunter sind genau deren Geräte. ` +
     "„Version unbekannt“ sind alle übrigen Accounts: entweder läuft dort eine sehr alte App (Live-Status gibt es ab App 2.5.084) oder ihr Eintrag wurde entfernt (Offline-Geräte entfernen, Wartung) und kommt beim nächsten App-Start von selbst zurück. Diese Accounts sind nicht inaktiv. " +
+    `Ersetzte Geräte zählen nicht mit: Meldet sich ein Gerät seit ${data.supersededDays ?? 3} Tagen nicht mehr, obwohl ein neueres Gerät desselben Accounts, derselben Plattform und Art aktiv ist, gilt es als ersetzt (zum Beispiel nach einer Neuinstallation, die eine neue Geräte-Id anlegt). Unter Wartung lassen sich solche Einträge entfernen. ` +
     "Aktuell heißt: gleiche Version wie das veröffentlichte APK-Release beziehungsweise der laufende Web-Player; " +
     "Entwicklungs-Builds mit Zusatz wie „-debug“ zählen nach ihrer Versionsnummer. " +
     "Das Diagramm „Aktive Geräte pro Tag“ im Dashboard behält entfernte Geräte, deshalb ist dessen Zahl größer." +
@@ -4738,9 +4740,12 @@ window.matchMedia("(max-width: 720px)").addEventListener("change", () => setMobi
 const maintenanceState = { data: null, dryRun: null, running: false, measuring: false };
 const maintenanceAutomaticLabels = {
   logins: "Logins",
-  tvPairings: "TV-Kopplungen",
+  tvPairings: "TV-Kopplungscodes",
   discordLogins: "Discord-Logins",
   passwordResets: "Passwort-Reset-Tokens",
+  devices: "stille Geräte",
+  supersededDevices: "ersetzte Geräte",
+  events: "App-Start-Ereignisse",
 };
 
 function maintenanceSelection() {
@@ -4795,7 +4800,7 @@ function infoTip(text) {
 }
 
 // One switch row of the maintenance page: the toggle, its title (with a "gefährlich" badge if asked for) and the explanation as a tooltip.
-function maintenanceSwitchRow({ dataName, key, label: titleText, description: text, checked, danger = false }) {
+function maintenanceSwitchRow({ dataName, key, label: titleText, description: text, checked, danger = false, visibleDescription = false }) {
   const label = document.createElement("label");
   label.className = `maintenance-step${danger ? " is-danger" : ""}`;
   const box = document.createElement("input");
@@ -4814,10 +4819,36 @@ function maintenanceSwitchRow({ dataName, key, label: titleText, description: te
     badge.textContent = "gefährlich";
     title.append(" ", badge);
   }
-  title.append(infoTip(text));
-  body.append(title);
+  if (visibleDescription) {
+    const description = document.createElement("span");
+    description.className = "maintenance-step-description";
+    description.textContent = text;
+    body.append(title, description);
+  } else {
+    title.append(infoTip(text));
+    body.append(title);
+  }
   label.append(box, body);
   return label;
+}
+
+// The number field behind a step: "7  Tage tot". It sits inside the label, so a click on it must not toggle the step.
+function maintenanceParamField({ value, paramName, paramLabel, ariaLabel, dataName = "param" }) {
+  const field = document.createElement("span");
+  field.className = "maintenance-step-param";
+  const input = document.createElement("input");
+  input.type = "number";
+  input.min = "1";
+  input.max = "3650";
+  input.step = "1";
+  input.value = String(value);
+  input.dataset[dataName] = paramName;
+  input.setAttribute("aria-label", ariaLabel);
+  const unit = document.createElement("span");
+  unit.textContent = paramLabel;
+  field.append(input, unit);
+  field.addEventListener("click", (event) => event.stopPropagation());
+  return field;
 }
 
 function renderMaintenanceSteps(steps, defaults) {
@@ -4829,72 +4860,118 @@ function renderMaintenanceSteps(steps, defaults) {
       dataName: "step", key: step.key, label: step.label, description: step.description, checked: step.defaultOn, danger: step.danger,
     });
     if (step.param) {
-      const field = document.createElement("span");
-      field.className = "maintenance-step-param";
-      const input = document.createElement("input");
-      input.type = "number";
-      input.min = "1";
-      input.max = "3650";
-      input.step = "1";
-      input.value = String(defaults[step.param]);
-      input.dataset.param = step.param;
-      input.setAttribute("aria-label", `${step.label}: ${step.paramLabel}`);
-      const unit = document.createElement("span");
-      unit.textContent = step.paramLabel;
-      field.append(input, unit);
-      // The number sits inside the label; clicking it must not toggle the step.
-      field.addEventListener("click", (event) => event.stopPropagation());
-      label.append(field);
+      label.append(maintenanceParamField({
+        value: defaults[step.param], paramName: step.param, paramLabel: step.paramLabel, ariaLabel: `${step.label}: ${step.paramLabel}`,
+      }));
     }
     container.append(label);
   }
 }
 
-function formatMaintenanceAutomatic(automatic) {
-  const lastRun = automatic.lastRun;
-  const interval = automatic.enabled ? `An, alle ${Math.round(automatic.intervalMs / 3_600_000)} Stunden` : "Aus";
-  const next = automatic.enabled && automatic.nextRunAt ? formatDate(automatic.nextRunAt) : "—";
-  if (!lastRun) return [interval, "Seit dem Start noch kein Lauf", next];
-  let outcome;
-  if (lastRun.error) outcome = `Fehler: ${lastRun.error}`;
-  else {
-    const parts = Object.entries(lastRun.removed)
-      .filter(([, count]) => count > 0)
-      .map(([key, count]) => `${count.toLocaleString("de-DE")} ${maintenanceAutomaticLabels[key] ?? key}`);
-    outcome = parts.length ? `entfernt: ${parts.join(", ")}` : "nichts zu löschen";
-  }
-  return [interval, `${formatDate(lastRun.at)} · ${outcome}`, next];
+function maintenanceRemovedText(removed) {
+  const parts = Object.entries(removed ?? {})
+    .filter(([, count]) => count > 0)
+    .map(([key, count]) => `${count.toLocaleString("de-DE")} ${maintenanceAutomaticLabels[key] ?? key}`);
+  return parts.length ? `entfernt: ${parts.join(", ")}` : "nichts zu löschen";
 }
 
-// Switch for the automatic runs, with a short explanation of what they do. The choice is saved on the server.
+// One tile of the status strip: small title, value, optional second line.
+function autoStatusTile(label, value, sub = "") {
+  const tile = document.createElement("div");
+  const title = document.createElement("span");
+  title.className = "auto-label";
+  title.textContent = label;
+  const main = document.createElement("span");
+  main.className = "auto-value";
+  main.textContent = value;
+  tile.append(title, main);
+  if (sub) {
+    const line = document.createElement("span");
+    line.className = "auto-sub";
+    line.textContent = sub;
+    tile.append(line);
+  }
+  return tile;
+}
+
+async function saveMaintenanceAutomatic(payload, successText, control) {
+  if (control) control.disabled = true;
+  try {
+    await api("/admin-api/maintenance/automatic", { method: "POST", body: JSON.stringify(payload) });
+    showToast(successText);
+    await loadMaintenance();
+  } catch (error) {
+    showToast(error.message, "error");
+    await loadMaintenance().catch(() => {});
+  } finally {
+    if (control) control.disabled = false;
+  }
+}
+
+// The automatic maintenance: the main switch, when it ran and runs next, and one row per kind of row with its own
+// switch and period. Every change is saved at once on the server, so it also holds after a restart.
 function renderMaintenanceAuto(automatic) {
   const hours = Math.max(1, Math.round((automatic.intervalMs || 6 * 3_600_000) / 3_600_000));
-  const row = maintenanceSwitchRow({
+  const main = maintenanceSwitchRow({
     dataName: "auto",
     key: "automatic",
     label: "Automatische Wartung",
     description:
-      `Räumt alle ${hours} Stunden auf (der erste Lauf kommt fünf Minuten nach dem Start des Backends) und löscht nur Zeilen, die niemand mehr nutzen kann: ` +
-      `Logins, die seit mehr als ${automatic.deadLoginDays ?? 7} Tagen widerrufen oder abgelaufen sind, sowie TV-Kopplungscodes, Discord-Logins und Passwort-Reset-Tokens, die seit mehr als einem Tag abgelaufen sind. ` +
-      "Gültige Logins, Geräte, Ereignisse, Snapshots und Accounts fasst sie nie an. Der Schalter wird gespeichert und gilt auch nach einem Neustart.",
+      `Räumt alle ${hours} Stunden auf, der erste Lauf kommt fünf Minuten nach dem Start des Backends. Welche Arten von Zeilen dabei entfernt werden, wählst du unten. ` +
+      "Gültige Logins, Snapshots, Profildaten und Accounts fasst die Automatik nie an.",
     checked: automatic.enabled,
+    visibleDescription: true,
   });
-  const box = row.querySelector("input");
-  box.addEventListener("change", async () => {
+  const state = document.createElement("span");
+  state.className = `auto-state ${automatic.enabled ? "is-on" : "is-off"}`;
+  state.textContent = automatic.enabled ? "An" : "Aus";
+  main.append(state);
+  const box = main.querySelector("input");
+  box.addEventListener("change", () => {
     const wanted = box.checked;
-    box.disabled = true;
-    try {
-      await api("/admin-api/maintenance/automatic", { method: "POST", body: JSON.stringify({ enabled: wanted }) });
-      showToast(wanted ? "Automatische Wartung eingeschaltet." : "Automatische Wartung ausgeschaltet.");
-      await loadMaintenance();
-    } catch (error) {
-      box.checked = !wanted;
-      showToast(error.message, "error");
-    } finally {
-      box.disabled = false;
-    }
+    saveMaintenanceAutomatic({ enabled: wanted }, wanted ? "Automatische Wartung eingeschaltet." : "Automatische Wartung ausgeschaltet.", box);
   });
-  byId("maintenance-auto").replaceChildren(row);
+  byId("maintenance-auto").replaceChildren(main);
+
+  const lastRun = automatic.lastRun;
+  let last = ["Seit dem Start noch kein Lauf", "Der erste Lauf kommt fünf Minuten nach dem Start des Backends."];
+  if (lastRun) last = [formatDate(lastRun.at), lastRun.error ? `Fehler: ${lastRun.error}` : maintenanceRemovedText(lastRun.removed)];
+  byId("maintenance-auto-status").replaceChildren(
+    autoStatusTile("Letzter Lauf", last[0], last[1]),
+    autoStatusTile("Nächster Lauf", automatic.enabled && automatic.nextRunAt ? formatDate(automatic.nextRunAt) : "—", automatic.enabled ? `Danach alle ${hours} Stunden` : "Die Automatik ist aus"),
+  );
+
+  const container = byId("maintenance-auto-steps");
+  container.classList.toggle("is-off", !automatic.enabled);
+  const rows = (automatic.kinds ?? []).map((kind) => {
+    const setting = automatic.steps[kind.key];
+    const row = maintenanceSwitchRow({
+      dataName: "autoStep", key: kind.key, label: kind.label, description: kind.description, checked: setting.on, visibleDescription: true,
+    });
+    row.querySelector("input").addEventListener("change", (event) => {
+      saveMaintenanceAutomatic({ steps: { [kind.key]: { on: event.target.checked } } }, `${kind.label}: ${event.target.checked ? "an" : "aus"}.`, event.target);
+    });
+    if (kind.param) {
+      const field = maintenanceParamField({
+        value: setting.days, paramName: kind.key, paramLabel: kind.paramLabel, ariaLabel: `${kind.label}: ${kind.paramLabel}`, dataName: "autoDays",
+      });
+      // "change" fires when the field is left or Enter is pressed, so typing a number does not save every digit.
+      field.querySelector("input").addEventListener("change", (event) => {
+        const days = Number(event.target.value);
+        if (!Number.isInteger(days) || days < 1 || days > 3650) {
+          showToast("Bitte eine ganze Zahl von 1 bis 3650 eingeben.", "error");
+          event.target.value = String(setting.days);
+          return;
+        }
+        saveMaintenanceAutomatic({ steps: { [kind.key]: { days } } }, `${kind.label}: ${days} Tage.`, event.target);
+      });
+      row.append(field);
+    }
+    return row;
+  });
+  container.replaceChildren(...rows);
+  byId("maintenance-auto-note").textContent =
+    "„Verwaiste Profildaten“ und „Inaktive Accounts löschen“ gibt es hier bewusst nicht: Sie laufen nur auf Wunsch, mit Probelauf, in „Schritte wählen“.";
 }
 
 function maintenanceRunSummary(run) {
@@ -4904,11 +4981,16 @@ function maintenanceRunSummary(run) {
     return `${what}: ${formatBytes(details.sizeBefore)} → ${details.sizeAfter == null ? "?" : formatBytes(details.sizeAfter)}`;
   }
   if (run.operation === "maintenance_backup") return formatBytes(details.sizeBytes);
-  if (run.operation === "maintenance_automatic") return details.enabled ? "Eingeschaltet" : "Ausgeschaltet";
+  if (run.operation === "maintenance_automatic") {
+    const kinds = Object.fromEntries((maintenanceState.data?.automatic?.kinds ?? []).map((kind) => [kind.key, kind.label]));
+    const active = Object.entries(details.steps ?? {}).filter(([, setting]) => setting.on).map(([key, setting]) => `${kinds[key] ?? key}${setting.days ? ` (${setting.days} Tage)` : ""}`);
+    return `${details.enabled ? "An" : "Aus"}${active.length ? ` · ${active.join(", ")}` : ""}`;
+  }
   const primary = {
     sessions: (counts) => counts.rows,
     pairing: (counts) => (counts.tvPairings ?? 0) + (counts.discordLogins ?? 0) + (counts.passwordResets ?? 0),
     devices: (counts) => counts.presence,
+    superseded: (counts) => counts.presence,
     events: (counts) => counts.rows,
     orphans: (counts) => counts.accounts,
     accounts: (counts) => counts.deleted,
@@ -4921,12 +5003,8 @@ function maintenanceRunSummary(run) {
 
 function renderMaintenance(data) {
   maintenanceState.data = data;
-  const [automatic, lastRun, nextRun] = formatMaintenanceAutomatic(data.automatic);
   renderDashboardFacts("maintenance-facts", [
     ["Größe der Datenbank", formatBytes(data.database.sizeBytes)],
-    ["Automatische Wartung", automatic],
-    ["Letzter automatischer Lauf", lastRun],
-    ["Nächster automatischer Lauf", nextRun],
     ["Backup-Werkzeug", data.backup.available ? data.backup.version : "nicht vorhanden"],
   ]);
   renderMaintenanceAuto(data.automatic);

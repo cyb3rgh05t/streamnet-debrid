@@ -27,7 +27,7 @@ import { applyAppSettingValues } from "./admin-snapshots.js";
 import { readAppSettingDefaults } from "./app-setting-defaults.js";
 import { registerPresenceRoutes } from "./presence.js";
 import { buildAccountSyncEvent, normalizeSourceDeviceId, syncEventKinds } from "./sync-events.js";
-import { readMaintenanceSetting, startMaintenance } from "./maintenance.js";
+import { readMaintenanceSettings, startMaintenance } from "./maintenance.js";
 
 const { Pool } = pg;
 const pool = new Pool({ connectionString: config.databaseUrl });
@@ -1327,8 +1327,8 @@ app.addHook("onClose", async () => {
 app.listen({ host: "0.0.0.0", port: config.port })
   .then(async () => {
     // The switch saved in the admin panel wins over MAINTENANCE_ENABLED.
-    const saved = await readMaintenanceSetting(pool);
-    stopMaintenance = startMaintenance(pool, app.log, { enabled: saved ?? config.maintenanceEnabled });
+    const saved = await readMaintenanceSettings(pool);
+    stopMaintenance = startMaintenance(pool, app.log, { enabled: saved.enabled ?? config.maintenanceEnabled, steps: saved.steps });
   })
   .catch((error) => {
     app.log.error(error);

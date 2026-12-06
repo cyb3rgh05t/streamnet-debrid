@@ -59,6 +59,7 @@ function statusPool({ failWith } = {}) {
           ],
         };
       }
+      if (sql.includes("count(*)::int as hidden")) return { rows: [{ hidden: 3 }] };
       if (sql.includes("count(*)::int as devices")) return { rows: [{ devices: 7 }] };
       if (sql.includes("count(*)::int as accounts")) return { rows: [{ accounts: 12 }] };
       if (sql.includes("not exists")) {
@@ -74,7 +75,7 @@ test("version status lists only accounts with outdated devices and counts the re
   assert.equal(status.available, true);
   assert.deepEqual(status.totals, {
     devices: 5, current: 2, outdated: 2, ahead: 0, unknown: 1,
-    accounts: 3, accountsOutdated: 1, staleDevices: 7, accountsWithoutDevice: 4, accountsTotal: 12,
+    accounts: 3, accountsOutdated: 1, staleDevices: 7, supersededDevices: 3, accountsWithoutDevice: 4, accountsTotal: 12,
   });
   assert.equal(status.accounts.length, 1);
   const [account] = status.accounts;

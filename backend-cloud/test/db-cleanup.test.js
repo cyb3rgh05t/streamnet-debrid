@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import test from "node:test";
 import pg from "pg";
 import { cleanupSteps, parseCleanupDays, requiredConfirmation, runCleanup } from "../src/db-cleanup.js";
+import { readVersionStatus } from "../src/version-status.js";
 
 function mockPool({ lock = true, rowCounts = {}, failOn = null } = {}) {
   const statements = [];
@@ -112,7 +113,7 @@ test("only deleting accounts needs a typed confirmation and is never on by defau
 test("no step can log a device out: logins are only ever removed once they are dead", () => {
   // A device holds exactly one valid login and renews it by rotation, so two valid logins with the same client, browser id and
   // IP cannot be told apart from two real devices. Such a step once logged out real users; it must not come back.
-  assert.deepEqual(cleanupSteps.map((step) => step.key), ["sessions", "pairing", "devices", "events", "orphans", "accounts"]);
+  assert.deepEqual(cleanupSteps.map((step) => step.key), ["sessions", "pairing", "devices", "superseded", "events", "orphans", "accounts"]);
   assert.ok(!cleanupSteps.some((step) => /logins? (ab|revok)/i.test(step.label + step.description)));
 });
 
@@ -184,4 +185,51 @@ test("against a real database the orphan step only removes profiles deleted on p
   assert.deepEqual(Object.keys(after.payload.iptvByProfile).sort(), ["main", "recent", "unmarked"]);
   assert.equal(after.payload.iptvByProfile.main.m3uUrl, "keep");
   assert.equal(Number(after.revision), 8);
+});
+
+test("against a real database a device is only replaced by a newer one of the same kind, and the statistics agree", { skip: !databaseUrl && "TEST_DATABASE_URL is not set" }, async (t) => {
+  const pool = new pg.Pool({ connectionString: databaseUrl });
+  const tag = crypto.randomUUID().slice(0, 8);
+  const account = async (name) => (await pool.query("insert into accounts (email, email_normalized) values ($1, $1) returning id", [`${name}-${tag}@example.test`])).rows[0].id;
+  const accountA = await account("a");
+  const accountB = await account("b");
+  t.after(async () => {
+    await pool.query("delete from accounts where id = any($1::uuid[])", [[accountA, accountB]]);
+    await pool.end();
+  });
+  const device = (accountId, install, { type = "tv", distribution = "sideload", version = "2.6.043", daysAgo = 0 }) =>
+    pool.query(
+      `insert into device_presence (account_id, install_id, platform, device_type, app_version, distribution, last_seen)
+       values ($1, $2, 'android', $3, $4, $5, now() - make_interval(days => $6))`,
+      [accountId, `${tag}-${install}`, type, version, distribution, daysAgo],
+    );
+  // Account A: the TV was reinstalled (old id silent for 10 days, new id active), plus things that must stay.
+  await device(accountA, "tv-old", { daysAgo: 10, version: "2.6.031" });
+  await device(accountA, "tv-new", { daysAgo: 0, version: "2.6.046" });
+  await device(accountA, "tv-recent", { daysAgo: 2, version: "2.6.040" });
+  await device(accountA, "phone-only", { type: "phone", daysAgo: 10 });
+  await device(accountA, "tv-play", { distribution: "play", daysAgo: 10 });
+  // Account B: the only TV, silent for 10 days. Nothing newer, so nothing replaces it.
+  await device(accountB, "tv-alone", { daysAgo: 10 });
+  await pool.query("insert into app_usage_events (event_name, install_id, account_id, created_at) values ('app_start', $1, $2, now() - interval '10 days')", [`${tag}-tv-old`, accountA]);
+
+  const ids = async (accountId) => (await pool.query("select install_id from device_presence where account_id = $1 order by install_id", [accountId])).rows.map((row) => row.install_id.replace(`${tag}-`, ""));
+  const latest = { android: "2.6.046" };
+  const mine = (status) => status.accounts.filter((entry) => [accountA, accountB].includes(entry.accountId));
+  const before = await readVersionStatus(pool, latest);
+  const outdatedBefore = mine(before).find((entry) => entry.accountId === accountA).devices.map((entry) => entry.version);
+  assert.ok(!outdatedBefore.includes("2.6.031"), "the statistics already leave the replaced TV out");
+  assert.ok(before.totals.supersededDevices >= 1);
+
+  const dry = await runCleanup(pool, { steps: ["superseded"], params: { supersededDays: 7 } });
+  assert.equal(dry.failed, false);
+  assert.deepEqual(await ids(accountA), ["phone-only", "tv-new", "tv-old", "tv-play", "tv-recent"], "a dry run changes nothing");
+
+  const real = await runCleanup(pool, { steps: ["superseded"], params: { supersededDays: 7 }, apply: true });
+  assert.equal(real.failed, false);
+  assert.deepEqual(await ids(accountA), ["phone-only", "tv-new", "tv-play", "tv-recent"]);
+  assert.deepEqual(await ids(accountB), ["tv-alone"]);
+  assert.equal((await pool.query("select count(*)::int as n from app_usage_events where install_id = $1", [`${tag}-tv-old`])).rows[0].n, 0, "its events go with it");
+  const again = await runCleanup(pool, { steps: ["superseded"], params: { supersededDays: 7 }, apply: true });
+  assert.equal(again.results[0].counts.presence, 0);
 });

@@ -4,10 +4,16 @@
 import crypto from "node:crypto";
 import { deleteAccountData } from "./account-deletion.js";
 import { applyAdminSnapshotMutation, orphanProfileData } from "./admin-snapshots.js";
-import { deadLoginCondition, expiredPairingCondition, maintenanceLockKey } from "./maintenance.js";
+import {
+  deadLoginCondition,
+  expiredPairingCondition,
+  maintenanceLockKey,
+  supersededDefaultDays,
+  supersededDeviceCondition,
+} from "./cleanup-conditions.js";
 import { payloadUpdatedAtMillis } from "./snapshots.js";
 
-export const cleanupDefaults = { sessionDays: 7, deviceDays: 30, eventDays: 7, orphanDays: 30, accountDays: 90 };
+export const cleanupDefaults = { sessionDays: 7, deviceDays: 30, supersededDays: supersededDefaultDays, eventDays: 7, orphanDays: 30, accountDays: 90 };
 export const maxCleanupDays = 3650;
 
 // `danger` steps never run by default and need an explicit typed confirmation in the admin panel.
@@ -23,8 +29,9 @@ export const cleanupSteps = [
   },
   {
     key: "pairing",
-    label: "Abgelaufene Kopplungen und Tokens",
-    description: "TV-Kopplungscodes, Discord-Logins und Passwort-Reset-Tokens, die seit mehr als einem Tag abgelaufen sind.",
+    label: "Abgelaufene Einmal-Codes",
+    description:
+      "TV-Kopplungscodes (10 Minuten gültig), Discord-Logins und Passwort-Reset-Tokens, die seit mehr als einem Tag abgelaufen sind. Das ist nicht die Anmeldung eines Fernsehers: die steht bei den Logins und bleibt unberührt.",
     param: null,
     defaultOn: true,
     danger: false,
@@ -34,6 +41,16 @@ export const cleanupSteps = [
     label: "Lange stille Geräte",
     description: "Geräte, die sich lange nicht gemeldet haben, samt Live-Status und App-Start-Ereignissen. Sie erscheinen beim nächsten Start der App neu.",
     param: "deviceDays",
+    paramLabel: "Tage still",
+    defaultOn: true,
+    danger: false,
+  },
+  {
+    key: "superseded",
+    label: "Ersetzte Geräte",
+    description:
+      "Geräte, die sich seit der Frist nicht gemeldet haben, obwohl ein neueres Gerät derselben Art (Account, Plattform, Gerätetyp) aktiv ist. Typisch nach einer Neuinstallation oder gelöschten App-Daten, weil die App dann eine neue Geräte-Id anlegt. Sie erscheinen beim nächsten Start der App neu.",
+    param: "supersededDays",
     paramLabel: "Tage still",
     defaultOn: true,
     danger: false,
@@ -239,10 +256,10 @@ const stepRunners = {
     }),
   },
   pairing: {
-    title: () => "Abgelaufene Kopplungen und Tokens (seit mehr als 1 Tag)",
+    title: () => "Abgelaufene Einmal-Codes (seit mehr als 1 Tag)",
     run: async (client) => ({
       facts: [
-        { key: "tvPairings", label: "TV-Kopplungen", value: await count(client, `delete from tv_device_auth_sessions where ${expiredPairingCondition}`) },
+        { key: "tvPairings", label: "TV-Kopplungscodes (Einmal-Codes)", value: await count(client, `delete from tv_device_auth_sessions where ${expiredPairingCondition}`) },
         { key: "discordLogins", label: "Discord-Logins", value: await count(client, `delete from discord_auth_sessions where ${expiredPairingCondition}`) },
         { key: "passwordResets", label: "Passwort-Reset-Tokens", value: await count(client, `delete from password_reset_tokens where ${expiredPairingCondition}`) },
       ],
@@ -282,6 +299,29 @@ const stepRunners = {
                 and not exists (select 1 from device_presence p where p.install_id = e.install_id)`,
             [params.deviceDays],
           ),
+        },
+      ],
+    }),
+  },
+  superseded: {
+    title: ({ supersededDays }) => `Ersetzte Geräte (seit ${supersededDays} Tagen still, neueres Gerät derselben Art aktiv)`,
+    run: async (client, { params }) => ({
+      facts: [
+        {
+          key: "events",
+          label: "App-Start-Ereignisse dieser Geräte",
+          value: await count(
+            client,
+            `delete from app_usage_events e using device_presence d
+              where d.account_id = e.account_id and d.install_id = e.install_id
+                and ${supersededDeviceCondition("d", "$1")}`,
+            [params.supersededDays],
+          ),
+        },
+        {
+          key: "presence",
+          label: "Geräteeinträge (Live-Status)",
+          value: await count(client, `delete from device_presence d where ${supersededDeviceCondition("d", "$1")}`, [params.supersededDays]),
         },
       ],
     }),

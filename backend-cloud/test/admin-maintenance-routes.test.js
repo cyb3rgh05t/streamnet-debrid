@@ -62,13 +62,15 @@ test("the page data lists sizes, steps with their confirmation words, past runs 
   const body = response.json();
   assert.deepEqual(body.database, { sizeBytes: 4096, tables: [{ name: "account_sessions", sizeBytes: 2048, rows: 10 }] });
   assert.deepEqual(body.steps.map((step) => [step.key, step.danger, step.confirmation]), [
-    ["sessions", false, null], ["pairing", false, null], ["devices", false, null], ["events", false, null],
+    ["sessions", false, null], ["pairing", false, null], ["devices", false, null], ["superseded", false, null], ["events", false, null],
     ["orphans", false, null], ["accounts", true, "ACCOUNTS LÖSCHEN"],
   ]);
-  assert.deepEqual(body.defaults, { sessionDays: 7, deviceDays: 30, eventDays: 7, orphanDays: 30, accountDays: 90 });
+  assert.deepEqual(body.defaults, { sessionDays: 7, deviceDays: 30, supersededDays: 3, eventDays: 7, orphanDays: 30, accountDays: 90 });
   assert.equal(body.runs[0].admin_email, "admin@example.test");
   assert.deepEqual(body.backup, { available: true, version: "pg_dump (PostgreSQL) 16.16" });
   assert.equal(typeof body.automatic.enabled, "boolean");
+  assert.deepEqual(body.automatic.kinds.map((kind) => kind.key), ["sessions", "pairing", "devices", "superseded", "events"]);
+  assert.deepEqual(body.automatic.steps.sessions, { on: true, days: 7 });
   const runsQuery = statements.find(({ sql }) => sql.includes("from admin_audit_logs"));
   assert.deepEqual(runsQuery.params, [["maintenance_run", "maintenance_vacuum", "maintenance_backup", "maintenance_automatic"]]);
 });
@@ -88,7 +90,7 @@ test("the automatic maintenance can be switched from the panel; it is saved, aud
   assert.equal(off.json().automatic.enabled, false);
   assert.equal(off.json().automatic.nextRunAt, null);
   const saved = statements.find(({ sql }) => sql.includes("insert into catalog_config"));
-  assert.deepEqual(saved.params, ["maintenance-automatic", JSON.stringify({ enabled: false })]);
+  assert.equal(JSON.parse(saved.params[1]).enabled, false);
   assert.equal(audits(statements).length, 1);
   assert.equal(audits(statements)[0].params[2], "maintenance_automatic");
 
@@ -96,6 +98,39 @@ test("the automatic maintenance can be switched from the panel; it is saved, aud
   assert.equal(on.json().automatic.enabled, true);
 });
 
+test("the automatic maintenance takes a switch and a period per kind, keeps what is not sent and rejects nonsense", async (t) => {
+  const { post, statements } = fixture(t);
+  const bad = [
+    { steps: [] },
+    { steps: { drop_everything: { on: true } } },
+    { steps: { orphans: { on: true } } },
+    { steps: { devices: { days: 0 } } },
+    { steps: { devices: { days: "x" } } },
+    { steps: { pairing: { days: 5 } } },
+    { steps: { sessions: { on: "yes" } } },
+    { steps: { sessions: null } },
+  ];
+  for (const payload of bad) assert.equal((await post("/admin-api/maintenance/automatic", payload)).statusCode, 400, JSON.stringify(payload));
+  assert.equal(statements.length, 0);
+
+  const changed = await post("/admin-api/maintenance/automatic", { steps: { devices: { on: true, days: 45 }, sessions: { days: 14 } } });
+  assert.equal(changed.statusCode, 200);
+  const { steps } = changed.json().automatic;
+  assert.deepEqual(steps.devices, { on: true, days: 45 });
+  assert.deepEqual(steps.sessions, { on: true, days: 14 });
+  assert.deepEqual(steps.pairing, { on: true });
+  assert.deepEqual(steps.events, { on: false, days: 7 });
+  assert.deepEqual(steps.superseded, { on: false, days: 3 });
+  const saved = JSON.parse(statements.find(({ sql }) => sql.includes("insert into catalog_config")).params[1]);
+  assert.deepEqual(saved.steps.devices, { on: true, days: 45 });
+  const [entry] = audits(statements);
+  assert.equal(entry.params[3], "Automatische Wartung: Auswahl geändert");
+
+  // A later change that only sends one kind leaves the earlier choices alone.
+  const next = await post("/admin-api/maintenance/automatic", { steps: { events: { on: true } } });
+  assert.deepEqual(next.json().automatic.steps.devices, { on: true, days: 45 });
+  assert.deepEqual(next.json().automatic.steps.events, { on: true, days: 7 });
+});
 test("a run needs steps that exist and sensible periods, and says what is wrong", async (t) => {
   const { post, state } = fixture(t);
   const cases = [

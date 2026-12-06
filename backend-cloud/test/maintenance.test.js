@@ -4,9 +4,10 @@ import test from "node:test";
 import pg from "pg";
 import {
   getMaintenanceStatus,
-  readMaintenanceSetting,
+  readMaintenanceSettings,
   runMaintenance,
-  saveMaintenanceSetting,
+  saveMaintenanceSettings,
+  setAutomaticSteps,
   setMaintenanceEnabled,
   startMaintenance,
 } from "../src/maintenance.js";
@@ -128,20 +129,66 @@ test("the switch can be turned on and off while the timers keep running", async 
   stop();
 });
 
-test("the saved switch is read and written in catalog_config, and a missing table leaves it undecided", async () => {
-  assert.equal(await readMaintenanceSetting({ query: async () => ({ rows: [{ payload: { enabled: false } }] }) }), false);
-  assert.equal(await readMaintenanceSetting({ query: async () => ({ rows: [{ payload: { enabled: true } }] }) }), true);
-  assert.equal(await readMaintenanceSetting({ query: async () => ({ rows: [] }) }), null);
-  assert.equal(await readMaintenanceSetting({ query: async () => ({ rows: [{ payload: { enabled: "no" } }] }) }), null);
+test("the saved settings are read and written in catalog_config, and a missing table leaves everything at the defaults", async () => {
+  const read = (payload) => readMaintenanceSettings({ query: async () => ({ rows: payload === undefined ? [] : [{ payload }] }) });
+  assert.equal((await read({ enabled: false })).enabled, false);
+  assert.equal((await read({ enabled: true })).enabled, true);
+  assert.equal((await read(undefined)).enabled, null);
+  assert.equal((await read({ enabled: "no" })).enabled, null);
+  const defaults = { sessions: { on: true, days: 7 }, pairing: { on: true }, devices: { on: false, days: 30 }, superseded: { on: false, days: 3 }, events: { on: false, days: 7 } };
+  assert.deepEqual((await read({ enabled: true })).steps, defaults, "an older row without choices keeps today's behaviour");
+  assert.deepEqual((await read({ steps: { devices: { on: true, days: -3 }, events: { on: "x" }, bogus: { on: true } } })).steps.devices, { on: true, days: 30 }, "a wrong period falls back");
   const missing = { query: async () => { throw Object.assign(new Error("no table"), { code: "42P01" }); } };
-  assert.equal(await readMaintenanceSetting(missing), null);
+  assert.deepEqual(await readMaintenanceSettings(missing), { enabled: null, steps: defaults });
 
   const calls = [];
-  await saveMaintenanceSetting({ query: async (sql, params) => { calls.push({ sql, params }); return {}; } }, true);
+  await saveMaintenanceSettings({ query: async (sql, params) => { calls.push({ sql, params }); return {}; } }, { enabled: true, steps: { devices: { on: true, days: 20 } } });
   assert.match(calls[0].sql, /insert into catalog_config/);
-  assert.deepEqual(calls[0].params, ["maintenance-automatic", JSON.stringify({ enabled: true })]);
+  assert.deepEqual(JSON.parse(calls[0].params[1]), { enabled: true, steps: { ...defaults, devices: { on: true, days: 20 } } });
 });
 
+test("the automatic run only does the kinds that are switched on", async () => {
+  const none = mockPool();
+  setAutomaticSteps({ sessions: { on: false }, pairing: { on: false } });
+  const result = await runMaintenance(none.pool, null);
+  assert.equal(none.statements.length, 0, "nothing chosen: not even a connection is used");
+  assert.deepEqual(result.removed, {});
+
+  const onlyLogins = mockPool();
+  setAutomaticSteps({ sessions: { on: true, days: 21 } });
+  await runMaintenance(onlyLogins.pool, null);
+  const logins = deletes(onlyLogins.statements);
+  assert.equal(logins.length, 1);
+  assert.deepEqual(logins[0].params, [21, 2000]);
+
+  const withPairing = mockPool();
+  setAutomaticSteps({ pairing: { on: true } });
+  await runMaintenance(withPairing.pool, null);
+  assert.equal(deletes(withPairing.statements).length, 4);
+  setAutomaticSteps({ sessions: { on: true, days: 7 } });
+});
+
+test("devices and events go through the clean-up steps, under the same lock, and are counted", async () => {
+  const statements = [];
+  const client = {
+    async query(sql, params) {
+      statements.push({ sql: sql.trim(), params });
+      if (sql.includes("pg_try_advisory_xact_lock")) return { rows: [{ locked: true }] };
+      return { rowCount: 3, rows: [] };
+    },
+    release() {},
+  };
+  setAutomaticSteps({ sessions: { on: false }, pairing: { on: false }, devices: { on: true, days: 40 }, superseded: { on: true, days: 9 }, events: { on: true, days: 5 } });
+  const result = await runMaintenance({ connect: async () => client }, null);
+  assert.deepEqual(result.removed, { devices: 3, supersededDevices: 3, events: 3 });
+  assert.equal(statements.at(-1).sql, "commit");
+  assert.ok(statements.some(({ params }) => params?.[0] === 40) && statements.some(({ params }) => params?.[0] === 9) && statements.some(({ params }) => params?.[0] === 5));
+  assert.ok(!statements.some(({ sql }) => /account_sync_snapshots|account_sessions/.test(sql)), "never touches snapshots or logins");
+
+  const busy = { connect: async () => ({ query: async (sql) => (sql.includes("pg_try_advisory_xact_lock") ? { rows: [{ locked: false }] } : { rows: [] }), release() {} }) };
+  assert.equal((await runMaintenance(busy, null)).skipped, true);
+  setAutomaticSteps({ sessions: { on: true, days: 7 }, pairing: { on: true }, devices: { on: false }, superseded: { on: false }, events: { on: false } });
+});
 // The real check: a PostgreSQL with the migrations applied. Run with TEST_DATABASE_URL=postgres://... npm test
 const databaseUrl = process.env.TEST_DATABASE_URL;
 test("against a real database only dead rows go and everything else stays", { skip: !databaseUrl && "TEST_DATABASE_URL is not set" }, async (t) => {
