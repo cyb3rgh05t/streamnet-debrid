@@ -176,25 +176,44 @@ class ArflixApplication : Application(), Configuration.Provider, ImageLoaderFact
 
         // Observe auth state: start realtime on login, stop on logout
         appScope.launch {
+            // The last state that was not just a transition, to tell a reconnect from the first start.
+            var lastSettledState: AuthState? = null
             authRepository.authState.collectLatest { state ->
                 when (state) {
                     is AuthState.Authenticated -> {
+                        val reconnected = lastSettledState is AuthState.NotAuthenticated || lastSettledState is AuthState.Error
+                        lastSettledState = state
                         delay(2_000L)
                         if (!authRepository.getCurrentUserId().isNullOrBlank()) {
                             cloudSyncCoordinator.start()
                             if (BuildConfig.ENABLE_REALTIME_CLOUD_SYNC) {
                                 realtimeSyncManager.start()
                             }
-                            runCatching { cloudSyncRepository.pullFromCloud() }
+                            val pull = runCatching { cloudSyncRepository.pullFromCloud() }.getOrNull()
+                            // Screens that were open while the cloud was gone have not seen the pulled state.
+                            if (reconnected && pull != null && pull != CloudSyncRepository.RestoreResult.FAILED) {
+                                realtimeSyncManager.notifyCloudRestored()
+                            }
                         }
                     }
                     AuthState.NotAuthenticated -> {
+                        lastSettledState = state
                         realtimeSyncManager.stop()
                         cloudSyncCoordinator.stop()
                     }
                     is AuthState.Error -> {
+                        lastSettledState = state
                         realtimeSyncManager.stop()
                         cloudSyncCoordinator.stop()
+                        // The session check only runs at app start; without a retry a short server outage there
+                        // would leave sync off until the app is restarted. collectLatest ends this loop as soon
+                        // as the state changes (signed in, or no saved session).
+                        var waitMs = AUTH_RETRY_INITIAL_DELAY_MS
+                        while (true) {
+                            delay(waitMs)
+                            runCatching { authRepository.checkAuthState() }
+                            waitMs = (waitMs * 2).coerceAtMost(AUTH_RETRY_MAX_DELAY_MS)
+                        }
                     }
                     AuthState.Loading -> Unit
                 }
@@ -365,3 +384,6 @@ class ArflixApplication : Application(), Configuration.Provider, ImageLoaderFact
         }
     }
 }
+// Retry of the cloud session check after it failed at app start: first after 15 seconds, then doubling up to 5 minutes.
+private const val AUTH_RETRY_INITIAL_DELAY_MS = 15_000L
+private const val AUTH_RETRY_MAX_DELAY_MS = 300_000L

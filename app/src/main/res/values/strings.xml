@@ -1744,4 +1744,8 @@
         <item>Phase 5 — The Multiverse War (2025–2026)</item>
         <item>Phase 6 — Doomsday (2026)</item>
     </string-array>
+    <string name="cloud_notice_session_lost">Cloud disconnected: your login expired. Sign in again in Settings.</string>
+    <string name="cloud_notice_unreachable">Cloud unreachable. Trying again automatically.</string>
+    <string name="cloud_notice_reconnecting">Reconnecting to the cloud…</string>
+    <string name="cloud_notice_reconnected">Cloud connected again</string>
 </resources>

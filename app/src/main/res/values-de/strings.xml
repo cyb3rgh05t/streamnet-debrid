@@ -1668,4 +1668,8 @@
         <item>Phase 5 — Der Multiversum-Krieg (2025–2026)</item>
         <item>Phase 6 — Doomsday (2026)</item>
     </string-array>
+    <string name="cloud_notice_session_lost">Cloud getrennt: Die Anmeldung ist abgelaufen. In den Einstellungen erneut anmelden.</string>
+    <string name="cloud_notice_unreachable">Cloud nicht erreichbar. Es wird automatisch erneut versucht.</string>
+    <string name="cloud_notice_reconnecting">Verbindung zur Cloud wird neu aufgebaut…</string>
+    <string name="cloud_notice_reconnected">Cloud wieder verbunden</string>
 </resources>

@@ -99,6 +99,15 @@ class RealtimeSyncManager @Inject constructor(
     private val _syncStatusFlow = MutableStateFlow(CloudSyncStatus.NOT_SIGNED_IN)
     val syncStatusFlow: StateFlow<CloudSyncStatus> = _syncStatusFlow.asStateFlow()
 
+    /**
+     * The account was (re)connected while the app is running: tell the open screens to reload what the cloud
+     * brought in (Continue Watching, catalogs, settings), like after a push from another device.
+     */
+    fun notifyCloudRestored() {
+        _accountSyncEvents.tryEmit(Unit)
+        _watchHistoryEvents.tryEmit(Unit)
+    }
+
     fun markPush() {
         lastPushTimestamp = System.currentTimeMillis()
     }

@@ -167,6 +167,9 @@ class MainActivity : ComponentActivity() {
     lateinit var cloudSyncRepository: Lazy<CloudSyncRepository>
 
     @Inject
+    lateinit var realtimeSyncManager: Lazy<com.arflix.tv.data.repository.RealtimeSyncManager>
+
+    @Inject
     lateinit var traktRepository: Lazy<TraktRepository>
 
     @Inject
@@ -480,6 +483,7 @@ class MainActivity : ComponentActivity() {
                         watchlistRepository = watchlistRepository.get(),
                         iptvRepository = iptvRepository.get(),
                         cloudSyncRepository = cloudSyncRepository.get(),
+                        cloudSyncStatus = realtimeSyncManager.get().syncStatusFlow,
                         launcherContinueWatchingRepository = launcherContinueWatchingRepository.get(),
                         offlineDownloadRepository = offlineDownloadRepository.get(),
                         oledBlackBackground = oledBlackBackground,
@@ -739,6 +743,7 @@ fun ArflixApp(
     watchlistRepository: WatchlistRepository,
     iptvRepository: com.arflix.tv.data.repository.IptvRepository,
     cloudSyncRepository: CloudSyncRepository,
+    cloudSyncStatus: kotlinx.coroutines.flow.StateFlow<com.arflix.tv.data.repository.CloudSyncStatus>,
     launcherContinueWatchingRepository: LauncherContinueWatchingRepository,
     offlineDownloadRepository: OfflineDownloadRepository,
     oledBlackBackground: Boolean = false,
@@ -874,6 +879,59 @@ fun ArflixApp(
             )
         }
     }
+    // Tell the user when the cloud is not working: the saved login was rejected, the session check keeps failing,
+    // or the realtime connection has been down for a while. Silence is only right while everything works.
+    val cloudSessionLost by authRepository.cloudSessionLost.collectAsStateWithLifecycle()
+    val cloudSyncState by cloudSyncStatus.collectAsStateWithLifecycle()
+    var cloudReconnectingForLong by remember { mutableStateOf(false) }
+    LaunchedEffect(cloudSyncState) {
+        cloudReconnectingForLong = false
+        if (cloudSyncState == com.arflix.tv.data.repository.CloudSyncStatus.RECONNECTING) {
+            delay(20_000L)
+            cloudReconnectingForLong = true
+        }
+    }
+    val cloudNotice = com.arflix.tv.ui.components.resolveCloudNotice(
+        authState = authState,
+        sessionLost = cloudSessionLost,
+        syncStatus = cloudSyncState,
+        reconnectingForLong = cloudReconnectingForLong,
+    )
+    var cloudNoticeVisible by remember { mutableStateOf(false) }
+    var previousCloudNotice by remember { mutableStateOf<com.arflix.tv.ui.components.CloudNoticeKind?>(null) }
+    LaunchedEffect(cloudNotice) {
+        val previous = previousCloudNotice
+        previousCloudNotice = cloudNotice
+        if (cloudNotice != null) {
+            cloudNoticeVisible = true
+            if (cloudNotice != com.arflix.tv.ui.components.CloudNoticeKind.RECONNECTING) {
+                // The toast host starts collecting in the same frame; wait so the first message is not dropped.
+                delay(1_000L)
+                AppToastBus.show(
+                    message = context.getString(
+                        if (cloudNotice == com.arflix.tv.ui.components.CloudNoticeKind.SESSION_LOST) {
+                            R.string.cloud_notice_session_lost
+                        } else {
+                            R.string.cloud_notice_unreachable
+                        }
+                    ),
+                    type = ToastType.ERROR,
+                    durationMs = 6_000L
+                )
+            }
+            delay(25_000L)
+            cloudNoticeVisible = false
+        } else {
+            cloudNoticeVisible = false
+            if (previous != null && authState is AuthState.Authenticated) {
+                AppToastBus.show(
+                    message = context.getString(R.string.cloud_notice_reconnected),
+                    type = ToastType.SUCCESS,
+                    durationMs = 3_000L
+                )
+            }
+        }
+    }
     LaunchedEffect(currentRoute) {
         if (currentRoute?.startsWith("tv") != true) {
             iptvFullscreen = false
@@ -984,6 +1042,14 @@ fun ArflixApp(
                 },
                 onExitApp = { showExitConfirmation = true }
                 )
+                if (cloudNoticeVisible && cloudNotice != null && currentRoute?.contains("player") != true) {
+                    com.arflix.tv.ui.components.CloudConnectionNotice(
+                        kind = cloudNotice,
+                        modifier = Modifier
+                            .align(androidx.compose.ui.Alignment.BottomEnd)
+                            .padding(16.dp),
+                    )
+                }
                 if (showCloudSetupDialog) {
                     com.arflix.tv.ui.components.CloudSetupUnavailableDialog(
                         isRetrying = retryingCloudSetup,

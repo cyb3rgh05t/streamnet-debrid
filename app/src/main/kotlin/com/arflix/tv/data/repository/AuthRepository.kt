@@ -426,6 +426,18 @@ class AuthRepository @Inject constructor(
     }
 
 
+    // True once the server rejected the saved login (revoked or expired session) and until the user signs in again.
+    // Kept on disk so the hint is still shown after an app restart; a deliberate sign-out does not set it.
+    private val sessionStatePrefs by lazy { context.getSharedPreferences("cloud_session_state", Context.MODE_PRIVATE) }
+    private val _cloudSessionLost by lazy { MutableStateFlow(sessionStatePrefs.getBoolean("session_lost", false)) }
+    val cloudSessionLost: StateFlow<Boolean> get() = _cloudSessionLost.asStateFlow()
+
+    private fun setCloudSessionLost(lost: Boolean) {
+        if (_cloudSessionLost.value == lost) return
+        _cloudSessionLost.value = lost
+        sessionStatePrefs.edit().putBoolean("session_lost", lost).apply()
+    }
+
     // Auth state
     private val _authState = MutableStateFlow<AuthState>(AuthState.Loading)
     val authState: StateFlow<AuthState> = _authState.asStateFlow()
@@ -493,6 +505,7 @@ class AuthRepository @Inject constructor(
                     val profile = UserProfile(id = userId, email = email)
                     traktRepositoryProvider.get().setUserId(userId)
                     _userProfile.value = profile
+                    setCloudSessionLost(false)
                     _authState.value = AuthState.Authenticated(userId, email, profile)
                 } else {
                     _authState.value = AuthState.NotAuthenticated
@@ -666,6 +679,7 @@ class AuthRepository @Inject constructor(
             if (!resolvedUserId.isNullOrBlank()) {
                 val profile = UserProfile(id = resolvedUserId, email = resolvedEmail ?: "")
                 _userProfile.value = profile
+                setCloudSessionLost(false)
                 _authState.value = AuthState.Authenticated(
                     resolvedUserId,
                     resolvedEmail ?: profile.email,
@@ -724,6 +738,8 @@ class AuthRepository @Inject constructor(
         runCatching { context.settingsDataStore.edit { prefs -> prefs.clear() } }
 
         _userProfile.value = null
+        // A deliberate sign-out is not a lost connection.
+        setCloudSessionLost(false)
         _authState.value = AuthState.NotAuthenticated
     }
 
@@ -899,6 +915,7 @@ class AuthRepository @Inject constructor(
             }
         }
         if (!sessionCleared) return
+        setCloudSessionLost(true)
         _userProfile.value = null
         _authState.value = AuthState.NotAuthenticated
         AppLogger.breadcrumb("Auth", "cloud_session_revoked", severity = "warning")
