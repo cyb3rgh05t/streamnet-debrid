@@ -41,7 +41,8 @@ test("admin polls every 15 seconds and updates only devices, preserving editor a
   assert.equal(f.interval.ms, 15_000);
   await f.interval.fn();
   assert.deepEqual(f.calls, ["/admin-api/accounts/account-a"]);
-  assert.deepEqual(f.renders, [[["new-status"], true]]);
+  // The third argument is the web-player summary of the account (none in this fixture).
+  assert.deepEqual(f.renders, [[["new-status"], true, undefined]]);
   assert.equal(f.state.selectedAccount, f.selectedAccount);
   assert.equal(f.state.selectedAccount.snapshot.unsaved, true);
 });

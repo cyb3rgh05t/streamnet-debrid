@@ -38,6 +38,8 @@ export function summarizeDevices(rows) {
   const seen = new Set();
   for (const row of [...rows].sort((a, b) => new Date(b.last_seen) - new Date(a.last_seen))) {
     if (!(new Date(row.last_seen).getTime() >= cutoff)) continue;
+    // Browser profiles say nothing about the devices of an account (see version-status.js).
+    if (row.platform === "web") continue;
     const device = { platform: row.platform || "", deviceType: row.device_type || "", version: row.app_version || "" };
     const key = `${device.platform}|${device.deviceType}|${device.version}`;
     if (seen.has(key)) continue;

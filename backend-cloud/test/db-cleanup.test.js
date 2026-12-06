@@ -209,25 +209,35 @@ test("against a real database a device is only replaced by a newer one of the sa
   await device(accountA, "tv-recent", { daysAgo: 2, version: "2.6.040" });
   await device(accountA, "phone-only", { type: "phone", daysAgo: 10 });
   await device(accountA, "tv-play", { distribution: "play", daysAgo: 10 });
+  // A browser profile of account A: reported by the web player, never part of the device lists.
+  await pool.query(
+    `insert into device_presence (account_id, install_id, platform, device_type, app_version, distribution, last_seen)
+     values ($1, $2, 'web', 'web', '1.0.050', 'web', now())`,
+    [accountA, `${tag}-browser`],
+  );
+  await pool.query("insert into device_activity_daily (activity_date, account_id, install_id, platform, device_type) values (current_date, $1, $2, 'web', 'web')", [accountA, `${tag}-browser`]);
   // Account B: the only TV, silent for 10 days. Nothing newer, so nothing replaces it.
   await device(accountB, "tv-alone", { daysAgo: 10 });
   await pool.query("insert into app_usage_events (event_name, install_id, account_id, created_at) values ('app_start', $1, $2, now() - interval '10 days')", [`${tag}-tv-old`, accountA]);
 
   const ids = async (accountId) => (await pool.query("select install_id from device_presence where account_id = $1 order by install_id", [accountId])).rows.map((row) => row.install_id.replace(`${tag}-`, ""));
-  const latest = { android: "2.6.046" };
+  const latest = { android: "2.6.046", web: "1.0.099" };
   const mine = (status) => status.accounts.filter((entry) => [accountA, accountB].includes(entry.accountId));
   const before = await readVersionStatus(pool, latest);
   const outdatedBefore = mine(before).find((entry) => entry.accountId === accountA).devices.map((entry) => entry.version);
   assert.ok(!outdatedBefore.includes("2.6.031"), "the statistics already leave the replaced TV out");
   assert.ok(before.totals.supersededDevices >= 1);
+  assert.ok(!mine(before).some((entry) => entry.devices.some((item) => item.platform === "web")), "the web player is not in the lists");
+  assert.ok(before.web.activeToday >= 1 && before.web.active30Days >= 1);
+  assert.ok(before.web.versions.some((entry) => entry.version === "1.0.050" && entry.status === "outdated"));
 
   const dry = await runCleanup(pool, { steps: ["superseded"], params: { supersededDays: 7 } });
   assert.equal(dry.failed, false);
-  assert.deepEqual(await ids(accountA), ["phone-only", "tv-new", "tv-old", "tv-play", "tv-recent"], "a dry run changes nothing");
+  assert.deepEqual(await ids(accountA), ["browser", "phone-only", "tv-new", "tv-old", "tv-play", "tv-recent"], "a dry run changes nothing");
 
   const real = await runCleanup(pool, { steps: ["superseded"], params: { supersededDays: 7 }, apply: true });
   assert.equal(real.failed, false);
-  assert.deepEqual(await ids(accountA), ["phone-only", "tv-new", "tv-play", "tv-recent"]);
+  assert.deepEqual(await ids(accountA), ["browser", "phone-only", "tv-new", "tv-play", "tv-recent"]);
   assert.deepEqual(await ids(accountB), ["tv-alone"]);
   assert.equal((await pool.query("select count(*)::int as n from app_usage_events where install_id = $1", [`${tag}-tv-old`])).rows[0].n, 0, "its events go with it");
   const again = await runCleanup(pool, { steps: ["superseded"], params: { supersededDays: 7 }, apply: true });

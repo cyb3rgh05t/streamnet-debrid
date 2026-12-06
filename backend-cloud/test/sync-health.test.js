@@ -32,7 +32,7 @@ function healthPool({ failWith } = {}) {
       if (sql.includes("from device_presence")) {
         return {
           rows: [
-            { account_id: "acc-1", platform: "web", device_type: "web", app_version: "1.0.097", last_seen: daysAgo(1) },
+            { account_id: "acc-1", platform: "android", device_type: "phone", app_version: "2.6.043", last_seen: daysAgo(1) },
             { account_id: "acc-2", platform: "android", device_type: "tv", app_version: "2.6.031", last_seen: daysAgo(2) },
           ],
         };
@@ -61,10 +61,9 @@ test("devices are summarised newest first, without repeats, and old installs are
     { platform: "android", device_type: "phone", app_version: null, last_seen: daysAgo(2) },
     { platform: "android", device_type: "tv", app_version: "2.5.092", last_seen: daysAgo(60) },
   ];
-  const web = { platform: "web", deviceType: "web", version: "1.0.097" };
   const tv = { platform: "android", deviceType: "tv", version: "2.6.029" };
+  // The web player (browser profiles) is not listed.
   assert.deepEqual(summarizeDevices(rows), [
-    web,
     { platform: "android", deviceType: "phone", version: "" },
     tv,
   ]);
@@ -82,7 +81,7 @@ test("sync health reports totals, the busiest accounts and their app versions", 
   assert.equal(busy.peakPerHour, 300);
   assert.equal(busy.level, "flood");
   assert.equal(busy.withoutDevice, 600);
-  assert.deepEqual(busy.appVersions, [{ platform: "web", deviceType: "web", version: "1.0.097" }]);
+  assert.deepEqual(busy.appVersions, [{ platform: "android", deviceType: "phone", version: "2.6.043" }]);
   assert.equal(calm.level, "ok");
   assert.deepEqual(calm.appVersions, [{ platform: "android", deviceType: "tv", version: "2.6.031" }]);
   assert.equal(busy.liveTvPushLoop, false);

@@ -6,8 +6,8 @@
     <meta name="robots" content="noindex,nofollow,noarchive" />
     <title>StreamNet Admin</title>
     <link rel="icon" href="/assets/streamnet-icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/admin/admin.css?v=1.0.073" />
-    <script src="/admin/admin.js?v=1.0.073" defer></script>
+    <link rel="stylesheet" href="/admin/admin.css?v=1.0.074" />
+    <script src="/admin/admin.js?v=1.0.074" defer></script>
   </head>
   <body>
     <div id="page-loading"></div>
@@ -603,6 +603,18 @@
               </table>
             </div>
             <p id="version-status-note" class="dashboard-note"></p>
+          </section>
+
+          <section class="version-panel version-status-panel" aria-labelledby="web-usage-title">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">WEB-PLAYER</p>
+                <h2 id="web-usage-title">Nutzung des Web-Players</h2>
+              </div>
+            </div>
+            <div id="web-usage-tiles" class="stat-tiles"></div>
+            <div id="web-usage-spread" class="version-spread"></div>
+            <p id="web-usage-note" class="dashboard-note"></p>
           </section>
         </section>
 
@@ -1669,16 +1681,20 @@
           </div>
           <p class="dashboard-note">
             Nur Geräte mit Live-Status-Unterstützung: Heartbeat alle 30 Sekunden
-            bei geöffneter App bzw. sichtbarem Webplayer; nach 90 Sekunden ohne
+            bei geöffneter App; nach 90 Sekunden ohne
             Signal offline. Anzeige wird alle 15 Sekunden aktualisiert.
             Login-Sessions und alte App-Start-Einträge sind ausgeblendet,
             bleiben aber gespeichert. Ältere Geräte je Plattform und Gerätetyp
-            sind ausklappbar.
+            sind ausklappbar. Der Web-Player steht nicht in der Liste: Ein
+            „Gerät“ ist dort ein Browser-Profil (ein privates Fenster oder
+            gelöschte Browserdaten erzeugen ein neues), darum zeigt eine Zeile
+            nur, wie viele Browser-Profile sich gemeldet haben.
           </p>
+          <p id="account-web-summary" class="quick-panel hidden" data-keep></p>
           <p id="account-devices-empty" class="quick-panel hidden">
-            Noch keine Geräte mit Live-Status gemeldet. Hier erscheinen
-            angemeldete Geräte, sobald eine aktualisierte App oder der Webplayer
-            einen Heartbeat sendet.
+            Noch keine App-Geräte mit Live-Status gemeldet. Hier erscheinen
+            angemeldete Geräte, sobald eine aktualisierte App einen Heartbeat
+            sendet.
           </p>
           <div class="device-history-actions">
             <button

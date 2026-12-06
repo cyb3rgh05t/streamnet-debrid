@@ -1,6 +1,9 @@
 // Which devices of which accounts are not on the current app or web version, for the admin dashboard. The
 // version of a device is whatever it last reported in its live-status heartbeat (device_presence); nothing is
 // stored here. "Current" is the published APK release (Android) and the deployed web player (Web).
+// The web player is not part of the per-device lists: its "device" is a browser profile (a private window, cleared site
+// data or a second browser each create a new one), and a browser loads the newest version by itself on the next visit,
+// so "outdated" means nothing there. Its use is reported as a whole (readWebUsage) instead.
 // A device that a newer one of the same kind has replaced (a reinstall creates a new device id, the old entry stays
 // behind silent) is left out, otherwise the same TV would count twice, once with its old version.
 import { supersededDefaultDays, supersededDeviceCondition } from "./cleanup-conditions.js";
@@ -52,6 +55,7 @@ const devicesSql = `
     from device_presence presence
     join accounts on accounts.id = presence.account_id
    where presence.last_seen > now() - interval '${versionStatusWindowDays} days'
+     and presence.platform <> 'web'
      and not (${supersededDeviceCondition("presence", "$1")})
    order by presence.last_seen desc`;
 
@@ -59,12 +63,13 @@ const supersededSql = `
   select count(*)::int as hidden
     from device_presence presence
    where presence.last_seen > now() - interval '${versionStatusWindowDays} days'
+     and presence.platform <> 'web'
      and ${supersededDeviceCondition("presence", "$1")}`;
 
 const staleSql = `
   select count(*)::int as devices
     from device_presence
-   where last_seen <= now() - interval '${versionStatusWindowDays} days'`;
+   where last_seen <= now() - interval '${versionStatusWindowDays} days' and platform <> 'web'`;
 
 const withoutDeviceSql = `
   select accounts.id as account_id, accounts.email, snapshots.updated_at as last_sync, count(*) over()::int as total
@@ -74,7 +79,50 @@ const withoutDeviceSql = `
    order by snapshots.updated_at desc nulls last
    limit ${maxAccountRows}`;
 
+// Accounts that only ever used the web player: no app version to judge, but not "unknown" either.
+const webOnlySql = `
+  select count(*)::int as accounts
+    from accounts
+   where exists (select 1 from device_presence presence where presence.account_id = accounts.id and presence.platform = 'web')
+     and not exists (select 1 from device_presence presence where presence.account_id = accounts.id and presence.platform <> 'web')`;
+
+// Browser profiles seen per day (device_activity_daily keeps them after the device list was cleaned up) and the version
+// each of them last reported.
+const webActivitySql = `
+  select count(distinct install_id) filter (where activity_date >= current_date)::int as today,
+         count(distinct install_id) filter (where activity_date >= current_date - 6)::int as week,
+         count(distinct install_id)::int as month,
+         count(distinct account_id)::int as accounts
+    from device_activity_daily
+   where platform = 'web' and activity_date >= current_date - 29`;
+
+const webVersionsSql = `
+  select app_version, count(*)::int as profiles
+    from device_presence
+   where platform = 'web' and last_seen > now() - interval '${versionStatusWindowDays} days'
+   group by app_version`;
+
 const accountsTotalSql = "select count(*)::int as accounts from accounts";
+
+/** Use of the web player as a whole: browser profiles active today / in 7 / in 30 days and the versions they run. */
+export function summarizeWebUsage(activity, versionRows, latest) {
+  const versions = versionRows
+    .map((row) => ({ version: row.app_version || null, profiles: Number(row.profiles), status: classifyDevice("web", row.app_version, latest).status }))
+    .sort((a, b) => {
+      const left = parseVersion(a.version);
+      const right = parseVersion(b.version);
+      if (left && right) return compareVersions(right, left);
+      return left ? -1 : right ? 1 : 0;
+    })
+    .slice(0, maxSpreadVersions);
+  return {
+    activeToday: Number(activity?.today ?? 0),
+    active7Days: Number(activity?.week ?? 0),
+    active30Days: Number(activity?.month ?? 0),
+    accounts30Days: Number(activity?.accounts ?? 0),
+    versions,
+  };
+}
 
 const emptyCounts = () => ({ devices: 0, current: 0, outdated: 0, ahead: 0, unknown: 0 });
 
@@ -84,13 +132,19 @@ export async function readVersionStatus(pool, latest) {
   let superseded;
   let withoutDevice;
   let accountsTotal;
+  let webOnly;
+  let webActivity;
+  let webVersions;
   try {
-    [devices, stale, superseded, withoutDevice, accountsTotal] = await Promise.all([
+    [devices, stale, superseded, withoutDevice, accountsTotal, webOnly, webActivity, webVersions] = await Promise.all([
       pool.query(devicesSql, [supersededDefaultDays]),
       pool.query(staleSql),
       pool.query(supersededSql, [supersededDefaultDays]),
       pool.query(withoutDeviceSql),
       pool.query(accountsTotalSql),
+      pool.query(webOnlySql),
+      pool.query(webActivitySql),
+      pool.query(webVersionsSql),
     ]);
   } catch (error) {
     if (error?.code === "42P01") return { available: false, windowDays: versionStatusWindowDays };
@@ -174,11 +228,13 @@ export async function readVersionStatus(pool, latest) {
       staleDevices: Number(stale.rows[0]?.devices ?? 0),
       supersededDevices: Number(superseded.rows[0]?.hidden ?? 0),
       accountsWithoutDevice: Number(withoutDevice.rows[0]?.total ?? 0),
+      accountsWebOnly: Number(webOnly.rows[0]?.accounts ?? 0),
     },
     platforms: Object.fromEntries(byPlatform),
     spread: spreadByPlatform,
     accounts: outdatedAccounts.slice(0, maxAccountRows),
     accountsTruncated: outdatedAccounts.length > maxAccountRows,
+    web: summarizeWebUsage(webActivity.rows[0], webVersions.rows, latest),
     withoutDevice: withoutDevice.rows.map((row) => ({
       accountId: row.account_id,
       email: row.email,

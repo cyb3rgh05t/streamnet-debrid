@@ -1210,7 +1210,7 @@ function renderVersionOverview(data, ids) {
       lines: ["android", "web"].map((name) => `${versionPlatformNames[name]} ${latest[name] ?? "—"}`),
     },
     { label: "Accounts gesamt", hint: "alle registrierten Konten", value: number(accountsTotal) },
-    { label: "Version bekannt", hint: `Accounts mit Gerätemeldung in ${data.windowDays} Tagen`, value: number(totals.accounts), sub: accountsTotal ? `${Math.round(totals.accounts / accountsTotal * 100)} %` : "" },
+    { label: "Version bekannt", hint: `Accounts mit App-Gerätemeldung in ${data.windowDays} Tagen`, value: number(totals.accounts), sub: accountsTotal ? `${Math.round(totals.accounts / accountsTotal * 100)} %` : "" },
     {
       label: "Version unbekannt",
       hint: "Accounts ohne Gerätemeldung: sehr alte App oder Gerät entfernt, meldet sich beim nächsten App-Start wieder",
@@ -1297,6 +1297,69 @@ function renderVersionOverview(data, ids) {
   }
 }
 
+// Use of the web player as a whole. A "browser profile" is what the web player calls a device: the id lives in the
+// browser, so a private window or cleared site data creates a new one.
+function renderWebUsage(data) {
+  const tiles = byId("web-usage-tiles");
+  const spread = byId("web-usage-spread");
+  tiles.replaceChildren();
+  spread.replaceChildren();
+  const web = data.available ? data.web : null;
+  byId("web-usage-note").textContent = web
+    ? "Gezählt werden Browser-Profile, nicht Personen und nicht Geräte: Die Kennung liegt im Browser, ein privates Fenster, gelöschte Browserdaten oder ein zweiter Browser erzeugen eine neue. " +
+      "Die Zahlen kommen aus dem Aktivitätsverlauf (bleibt auch nach dem Aufräumen der Geräteliste erhalten); „heute“ zählt ab Mitternacht. " +
+      "Die Versionen sind die, die die Browser zuletzt gemeldet haben. Ein Browser lädt beim nächsten Besuch von selbst die neueste Version, deshalb steht der Web-Player nicht in „Veraltet“ und nicht in der Geräteliste der Accounts."
+    : "";
+  if (!web) return;
+  const number = (value) => value.toLocaleString("de-DE");
+  const items = [
+    { label: "Aktiv heute", value: number(web.activeToday) },
+    { label: "Aktiv in 7 Tagen", value: number(web.active7Days) },
+    { label: "Aktiv in 30 Tagen", value: number(web.active30Days), sub: `${number(web.accounts30Days)} ${web.accounts30Days === 1 ? "Account" : "Accounts"}` },
+    { label: "Accounts nur mit Web-Player", value: number(data.totals.accountsWebOnly ?? 0) },
+  ];
+  for (const item of items) {
+    const node = document.createElement("div");
+    node.className = "stat-tile";
+    const label = document.createElement("span");
+    label.className = "stat-tile-label";
+    label.textContent = item.label;
+    const value = document.createElement("strong");
+    value.className = "stat-tile-value";
+    value.textContent = item.value;
+    if (item.sub) {
+      const sub = document.createElement("small");
+      sub.className = "stat-tile-sub";
+      sub.textContent = item.sub;
+      value.append(sub);
+    }
+    node.append(label, value);
+    tiles.append(node);
+  }
+  if (web.versions.length) {
+    const line = document.createElement("div");
+    line.className = "version-spread-row";
+    const name = document.createElement("span");
+    name.className = "version-spread-name";
+    name.textContent = "Versionen";
+    const chips = document.createElement("div");
+    chips.className = "version-spread-chips";
+    for (const entry of web.versions) {
+      const chip = document.createElement("span");
+      chip.className = `version-chip is-${entry.status}`;
+      chip.title = `${entry.status === "current" ? "aktuell" : entry.status === "outdated" ? "ältere Version" : "unbekannt"} · ${entry.profiles} ${entry.profiles === 1 ? "Browser-Profil" : "Browser-Profile"}`;
+      const label = document.createElement("span");
+      label.textContent = entry.version || "ohne Angabe";
+      const count = document.createElement("strong");
+      count.textContent = `×${number(entry.profiles)}`;
+      chip.append(label, count);
+      chips.append(chip);
+    }
+    line.append(name, chips);
+    spread.append(line);
+  }
+}
+
 const versionSummaryIds = { status: "version-summary-status", tiles: "version-summary-tiles", spread: "version-summary-spread" };
 const versionViewIds = { status: "version-status-status", tiles: "version-status-tiles", spread: "version-spread" };
 
@@ -1322,6 +1385,7 @@ async function loadVersionStatus() {
   } catch (error) {
     if (token !== state.token) return;
     versionStatusState.data = null;
+    renderWebUsage({ available: false });
     byId(versionViewIds.tiles).replaceChildren();
     byId(versionViewIds.spread).replaceChildren();
     renderVersionStatusTables();
@@ -1333,6 +1397,7 @@ async function loadVersionStatus() {
   byId("version-count-outdated").textContent = "";
   byId("version-count-none").textContent = "";
   renderVersionOverview(data, versionViewIds);
+  renderWebUsage(data);
   if (!data.available) {
     renderVersionStatusTables();
     return;
@@ -1346,7 +1411,8 @@ async function loadVersionStatus() {
     `„Version bekannt“ sind Accounts, von denen sich in den letzten ${data.windowDays} Tagen ein Gerät gemeldet hat; die Geräte darunter sind genau deren Geräte. ` +
     "„Version unbekannt“ sind alle übrigen Accounts: entweder läuft dort eine sehr alte App (Live-Status gibt es ab App 2.5.084) oder ihr Eintrag wurde entfernt (Offline-Geräte entfernen, Wartung) und kommt beim nächsten App-Start von selbst zurück. Diese Accounts sind nicht inaktiv. " +
     `Ersetzte Geräte zählen nicht mit: Meldet sich ein Gerät seit ${data.supersededDays ?? 3} Tagen nicht mehr, obwohl ein neueres Gerät desselben Accounts, derselben Plattform und Art aktiv ist, gilt es als ersetzt (zum Beispiel nach einer Neuinstallation, die eine neue Geräte-Id anlegt). Unter Wartung lassen sich solche Einträge entfernen. ` +
-    "Aktuell heißt: gleiche Version wie das veröffentlichte APK-Release beziehungsweise der laufende Web-Player; " +
+    "Der Web-Player ist hier nicht mitgezählt (siehe „Nutzung des Web-Players“). " +
+    "Aktuell heißt: gleiche Version wie das veröffentlichte APK-Release; " +
     "Entwicklungs-Builds mit Zusatz wie „-debug“ zählen nach ihrer Versionsnummer. " +
     "Das Diagramm „Aktive Geräte pro Tag“ im Dashboard behält entfernte Geräte, deshalb ist dessen Zahl größer." +
     (data.accountsTruncated ? ` Angezeigt werden die ersten ${data.accounts.length} Accounts.` : "");
@@ -1763,8 +1829,13 @@ function liveDeviceEntries(devices) {
   return devices.filter(device => device.kind !== "session" && device.event_name === "heartbeat");
 }
 
-function renderDeviceBadges(devices, preserveExpansion = false) {
+function renderDeviceBadges(devices, preserveExpansion = false, web = null) {
   const liveDevices = liveDeviceEntries(devices);
+  const webLine = byId("account-web-summary");
+  webLine.classList.toggle("hidden", !web?.profiles);
+  webLine.textContent = web?.profiles
+    ? `Web-Player: ${web.profiles.toLocaleString("de-DE")} ${web.profiles === 1 ? "Browser-Profil" : "Browser-Profile"} gemeldet${web.online ? ", eines davon online" : ""}, zuletzt gesehen ${formatDate(web.last_seen)}.`
+    : "";
   const container = byId("account-devices");
   const body = byId("account-devices-body");
   body.replaceChildren();
@@ -1858,7 +1929,7 @@ async function refreshVisiblePresence() {
     if (accountId) {
       const result = await api(`/admin-api/accounts/${encodeURIComponent(accountId)}`);
       if (state.selectedAccount?.account.id === accountId && !byId("account-view").classList.contains("hidden")) {
-        renderDeviceBadges(result.account.devices, true);
+        renderDeviceBadges(result.account.devices, true, result.account.web);
       }
     } else if (dashboardVisible) {
       const result = await api("/admin-api/overview");
@@ -1930,7 +2001,7 @@ async function openAccount(accountId) {
   headingText.append(title, id);
   heading.append(headingText);
 
-  renderDeviceBadges(data.account.devices || []);
+  renderDeviceBadges(data.account.devices || [], false, data.account.web);
 
   const stats = byId("account-stats");
   stats.replaceChildren(

@@ -1084,7 +1084,7 @@ export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLo
     await authenticatedAdmin(request, pool, jwtKey);
     const accountId = validAccountId(request, reply);
     if (!accountId) return;
-    const [result, devicesResult, sessionsResult] = await Promise.all([
+    const [result, devicesResult, sessionsResult, webResult] = await Promise.all([
       pool.query(
         `select accounts.id, accounts.email, accounts.created_at, accounts.updated_at,
                 snapshots.payload, snapshots.revision, snapshots.source,
@@ -1106,14 +1106,14 @@ export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLo
              select install_id, profile_id, platform, device_type, app_version,
                     app_version_code, distribution, 'heartbeat' as event_name,
                     last_seen, true as presence_supported
-               from device_presence where account_id = $1
+               from device_presence where account_id = $1 and platform <> 'web'
              union all
              select legacy.*, false as presence_supported from (
              select distinct on (install_id)
                     install_id, profile_id, platform, device_type, app_version,
                     app_version_code, distribution, event_name, created_at as last_seen
                from app_usage_events
-              where account_id = $1 and coalesce(install_id, '') <> ''
+              where account_id = $1 and coalesce(install_id, '') <> '' and coalesce(platform, '') <> 'web'
                 and not exists (select 1 from device_presence presence
                                  where presence.account_id = $1
                                    and presence.install_id = app_usage_events.install_id)
@@ -1132,6 +1132,13 @@ export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLo
           limit 20`,
         [accountId],
       ),
+      // The web player is summarised, not listed: a "device" there is a browser profile.
+      pool.query(
+        `select count(*)::int as profiles, max(last_seen) as last_seen,
+                coalesce(bool_or(last_seen >= now() - interval '${presenceTimeoutSeconds} seconds'), false) as online
+           from device_presence where account_id = $1 and platform = 'web'`,
+        [accountId],
+      ),
     ]);
     const account = result.rows[0];
     if (!account) return reply.code(404).send({ error: "Account not found" });
@@ -1145,6 +1152,11 @@ export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLo
         active_sessions: Number(account.active_sessions),
         watch_history_items: Number(account.watch_history_items),
         watch_state_items: Number(account.watch_state_items),
+        web: {
+          profiles: Number(webResult.rows[0]?.profiles ?? 0),
+          last_seen: webResult.rows[0]?.last_seen ?? null,
+          online: webResult.rows[0]?.online === true,
+        },
         devices: [
           ...devicesResult.rows.map((row) => ({
             kind: "app_event",

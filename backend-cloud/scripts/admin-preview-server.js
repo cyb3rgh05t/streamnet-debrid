@@ -361,7 +361,7 @@ const server = createServer(async (request, reply) => {
         windowDays: 30,
         latest: { android: "2.6.042", web: "1.0.099" },
         lookupErrors: {},
-        totals: { devices: 143, current: 96, outdated: 41, ahead: 1, unknown: 5, accounts: 88, accountsOutdated: 29, staleDevices: 212, supersededDevices: 9, accountsWithoutDevice: 40, accountsTotal: 128 },
+        totals: { devices: 143, current: 96, outdated: 41, ahead: 1, unknown: 5, accounts: 88, accountsOutdated: 29, staleDevices: 212, supersededDevices: 9, accountsWebOnly: 11, accountsWithoutDevice: 40, accountsTotal: 128 },
         platforms: {},
         spread: {
           android: [
@@ -372,10 +372,16 @@ const server = createServer(async (request, reply) => {
             { version: "2.5.097", devices: 2, status: "outdated" },
             { version: null, devices: 3, status: "unknown" },
           ],
-          web: [
-            { version: "1.0.099", devices: 35, status: "current" },
-            { version: "1.0.097", devices: 4, status: "outdated" },
-            { version: "1.0.091", devices: 1, status: "outdated" },
+        },
+        web: {
+          activeToday: 14,
+          active7Days: 38,
+          active30Days: 71,
+          accounts30Days: 52,
+          versions: [
+            { version: "1.0.099", profiles: 35, status: "current" },
+            { version: "1.0.097", profiles: 4, status: "outdated" },
+            { version: "1.0.091", profiles: 1, status: "outdated" },
           ],
         },
         accounts: [
@@ -816,6 +822,7 @@ const server = createServer(async (request, reply) => {
           active_sessions: 1,
           watch_history_items: 24,
           watch_state_items: 3,
+          web: { profiles: 3, last_seen: new Date(Date.now() - 5 * 3_600_000).toISOString(), online: false },
           devices: [
             {
               ...device,

@@ -53,12 +53,14 @@ function statusPool({ failWith } = {}) {
           rows: [
             { account_id: "acc-1", email: "one@example.test", install_id: "tv", platform: "android", device_type: "tv", app_version: "2.6.031", distribution: "sideload", last_seen: hoursAgo(1) },
             { account_id: "acc-1", email: "one@example.test", install_id: "ph", platform: "android", device_type: "phone", app_version: "2.6.042", distribution: "sideload", last_seen: hoursAgo(2) },
-            { account_id: "acc-1", email: "one@example.test", install_id: "wb", platform: "web", device_type: "web", app_version: "1.0.097", distribution: "web", last_seen: hoursAgo(3) },
             { account_id: "acc-2", email: "two@example.test", install_id: "ph2", platform: "android", device_type: "phone", app_version: "2.6.042", distribution: "sideload", last_seen: hoursAgo(4) },
             { account_id: "acc-3", email: "three@example.test", install_id: "old", platform: "android", device_type: "tv", app_version: null, distribution: null, last_seen: hoursAgo(5) },
           ],
         };
       }
+      if (sql.includes("from device_activity_daily")) return { rows: [{ today: 3, week: 9, month: 20, accounts: 15 }] };
+      if (sql.includes("group by app_version")) return { rows: [{ app_version: "1.0.097", profiles: 2 }, { app_version: "1.0.099", profiles: 5 }, { app_version: "1.0.100", profiles: 1 }] };
+      if (sql.includes("presence.platform = 'web'")) return { rows: [{ accounts: 6 }] };
       if (sql.includes("count(*)::int as hidden")) return { rows: [{ hidden: 3 }] };
       if (sql.includes("count(*)::int as devices")) return { rows: [{ devices: 7 }] };
       if (sql.includes("count(*)::int as accounts")) return { rows: [{ accounts: 12 }] };
@@ -74,16 +76,15 @@ test("version status lists only accounts with outdated devices and counts the re
   const status = await readVersionStatus(statusPool(), latest);
   assert.equal(status.available, true);
   assert.deepEqual(status.totals, {
-    devices: 5, current: 2, outdated: 2, ahead: 0, unknown: 1,
-    accounts: 3, accountsOutdated: 1, staleDevices: 7, supersededDevices: 3, accountsWithoutDevice: 4, accountsTotal: 12,
+    devices: 4, current: 2, outdated: 1, ahead: 0, unknown: 1,
+    accounts: 3, accountsOutdated: 1, staleDevices: 7, supersededDevices: 3, accountsWithoutDevice: 4, accountsWebOnly: 6, accountsTotal: 12,
   });
   assert.equal(status.accounts.length, 1);
   const [account] = status.accounts;
   assert.equal(account.email, "one@example.test");
-  assert.equal(account.outdated, 2);
+  assert.equal(account.outdated, 1);
   assert.deepEqual(account.devices.map((device) => [device.platform, device.version, device.behind]), [
     ["android", "2.6.031", 11],
-    ["web", "1.0.097", 2],
   ]);
   assert.deepEqual(status.spread.android.map((entry) => [entry.version, entry.devices, entry.status]), [
     ["2.6.042", 2, "current"],
@@ -91,6 +92,28 @@ test("version status lists only accounts with outdated devices and counts the re
     [null, 1, "unknown"],
   ]);
   assert.deepEqual(status.withoutDevice, [{ accountId: "acc-9", email: "silent@example.test", lastSync: status.withoutDevice[0].lastSync }]);
+});
+
+test("the web player is reported as a whole: browser profiles per period and their versions, newest first", async () => {
+  const { web } = await readVersionStatus(statusPool(), latest);
+  assert.deepEqual(
+    { today: web.activeToday, week: web.active7Days, month: web.active30Days, accounts: web.accounts30Days },
+    { today: 3, week: 9, month: 20, accounts: 15 },
+  );
+  assert.deepEqual(web.versions.map((entry) => [entry.version, entry.profiles, entry.status]), [
+    ["1.0.100", 1, "ahead"],
+    ["1.0.099", 5, "current"],
+    ["1.0.097", 2, "outdated"],
+  ]);
+});
+
+test("the version lists never contain the web player: the queries leave it out", async () => {
+  const seen = [];
+  const pool = { query: async (sql, params) => { seen.push(sql); return statusPool().query(sql, params); } };
+  await readVersionStatus(pool, latest);
+  const lists = seen.filter((sql) => sql.includes("from device_presence presence") && (sql.includes("join accounts") || sql.includes("as hidden")));
+  assert.equal(lists.length, 2);
+  for (const sql of lists) assert.match(sql, /presence\.platform <> 'web'/);
 });
 
 test("version status says so when the device list does not exist yet", async () => {
@@ -130,5 +153,6 @@ test("the version status route is admin-only and reports lookups that failed", a
   assert.match(body.lookupErrors.web, /Webplayer HTTP 502/);
   // Without a known web version the web device cannot be called outdated.
   assert.equal(body.totals.outdated, 1);
-  assert.equal(body.totals.unknown, 2);
+  assert.equal(body.totals.unknown, 1);
+  assert.equal(body.web.versions.every((entry) => entry.status === "unknown"), true, "without a known web version nothing is judged");
 });
