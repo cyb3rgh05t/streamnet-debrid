@@ -923,7 +923,7 @@ async function loadDashboard() {
   ]);
   renderDashboardFacts("dashboard-cloud", [
     ["Profile", metrics.profiles],
-    ["Wiedergabeverlauf", metrics.watch_history_items],
+    ["Weiterschauen-Einträge (Server-Tabelle)", metrics.watch_history_items],
     ["Gesehen-Markierungen", metrics.watch_state_items],
     ["Neue Accounts · 24 h", metrics.new_accounts_24h],
     ["Neue Accounts · 7 Tage", metrics.new_accounts_7d],
@@ -1682,7 +1682,7 @@ function renderAccounts(accounts) {
   }
 }
 
-function metricNode(icon, label, value) {
+function metricNode(icon, label, value, tip = "") {
   const node = document.createElement("div");
   node.className = "metric";
   const iconNode = document.createElement("span");
@@ -1693,6 +1693,7 @@ function metricNode(icon, label, value) {
   const labelNode = document.createElement("span");
   labelNode.className = "metric-label";
   labelNode.textContent = label;
+  if (tip) labelNode.append(infoTip(tip));
   const valueNode = document.createElement("strong");
   valueNode.className = "metric-value";
   valueNode.textContent = value ?? 0;
@@ -1934,7 +1935,12 @@ async function openAccount(accountId) {
   const stats = byId("account-stats");
   stats.replaceChildren(
     metricNode("sessions", "Gültige Logins", data.account.active_sessions),
-    metricNode("history", "Watch History", data.account.watch_history_items),
+    metricNode(
+      "history",
+      "Merkliste",
+      (data.snapshot?.profiles ?? []).reduce((sum, profile) => sum + (profile.watchlistCount || 0), 0),
+      "Titel auf der Merkliste, über alle Profile des Accounts (aus dem Cloud-Snapshot). Die Weiterschauen-Liste und die Gesehen-Markierungen stehen im Tab „Wiedergabe“.",
+    ),
     metricNode(
       "snapshots",
       "Snapshot aktualisiert",
@@ -4920,7 +4926,6 @@ function renderMaintenanceAuto(automatic) {
       `Räumt alle ${hours} Stunden auf, der erste Lauf kommt fünf Minuten nach dem Start des Backends. Welche Arten von Zeilen dabei entfernt werden, wählst du unten. ` +
       "Gültige Logins, Snapshots, Profildaten und Accounts fasst die Automatik nie an.",
     checked: automatic.enabled,
-    visibleDescription: true,
   });
   const state = document.createElement("span");
   state.className = `auto-state ${automatic.enabled ? "is-on" : "is-off"}`;
@@ -4946,7 +4951,7 @@ function renderMaintenanceAuto(automatic) {
   const rows = (automatic.kinds ?? []).map((kind) => {
     const setting = automatic.steps[kind.key];
     const row = maintenanceSwitchRow({
-      dataName: "autoStep", key: kind.key, label: kind.label, description: kind.description, checked: setting.on, visibleDescription: true,
+      dataName: "autoStep", key: kind.key, label: kind.label, description: kind.description, checked: setting.on,
     });
     row.querySelector("input").addEventListener("change", (event) => {
       saveMaintenanceAutomatic({ steps: { [kind.key]: { on: event.target.checked } } }, `${kind.label}: ${event.target.checked ? "an" : "aus"}.`, event.target);
@@ -5003,13 +5008,14 @@ function maintenanceRunSummary(run) {
 
 function renderMaintenance(data) {
   maintenanceState.data = data;
-  renderDashboardFacts("maintenance-facts", [
-    ["Größe der Datenbank", formatBytes(data.database.sizeBytes)],
-    ["Backup-Werkzeug", data.backup.available ? data.backup.version : "nicht vorhanden"],
-  ]);
+  byId("maintenance-facts").replaceChildren(
+    autoStatusTile("Größe der Datenbank", formatBytes(data.database.sizeBytes), `${data.database.tables.length} Tabellen`),
+    autoStatusTile("Backup-Werkzeug", data.backup.available ? "pg_dump" : "nicht vorhanden", data.backup.available ? data.backup.version : "Backup per Befehl auf dem Server"),
+  );
   renderMaintenanceAuto(data.automatic);
   const backupButton = byId("maintenance-backup-button");
   backupButton.disabled = !data.backup.available;
+  byId("maintenance-backup-note").dataset.warn = data.backup.available ? "0" : "1";
   byId("maintenance-backup-note").textContent = data.backup.available
     ? "Lädt die ganze Datenbank als Datei herunter (Format wie pg_dump --format=custom). Sie enthält alle Daten, auch Passwort-Hashes und Logins: sicher aufbewahren. Vor jedem „Ausführen“ ein Backup zu machen ist eine gute Idee."
     : "pg_dump ist in diesem Backend-Image nicht vorhanden. Bitte das Image aktualisieren oder das Backup per Befehl auf dem Server erstellen (siehe MAINTENANCE.md).";
@@ -5988,3 +5994,48 @@ function initDashboardSorting() {
 }
 
 initDashboardSorting();
+
+// Explanations sit behind a small "i" next to the heading of their card instead of as running text. Any note paragraph
+// (see the selector) is hidden and its text becomes the tooltip, also when the text is filled in later by the code.
+// A note with data-keep stays visible (state messages the admin has to read); a note that gets data-warn while it is
+// being set is shown too (for example "pg_dump is missing").
+const tippedNotes = new Map();
+
+function noteHeading(note) {
+  for (let parent = note.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
+    const heading = parent.querySelector("h1, h2, h3");
+    if (heading) return heading;
+  }
+  return null;
+}
+
+function syncNoteTip(note) {
+  const tip = tippedNotes.get(note);
+  const text = note.textContent.replace(/\s+/g, " ").trim();
+  const showText = note.dataset.warn === "1" && Boolean(text);
+  note.classList.toggle("is-tipped", !showText);
+  tip.hidden = showText || !text;
+  tip.dataset.tip = text;
+  tip.setAttribute("aria-label", text);
+}
+
+const noteObserver = new MutationObserver((records) => {
+  for (const note of new Set(records.map((record) => record.target.nodeType === 1 ? record.target.closest("[data-tipped]") : record.target.parentElement?.closest("[data-tipped]")))) {
+    if (note && tippedNotes.has(note)) syncNoteTip(note);
+  }
+});
+
+function tipifyNote(note) {
+  if (tippedNotes.has(note) || note.hasAttribute("data-keep")) return;
+  const heading = noteHeading(note);
+  if (!heading) return;
+  const tip = infoTip("");
+  tip.hidden = true;
+  heading.append(tip);
+  note.dataset.tipped = "1";
+  tippedNotes.set(note, tip);
+  noteObserver.observe(note, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ["data-warn"] });
+  syncNoteTip(note);
+}
+
+document.querySelectorAll(".dashboard-note, .dashboard-panel-description, [data-acc-panel] p.rc-hint").forEach(tipifyNote);

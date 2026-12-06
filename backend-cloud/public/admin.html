@@ -6,8 +6,8 @@
     <meta name="robots" content="noindex,nofollow,noarchive" />
     <title>StreamNet Admin</title>
     <link rel="icon" href="/assets/streamnet-icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/admin/admin.css?v=1.0.071" />
-    <script src="/admin/admin.js?v=1.0.071" defer></script>
+    <link rel="stylesheet" href="/admin/admin.css?v=1.0.073" />
+    <script src="/admin/admin.js?v=1.0.073" defer></script>
   </head>
   <body>
     <div id="page-loading"></div>
@@ -638,7 +638,7 @@
               </div>
             </div>
             <p id="maintenance-status" role="status"></p>
-            <dl id="maintenance-facts" class="dashboard-facts"></dl>
+            <div id="maintenance-facts" class="auto-status"></div>
             <div class="maint-actions">
               <button id="maintenance-backup-button" class="button secondary" type="button">Backup herunterladen</button>
               <p id="maintenance-backup-note" class="dashboard-note"></p>
@@ -669,7 +669,7 @@
             <div class="maint-actions">
               <button id="maintenance-dry-run" class="button secondary" type="button">Probelauf</button>
               <button id="maintenance-apply" class="button primary" type="button" disabled>Ausführen</button>
-              <p id="maintenance-run-note" class="dashboard-note">Der Probelauf ändert nichts und zeigt genau die Zahlen des echten Laufs. „Ausführen“ ist erst nach einem Probelauf mit denselben Einstellungen möglich.</p>
+              <p id="maintenance-run-note" class="dashboard-note" data-keep>Der Probelauf ändert nichts und zeigt genau die Zahlen des echten Laufs. „Ausführen“ ist erst nach einem Probelauf mit denselben Einstellungen möglich.</p>
             </div>
             <div id="maintenance-results" class="maintenance-results" aria-live="polite"></div>
           </section>
@@ -685,7 +685,7 @@
             <div id="maintenance-measure-steps" class="maintenance-steps"></div>
             <div class="maint-actions">
               <button id="maintenance-measure-run" class="button primary" type="button">Messung starten</button>
-              <p id="maintenance-measure-note" class="dashboard-note"></p>
+              <p id="maintenance-measure-note" class="dashboard-note" data-keep></p>
             </div>
             <div id="maintenance-measure-results" class="maintenance-results" aria-live="polite"></div>
           </section>
@@ -733,7 +733,7 @@
                 <h2 id="maintenance-runs-title">Letzte Wartungsläufe auf dieser Seite</h2>
               </div>
             </div>
-            <p id="maintenance-runs-empty" class="dashboard-note hidden">Noch keine Läufe. Probeläufe werden nicht protokolliert.</p>
+            <p id="maintenance-runs-empty" class="dashboard-note hidden" data-keep>Noch keine Läufe. Probeläufe werden nicht protokolliert.</p>
             <div id="maintenance-runs-wrap" class="table-wrap hidden">
               <table>
                 <thead>
@@ -2019,9 +2019,9 @@
                 </div>
               </div>
               <p class="rc-hint">
-                <strong>Weiterschauen</strong> ist die Liste, die die App auf der Startseite zeigt: angefangene
+                Weiterschauen ist die Liste, die die App auf der Startseite zeigt (aus dem Cloud-Snapshot): angefangene
                 Titel mit Fortschritt. Sobald ein Titel fertig gesehen ist, verschwindet er dort und zählt unter
-                <strong>Gesehen</strong>.
+                Gesehen.
               </p>
               <div id="history-profiles" class="rc-tab-switch"></div>
               <section class="rc-inv-card history-card" aria-labelledby="history-continue-title">
