@@ -4493,3 +4493,104 @@ body.is-sorting-active * {
   font-size: 12px;
   white-space: nowrap;
 }
+/* IPTV panel */
+.iptv-detail {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+  margin-top: 20px;
+}
+.iptv-detail:empty {
+  display: none;
+}
+.iptv-detail > .message {
+  grid-column: 1 / -1;
+}
+.iptv-list {
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+}
+.iptv-list h3 {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.iptv-list-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+  font-size: 13px;
+}
+.iptv-list-row + .iptv-list-row {
+  border-top: 1px solid var(--line);
+}
+.iptv-list-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.iptv-list-row strong {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.iptv-list-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.iptv-form {
+  display: grid;
+  gap: 16px;
+  max-width: 560px;
+}
+.iptv-form label:not(.maintenance-step) {
+  display: grid;
+  gap: 6px;
+  position: relative;
+}
+.iptv-history-summary {
+  margin: 0 0 12px;
+  font-size: 13px;
+}
+.iptv-history-legend {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.iptv-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 120px;
+}
+.iptv-bar {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 4px;
+  max-width: 36px;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+}
+.iptv-bar > span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: 3px 3px 0 0;
+}
+.iptv-bar-total {
+  background: var(--accent-dark);
+}
+.iptv-bar-app {
+  background: var(--accent);
+  opacity: 0.55;
+  filter: brightness(1.4);
+}

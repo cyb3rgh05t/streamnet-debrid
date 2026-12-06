@@ -401,6 +401,30 @@ const server = createServer(async (request, reply) => {
     if (url.pathname === "/admin-api/info") {
       return json(reply, 200, { version: "2.6.043" });
     }
+    if (url.pathname.startsWith("/admin-api/iptv-panel")) {
+      const hours = Array.from({ length: 24 }, (_, index) => {
+        const total = Math.round(240 + 190 * Math.sin((index - 6) / 3.8) + (index * 7) % 23);
+        return { hour: new Date(Date.now() - (23 - index) * 3_600_000).toISOString(), total, app: Math.round(total * 0.045) };
+      });
+      const settings = { url: "https://panel.example.com", enabled: true, hasAccessCode: true, hasApiKey: true, apiKeyHint: "1234", unreadable: false, updatedAt: new Date().toISOString() };
+      if (url.pathname.endsWith("/test")) return json(reply, 200, { ok: true });
+      return json(reply, 200, {
+        settings,
+        error: null,
+        history: { hours, peakTotal: Math.max(...hours.map((hour) => hour.total)), peakApp: 21 },
+        live: {
+          sampledAt: new Date().toISOString(),
+          truncated: false,
+          total: { live: 326, movies: 74, series: 22, all: 422 },
+          app: { live: 9, movies: 3, series: 3, all: 15, lines: 11 },
+          web: 31,
+          other: 376,
+          appVersions: [{ version: "2.6.046", connections: 12 }, { version: "2.6.040", connections: 3 }],
+          otherClients: [{ name: "TiviMate", connections: 140 }, { name: "XCIPTV", connections: 96 }, { name: "Mozilla", connections: 40 }],
+          topStreams: [{ name: "Sky Sport Bundesliga HD", connections: 38, app: 2 }, { name: "RTL HD", connections: 25, app: 1 }, { name: "Dune: Part Two", connections: 7, app: 3 }],
+        },
+      });
+    }
     if (url.pathname === "/admin-api/maintenance" && request.method === "GET") {
       const ago = (hours) => new Date(Date.now() - hours * 3_600_000).toISOString();
       const step = (key, label, description, param, paramLabel, defaultOn, danger, confirmation) => ({ key, label, description, param, paramLabel, defaultOn, danger, confirmation });

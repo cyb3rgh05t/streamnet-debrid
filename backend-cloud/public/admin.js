@@ -589,6 +589,8 @@ function formatAuditOperation(operation) {
     maintenance_vacuum: "Wartung: VACUUM",
     maintenance_backup: "Wartung: Backup heruntergeladen",
     maintenance_automatic: "Wartung: Automatik umgeschaltet",
+    catalog_iptv_panel_save: "IPTV-Panel: Einstellungen gespeichert",
+    catalog_iptv_panel_clear: "IPTV-Panel: Zugang entfernt",
     remove_devices: "Geräte entfernt",
     remove_superseded_devices: "Ersetzte Geräte entfernt",
     remove_offline_devices: "Offline-Geräte entfernt",
@@ -3224,6 +3226,10 @@ function auditSummary(audit) {
       return details.email ? String(details.email) : "";
     case "app_defaults_save":
       return Array.isArray(details.fields) ? details.fields.join(", ") : "";
+    case "catalog_iptv_panel_save": {
+      const changed = [details.urlChanged ? "Adresse" : null, details.accessCodeChanged ? "Zugangscode" : null, details.apiKeyChanged ? "API-Schlüssel" : null].filter(Boolean);
+      return [changed.length ? `geändert: ${changed.join(", ")}` : "nichts geändert", details.enabled ? "Abfrage an" : "Abfrage aus"].join(" · ");
+    }
     case "catalog_franchise_save": case "catalog_franchise_reset": case "catalog_franchise_delete":
       return details.franchiseId ? String(details.franchiseId) : "";
     case "catalog_overrides_save": {
@@ -5614,6 +5620,278 @@ async function downloadBackup() {
   }
 }
 
+// IPTV panel: live connections counted by the backend, plus the (write-only) connection settings.
+const iptvState = { settings: null };
+
+function iptvNumber(value) {
+  return Number(value ?? 0).toLocaleString("de-DE");
+}
+
+function iptvTile(label, value, { sub = "", hint = "", tone = "" } = {}) {
+  const node = document.createElement("div");
+  node.className = `stat-tile${tone ? ` is-${tone}` : ""}`;
+  const title = document.createElement("span");
+  title.className = "stat-tile-label";
+  title.textContent = label;
+  if (hint) title.append(infoTip(hint));
+  const strong = document.createElement("strong");
+  strong.className = "stat-tile-value";
+  strong.textContent = value;
+  if (sub) {
+    const small = document.createElement("small");
+    small.className = "stat-tile-sub";
+    small.textContent = sub;
+    strong.append(small);
+  }
+  node.append(title, strong);
+  return node;
+}
+
+function iptvShare(part, total) {
+  return total ? `${Math.round((part / total) * 100)} % der Verbindungen` : "";
+}
+
+function iptvList(title, rows, format) {
+  const block = document.createElement("div");
+  block.className = "iptv-list";
+  const heading = document.createElement("h3");
+  heading.textContent = title;
+  block.append(heading);
+  if (!rows.length) {
+    const empty = document.createElement("p");
+    empty.className = "iptv-list-empty";
+    empty.textContent = "Keine";
+    block.append(empty);
+    return block;
+  }
+  for (const row of rows) {
+    const line = document.createElement("div");
+    line.className = "iptv-list-row";
+    const name = document.createElement("span");
+    name.className = "iptv-list-name";
+    const [text, count] = format(row);
+    name.textContent = text;
+    name.title = text;
+    const value = document.createElement("strong");
+    value.textContent = count;
+    line.append(name, value);
+    block.append(line);
+  }
+  return block;
+}
+
+function renderIptvLive(live, error, settings) {
+  const tiles = byId("iptv-tiles");
+  const detail = byId("iptv-detail");
+  tiles.replaceChildren();
+  detail.replaceChildren();
+  const status = byId("iptv-status");
+  const stamp = live ? new Date(live.sampledAt).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "";
+  status.textContent = error
+    ? `Panel-Fehler: ${error}`
+    : !settings.hasApiKey
+      ? "Noch nicht eingerichtet: unten Adresse, Zugangscode und API-Schlüssel eintragen."
+      : !settings.enabled
+        ? "Abfrage ist ausgeschaltet."
+        : live
+          ? `Stand ${stamp} Uhr · wird jede Minute aktualisiert`
+          : "Warte auf die erste Abfrage …";
+  status.classList.toggle("message", Boolean(error));
+  status.classList.toggle("error", Boolean(error));
+  if (!live) return;
+  const total = live.total.all;
+  tiles.append(
+    iptvTile("Verbindungen gesamt", iptvNumber(total), { hint: "Alle Verbindungen, die das Panel gerade offen hat, egal von welchem Programm." }),
+    iptvTile("Live", iptvNumber(live.total.live), { sub: `${iptvNumber(live.app.live)} über die App`, hint: "Laufende Live-Streams (Sender)." }),
+    iptvTile("Filme", iptvNumber(live.total.movies), { sub: `${iptvNumber(live.app.movies)} über die App`, hint: "Laufende Filme (VOD)." }),
+    iptvTile("Serien", iptvNumber(live.total.series), { sub: `${iptvNumber(live.app.series)} über die App`, hint: "Laufende Serienfolgen (VOD)." }),
+    iptvTile("Über die StreamNet-App", iptvNumber(live.app.all), {
+      sub: iptvShare(live.app.all, total),
+      tone: "ok",
+      hint: "Erkannt am User-Agent „StreamNet/…“. Wer in den App-Einstellungen einen eigenen User-Agent setzt, wird hier nicht erkannt und zählt unter „Andere Programme“.",
+    }),
+    iptvTile("Leitungen über die App", iptvNumber(live.app.lines), { hint: "Wie viele verschiedene Panel-Zugänge (Leitungen) gerade über die App streamen. Eine Leitung kann mehrere Verbindungen haben." }),
+    iptvTile("Web-Player", iptvNumber(live.web), {
+      sub: iptvShare(live.web, total),
+      hint: "Der Web-Player meldet sich nur mit der allgemeinen VLC-Kennung. Das kann auch ein echter VLC-Player sein, die Zahl ist deshalb eine Schätzung.",
+    }),
+    iptvTile("Andere Programme", iptvNumber(live.other), { sub: iptvShare(live.other, total), hint: "TiviMate, XCIPTV, Browser und alles andere." }),
+  );
+  if (live.truncated) {
+    const note = document.createElement("p");
+    note.className = "message error";
+    note.textContent = "Es gibt mehr Verbindungen als abgefragt werden (20.000). Die Zahlen sind nicht vollständig.";
+    detail.append(note);
+  }
+  detail.append(
+    iptvList("App-Versionen", live.appVersions, (row) => [row.version, iptvNumber(row.connections)]),
+    iptvList("Meistgesehen jetzt", live.topStreams, (row) => [row.name, row.app ? `${iptvNumber(row.connections)} (${iptvNumber(row.app)} App)` : iptvNumber(row.connections)]),
+    iptvList("Andere Programme", live.otherClients, (row) => [row.name, iptvNumber(row.connections)]),
+  );
+}
+
+function renderIptvHistory(history) {
+  const container = byId("iptv-history");
+  container.replaceChildren();
+  if (!history.hours.length) {
+    const empty = document.createElement("p");
+    empty.className = "dashboard-note";
+    empty.dataset.keep = "";
+    empty.textContent = "Noch keine Messwerte. Sie sammeln sich, sobald die Abfrage läuft.";
+    container.append(empty);
+    return;
+  }
+  const summary = document.createElement("p");
+  summary.className = "iptv-history-summary";
+  summary.textContent = `Spitze in 24 Stunden: ${iptvNumber(history.peakTotal)} Verbindungen, davon ${iptvNumber(history.peakApp)} über die App`;
+  const bars = document.createElement("div");
+  bars.className = "iptv-bars";
+  const max = Math.max(1, ...history.hours.map((hour) => hour.total));
+  for (const hour of history.hours) {
+    const bar = document.createElement("div");
+    bar.className = "iptv-bar";
+    const label = `${new Date(hour.hour).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr: bis zu ${hour.total} Verbindungen, davon ${hour.app} über die App`;
+    bar.title = label;
+    bar.setAttribute("aria-label", label);
+    const all = document.createElement("span");
+    all.className = "iptv-bar-total";
+    all.style.height = `${Math.max(2, Math.round((hour.total / max) * 100))}%`;
+    const app = document.createElement("span");
+    app.className = "iptv-bar-app";
+    app.style.height = `${Math.round((hour.app / max) * 100)}%`;
+    bar.append(all, app);
+    bars.append(bar);
+  }
+  const legend = document.createElement("p");
+  legend.className = "iptv-history-legend";
+  legend.textContent = "Je Balken eine Stunde (höchster Wert). Dunkel: alle Verbindungen, hell: über die App.";
+  container.append(summary, bars, legend);
+}
+
+function renderIptvSettings(settings) {
+  iptvState.settings = settings;
+  const url = byId("iptv-url");
+  if (document.activeElement !== url) url.value = settings.url;
+  const code = byId("iptv-access-code");
+  const key = byId("iptv-api-key");
+  code.value = "";
+  key.value = "";
+  code.placeholder = settings.hasAccessCode ? "gespeichert · leer lassen zum Behalten" : "";
+  key.placeholder = settings.hasApiKey ? `gespeichert (…${settings.apiKeyHint ?? "????"}) · leer lassen zum Behalten` : "";
+  const row = byId("iptv-enabled-row");
+  if (!row.hasChildNodes()) {
+    row.append(maintenanceSwitchRow({
+      dataName: "iptv",
+      key: "enabled",
+      label: "Verbindungen jede Minute abfragen",
+      description: "Der Server fragt das Panel einmal pro Minute ab und merkt sich nur die Zahlen (keine Leitungen, keine IP-Adressen).",
+      checked: settings.enabled,
+    }));
+    for (const [id, text] of [["iptv-url", "Adresse des Panels, mit oder ohne https://."], ["iptv-access-code", "Der Zugangscode aus der Panel-Adresse der Admin-API (steht in der URL vor dem ?)."], ["iptv-api-key", "Der Admin-API-Schlüssel. Er wird verschlüsselt gespeichert und nie wieder angezeigt, nur die letzten vier Zeichen."]]) {
+      const label = byId(id).parentElement;
+      const caption = document.createElement("span");
+      caption.append(label.firstChild, infoTip(text));
+      label.prepend(caption);
+    }
+  }
+  row.querySelector("input").checked = settings.enabled;
+  byId("iptv-clear").disabled = !settings.hasAccessCode && !settings.hasApiKey && !settings.url;
+  byId("iptv-form-note").textContent = settings.unreadable
+    ? "Die gespeicherten Zugangsdaten lassen sich nicht mehr entschlüsseln (JWT_SECRET geändert). Bitte Zugangscode und API-Schlüssel neu eintragen."
+    : "";
+}
+
+function renderIptv(data) {
+  renderIptvSettings(data.settings);
+  renderIptvLive(data.live, data.error, data.settings);
+  renderIptvHistory(data.history);
+}
+
+async function loadIptv() {
+  const token = state.token;
+  try {
+    const data = await api("/admin-api/iptv-panel");
+    if (token !== state.token) return;
+    renderIptv(data);
+  } catch (error) {
+    if (token !== state.token) return;
+    byId("iptv-status").textContent = `Konnte nicht geladen werden: ${error.message}`;
+  }
+}
+
+function iptvFormValues() {
+  return {
+    url: byId("iptv-url").value,
+    accessCode: byId("iptv-access-code").value,
+    apiKey: byId("iptv-api-key").value,
+  };
+}
+
+byId("iptv-refresh").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  setButtonBusy(button, true, "Abfragen …");
+  try {
+    renderIptv(await api("/admin-api/iptv-panel/refresh", { method: "POST", body: "{}" }));
+  } catch (error) {
+    showApiError(error);
+  } finally {
+    setButtonBusy(button, false);
+  }
+});
+
+byId("iptv-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = byId("iptv-save");
+  setButtonBusy(button, true, "Speichern …");
+  try {
+    const enabled = byId("iptv-enabled-row").querySelector("input").checked;
+    const data = await api("/admin-api/iptv-panel/settings", { method: "PUT", body: JSON.stringify({ ...iptvFormValues(), enabled }) });
+    renderIptv(data);
+    showToast(data.error ? "Gespeichert, aber das Panel meldet einen Fehler." : "Gespeichert.", data.error ? "warning" : "success");
+  } catch (error) {
+    showApiError(error);
+  } finally {
+    setButtonBusy(button, false);
+  }
+});
+
+byId("iptv-test").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  setButtonBusy(button, true, "Teste …");
+  const note = byId("iptv-form-note");
+  try {
+    const result = await api("/admin-api/iptv-panel/test", { method: "POST", body: JSON.stringify(iptvFormValues()) });
+    note.textContent = result.ok ? "Verbindung steht: Adresse, Zugangscode und API-Schlüssel werden akzeptiert." : result.error;
+    showToast(result.ok ? "Verbindung steht." : result.error, result.ok ? "success" : "error");
+  } catch (error) {
+    showApiError(error);
+  } finally {
+    setButtonBusy(button, false);
+  }
+});
+
+byId("iptv-clear").addEventListener("click", async (event) => {
+  const confirmed = await confirmAction({
+    title: "Zugang zum Panel entfernen?",
+    eyebrow: "IPTV-PANEL",
+    message: "Adresse, Zugangscode und API-Schlüssel werden gelöscht und die gesammelten Messwerte auch. Die Abfrage stoppt.",
+    confirmLabel: "Entfernen",
+    danger: true,
+  });
+  if (!confirmed) return;
+  const button = event.currentTarget;
+  setButtonBusy(button, true, "Entfernen …");
+  try {
+    renderIptv(await api("/admin-api/iptv-panel/clear", { method: "POST", body: "{}" }));
+    byId("iptv-url").value = "";
+    showToast("Zugang entfernt.");
+  } catch (error) {
+    showApiError(error);
+  } finally {
+    setButtonBusy(button, false);
+  }
+});
+
 function measureSelection() {
   return [...document.querySelectorAll("#maintenance-measure-steps [data-measure]")].filter((box) => box.checked).map((box) => box.dataset.measure);
 }
@@ -5752,12 +6030,14 @@ function selectView(view) {
   byId("sync-stats-view").classList.toggle("hidden", view !== "sync");
   byId("version-stats-view").classList.toggle("hidden", view !== "versions");
   byId("maintenance-view").classList.toggle("hidden", view !== "maintenance");
+  byId("iptv-view").classList.toggle("hidden", view !== "iptv");
   const viewTitles = {
     dashboard: "Dashboard",
     accounts: "Accounts",
     sync: "Sync Stats",
     versions: "Version Stats",
     maintenance: "Wartung",
+    iptv: "IPTV-Panel",
     global: "Remote Config",
     audits: "Audit-Protokoll",
   };
@@ -5767,6 +6047,7 @@ function selectView(view) {
     sync: loadSyncHealth,
     versions: loadVersionStatus,
     maintenance: loadMaintenance,
+    iptv: loadIptv,
     global: loadGlobal,
     audits: loadAudits,
   };
@@ -6101,7 +6382,7 @@ document.querySelectorAll("select").forEach(enhanceSelect);
 if (state.token) {
   showDashboard();
   const nav = readNav();
-  selectView(["dashboard", "accounts", "sync", "versions", "maintenance", "global", "audits"].includes(nav.view) ? nav.view : "dashboard");
+  selectView(["dashboard", "accounts", "sync", "versions", "maintenance", "iptv", "global", "audits"].includes(nav.view) ? nav.view : "dashboard");
   if (nav.view === "global" && document.querySelector(`[data-rc-tab="${nav.rcTab}"]`)) selectRcTab(nav.rcTab);
   if (nav.view === "accounts" && nav.accountId) {
     openAccount(nav.accountId)

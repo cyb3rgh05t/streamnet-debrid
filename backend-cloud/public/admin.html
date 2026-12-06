@@ -6,8 +6,8 @@
     <meta name="robots" content="noindex,nofollow,noarchive" />
     <title>StreamNet Admin</title>
     <link rel="icon" href="/assets/streamnet-icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/admin/admin.css?v=1.0.076" />
-    <script src="/admin/admin.js?v=1.0.076" defer></script>
+    <link rel="stylesheet" href="/admin/admin.css?v=1.0.077" />
+    <script src="/admin/admin.js?v=1.0.077" defer></script>
   </head>
   <body>
     <div id="page-loading"></div>
@@ -152,6 +152,13 @@
                 <circle cx="15" cy="17" r="3" />
               </svg>
               Remote Config
+            </button>
+            <button class="nav-item" data-view="iptv">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="12" rx="2" />
+                <path d="M8 20h8M12 16v4" />
+              </svg>
+              IPTV-Panel
             </button>
             <button class="nav-item" data-view="audits">
               <svg
@@ -2296,6 +2303,80 @@
           </div>
         </section>
 
+        <section id="iptv-view" class="hidden">
+          <header class="dashboard-panel-header">
+            <div>
+              <h2 class="dashboard-panel-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="4" width="18" height="12" rx="2" />
+                  <path d="M8 20h8M12 16v4" />
+                </svg>
+                IPTV-Panel
+              </h2>
+              <p class="dashboard-panel-description">Verbindungen im Panel: Live, Filme und Serien, und wie viele davon über die StreamNet-App laufen.</p>
+            </div>
+            <div class="dashboard-header-actions">
+              <button id="iptv-refresh" class="button secondary" type="button">
+                <svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M20 7v5h-5" />
+                  <path d="M4 17v-5h5" />
+                  <path d="M5.6 9a7 7 0 0 1 11.6-2L20 12" />
+                  <path d="M18.4 15a7 7 0 0 1-11.6 2L4 12" />
+                </svg>
+                <span>Aktualisieren</span>
+              </button>
+            </div>
+          </header>
+          <p id="iptv-status" role="status"></p>
+
+          <section class="version-panel" aria-labelledby="iptv-live-title">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">JETZT</p>
+                <h2 id="iptv-live-title">Aktuelle Verbindungen</h2>
+              </div>
+            </div>
+            <div id="iptv-tiles" class="stat-tiles"></div>
+            <div id="iptv-detail" class="iptv-detail"></div>
+          </section>
+
+          <section class="version-panel" aria-labelledby="iptv-history-title">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">24 STUNDEN</p>
+                <h2 id="iptv-history-title">Verlauf</h2>
+              </div>
+            </div>
+            <div id="iptv-history" class="iptv-history"></div>
+          </section>
+
+          <section class="version-panel" aria-labelledby="iptv-settings-title">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">VERBINDUNG</p>
+                <h2 id="iptv-settings-title">Einstellungen</h2>
+              </div>
+            </div>
+            <form id="iptv-form" class="iptv-form" autocomplete="off">
+              <label>Panel-Adresse
+                <input id="iptv-url" type="text" placeholder="panel.example.com" autocomplete="off" spellcheck="false" />
+              </label>
+              <label>Zugangscode
+                <input id="iptv-access-code" type="password" autocomplete="new-password" spellcheck="false" />
+              </label>
+              <label>API-Schlüssel
+                <input id="iptv-api-key" type="password" autocomplete="new-password" spellcheck="false" />
+              </label>
+              <div id="iptv-enabled-row"></div>
+              <div class="maint-actions">
+                <button id="iptv-save" class="button primary" type="submit">Speichern</button>
+                <button id="iptv-test" class="button secondary" type="button">Verbindung testen</button>
+                <button id="iptv-clear" class="button secondary danger" type="button">Zugang entfernen</button>
+              </div>
+              <p id="iptv-form-note" class="dashboard-note" data-keep role="status"></p>
+            </form>
+          </section>
+        </section>
         <section id="audits-view" class="hidden">
           <div class="section-heading">
             <div>

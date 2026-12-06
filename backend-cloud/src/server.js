@@ -22,6 +22,7 @@ import { backendLoggerOptions, registerRequestLogging } from "./logger.js";
 import { deleteAccountData } from "./account-deletion.js";
 import { isValidWatchHistoryIdentity } from "./watch-history.js";
 import { registerAdminRoutes } from "./admin-routes.js";
+import { createIptvPanelService } from "./iptv-panel.js";
 import { createTmdbLookup } from "./tmdb-lookup.js";
 import { applyAppSettingValues } from "./admin-snapshots.js";
 import { readAppSettingDefaults } from "./app-setting-defaults.js";
@@ -71,9 +72,11 @@ app.addHook("onRequest", async (request, reply) => {
   if (request.method === "OPTIONS") return reply.code(204).send();
 });
 
+const iptvPanel = createIptvPanelService({ pool, jwtKey, log: app.log });
 registerAdminRoutes(app, {
   pool,
   jwtKey,
+  iptvPanel,
   publicDirectory,
   databaseUrl: config.databaseUrl,
   tmdbLookup: createTmdbLookup({ apiKey: config.tmdbApiKey }),
@@ -1322,6 +1325,7 @@ app.post("/account-sync-push", async (request, reply) => {
 let stopMaintenance = () => {};
 app.addHook("onClose", async () => {
   stopMaintenance();
+  iptvPanel.stop();
   await pool.end();
 });
 app.listen({ host: "0.0.0.0", port: config.port })
@@ -1329,6 +1333,7 @@ app.listen({ host: "0.0.0.0", port: config.port })
     // The switch saved in the admin panel wins over MAINTENANCE_ENABLED.
     const saved = await readMaintenanceSettings(pool);
     stopMaintenance = startMaintenance(pool, app.log, { enabled: saved.enabled ?? config.maintenanceEnabled, steps: saved.steps });
+    iptvPanel.start();
   })
   .catch((error) => {
     app.log.error(error);
