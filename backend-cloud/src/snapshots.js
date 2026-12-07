@@ -61,6 +61,14 @@ export function payloadUpdatedAtMillis(payload) {
  * Whether two snapshots hold the same data. Only the top-level `updatedAt` is ignored: every device stamps
  * it with the push time, so it differs even when nothing else changed. Key order does not matter.
  */
+/** Names of the top-level sections whose value differs between two payloads (the timestamp `updatedAt` is ignored). */
+export function changedTopLevelKeys(before, after, limit = 8) {
+  if (!isPlainObject(before) || !isPlainObject(after)) return [];
+  const names = new Set([...Object.keys(before), ...Object.keys(after)]);
+  names.delete("updatedAt");
+  return [...names].filter((name) => !isDeepStrictEqual(before[name], after[name])).sort().slice(0, limit);
+}
+
 export function payloadsEquivalent(left, right) {
   if (!isPlainObject(left) || !isPlainObject(right)) return false;
   const { updatedAt: _left, ...leftRest } = left;

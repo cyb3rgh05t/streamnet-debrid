@@ -1058,6 +1058,15 @@ async function renderSyncHealth(ids, onlyConspicuous) {
       chip.title = "Android-Apps vor 2.6.040 laden nach jedem Senderwechsel hoch, bis zu alle 21 Sekunden. Hilft nur ein App-Update.";
       devices.append(chip);
     }
+    // What the pushes of this account changed (names of snapshot sections): a device that keeps overwriting another one
+    // shows up as the same section over and over.
+    for (const section of account.changedSections || []) {
+      const chip = document.createElement("span");
+      chip.className = "sync-device";
+      chip.textContent = `${section.name} ×${section.pushes.toLocaleString("de-DE")}`;
+      chip.title = `${section.pushes} Pushes der letzten 24 Stunden haben den Abschnitt „${section.name}“ des Snapshots verändert. Steht derselbe Abschnitt bei sehr vielen Pushes, überschreiben sich zwei Geräte gegenseitig.`;
+      devices.append(chip);
+    }
     if (account.withoutDevice) {
       const chip = document.createElement("span");
       chip.className = "sync-device is-anonymous";

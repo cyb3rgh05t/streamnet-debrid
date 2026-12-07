@@ -90,6 +90,15 @@ const devicesSql = `
    where presence.account_id = any($1::uuid[])
      and not (${supersededDeviceCondition("presence", "$2")})`;
 
+// What the accepted pushes of the busiest accounts changed (names of top-level sections), most frequent first.
+const changedSql = `
+  select account_id, key, count(*)::int as pushes
+    from sync_push_log, unnest(string_to_array(changed_keys, ',')) as key
+   where created_at > now() - interval '${syncHealthWindowHours} hours'
+     and changed_keys is not null and account_id = any($1::uuid[])
+   group by 1, 2
+   order by 3 desc`;
+
 export async function readSyncHealth(pool) {
   let totals;
   let top;
@@ -104,6 +113,13 @@ export async function readSyncHealth(pool) {
   }
   const devices = top.rows.length
     ? await pool.query(devicesSql, [top.rows.map((row) => row.account_id), supersededDefaultDays])
+    : { rows: [] };
+  // Optional: the column exists from migration 022 on.
+  const changed = top.rows.length
+    ? await pool.query(changedSql, [top.rows.map((row) => row.account_id)]).catch((error) => {
+        if (error?.code === "42703") return { rows: [] };
+        throw error;
+      })
     : { rows: [] };
   const summary = totals.rows[0] ?? {};
   const number = (value) => Number(value ?? 0);
@@ -122,6 +138,10 @@ export async function readSyncHealth(pool) {
       withoutDevice: number(row.without_device),
       appVersions: summarizeDevices(accountDevices),
       liveTvPushLoop: hasLiveTvPushLoop(accountDevices),
+      changedSections: changed.rows
+        .filter((item) => item.account_id === row.account_id)
+        .slice(0, 4)
+        .map((item) => ({ name: item.key, pushes: number(item.pushes) })),
       level: classifyPushRate(peakPerHour),
     };
   });

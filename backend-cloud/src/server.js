@@ -14,6 +14,7 @@ import { normalizeAndValidateEmail } from "./email.js";
 import {
   dropRedundantLegacyCatalogs,
   mergePushPayloadByFieldTimestamps,
+  changedTopLevelKeys,
   payloadMetrics,
   payloadsEquivalent,
   payloadUpdatedAtMillis,
@@ -1236,14 +1237,22 @@ async function seedAppSettingDefaults(payload) {
 }
 
 // Measurement only (see scripts/sync-stats.js): never delays or fails a sync, and a missing table or column is ignored.
-function recordSyncPush(request, accountId, outcome) {
+function recordSyncPush(request, accountId, outcome, changedKeys = null) {
   const bytes = Math.min(Number(request.headers["content-length"]) || 0, 2 ** 31 - 1);
   const deviceId = normalizeSourceDeviceId(request.body?.sourceDeviceId);
   pool
     .query(
-      "insert into sync_push_log (account_id, outcome, payload_bytes, source_device_id) values ($1, $2, $3, $4)",
-      [accountId, outcome, bytes, deviceId],
+      "insert into sync_push_log (account_id, outcome, payload_bytes, source_device_id, changed_keys) values ($1, $2, $3, $4, $5)",
+      [accountId, outcome, bytes, deviceId, changedKeys?.length ? changedKeys.join(",") : null],
     )
+    // Before migration 022 there is no changed_keys column: log the push without it.
+    .catch((error) => {
+      if (error?.code !== "42703") throw error;
+      return pool.query(
+        "insert into sync_push_log (account_id, outcome, payload_bytes, source_device_id) values ($1, $2, $3, $4)",
+        [accountId, outcome, bytes, deviceId],
+      );
+    })
     .then(() => (Math.random() < 0.01
       ? pool.query("delete from sync_push_log where created_at < now() - interval '14 days'")
       : null))
@@ -1317,7 +1326,7 @@ app.post("/account-sync-push", async (request, reply) => {
       ],
     );
     await client.query("commit");
-    recordSyncPush(request, account.id, "accepted");
+    recordSyncPush(request, account.id, "accepted", changedTopLevelKeys(current?.payload, storedPayload));
     broadcastAccountSyncRevision(
       account.id,
       nextRevision,

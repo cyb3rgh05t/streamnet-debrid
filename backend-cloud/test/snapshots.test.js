@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   dropRedundantLegacyCatalogs,
+  changedTopLevelKeys,
   keepProfilesMissingFromPush,
   mergePushPayloadByFieldTimestamps,
   payloadMetrics,
@@ -282,4 +283,14 @@ test("finished titles do not use up the 50 slots and push valid older entries ou
     { localContinueWatchingByProfile: { ivory: finished } },
   );
   assert.deepEqual(merged.localContinueWatchingByProfile.ivory.map((item) => item.id).sort(), valid.map((item) => item.id).sort());
+});
+
+test("changedTopLevelKeys names the sections that differ and ignores the update time", () => {
+  assert.deepEqual(
+    changedTopLevelKeys({ updatedAt: 1, a: 1, b: { x: 1 }, c: [1] }, { updatedAt: 2, a: 1, b: { x: 2 }, c: [1], d: 0 }),
+    ["b", "d"],
+  );
+  assert.deepEqual(changedTopLevelKeys({ updatedAt: 1, a: 1 }, { updatedAt: 9, a: 1 }), []);
+  assert.deepEqual(changedTopLevelKeys(null, { a: 1 }), []);
+  assert.equal(changedTopLevelKeys({}, Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`k${i}`, i]))).length, 8);
 });

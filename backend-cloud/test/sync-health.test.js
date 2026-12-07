@@ -37,6 +37,9 @@ function healthPool({ failWith } = {}) {
           ],
         };
       }
+      if (sql.includes("changed_keys")) {
+        return { rows: [{ account_id: "acc-1", key: "catalogsByProfile", pushes: "40" }, { account_id: "acc-1", key: "iptvByProfile", pushes: "12" }, { account_id: "acc-2", key: "settings", pushes: "3" }] };
+      }
       if (sql.includes("from sync_push_log")) {
         return { rows: [{ pushes: "1000", accepted: "900", unchanged: "90", conflicts: "10", bytes: "300000000", accounts: "40" }] };
       }
@@ -82,6 +85,7 @@ test("sync health reports totals, the busiest accounts and their app versions", 
   assert.equal(busy.level, "flood");
   assert.equal(busy.withoutDevice, 600);
   assert.deepEqual(busy.appVersions, [{ platform: "android", deviceType: "phone", version: "2.6.043" }]);
+  assert.deepEqual(busy.changedSections, [{ name: "catalogsByProfile", pushes: 40 }, { name: "iptvByProfile", pushes: 12 }]);
   assert.equal(calm.level, "ok");
   assert.deepEqual(calm.appVersions, [{ platform: "android", deviceType: "tv", version: "2.6.031" }]);
   assert.equal(busy.liveTvPushLoop, false);
