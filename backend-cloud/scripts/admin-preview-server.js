@@ -437,7 +437,8 @@ const server = createServer(async (request, reply) => {
           hours,
           peakTotal: Math.max(...hours.map((hour) => hour.total)),
           peakApp: 21,
-          record: { total: 531, totalAt: new Date(Date.now() - 3 * 86_400_000).toISOString(), app: 27, appAt: new Date(Date.now() - 2 * 86_400_000).toISOString(), since: new Date(Date.now() - 9 * 86_400_000).toISOString() },
+          peakVod: 112,
+          record: { total: 531, totalAt: new Date(Date.now() - 3 * 86_400_000).toISOString(), vod: 148, vodAt: new Date(Date.now() - 3 * 86_400_000).toISOString(), app: 27, appAt: new Date(Date.now() - 2 * 86_400_000).toISOString(), since: new Date(Date.now() - 9 * 86_400_000).toISOString() },
         },
         live: {
           sampledAt: new Date().toISOString(),

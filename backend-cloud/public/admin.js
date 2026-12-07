@@ -5837,10 +5837,15 @@ function renderIptvRecords(history) {
     }),
     statTile("Rekord: gesamt gleichzeitig", record ? iptvNumber(record.total) : "—", {
       sub: record?.totalAt ? iptvDate(record.totalAt) : "",
-      hint: "Die meisten Verbindungen im Panel zur gleichen Zeit, von allen Programmen.",
+      hint: "Die meisten Verbindungen im Panel zur gleichen Zeit, von allen Programmen (Live, Filme und Serien).",
+    }),
+    statTile("Rekord: VOD gleichzeitig", record ? iptvNumber(record.vod) : "—", {
+      sub: record?.vodAt ? iptvDate(record.vodAt) : "",
+      hint: "Die meisten Filme und Serienfolgen (VOD) zur gleichen Zeit, von allen Programmen. Live-Sender zählen nicht mit.",
     }),
     statTile("Spitze 24 Stunden: App", history.peakApp === null ? "—" : iptvNumber(history.peakApp), { hint: "Höchster gemessener Wert der letzten 24 Stunden (eine Messung pro Minute)." }),
     statTile("Spitze 24 Stunden: gesamt", history.peakTotal === null ? "—" : iptvNumber(history.peakTotal), { hint: "Höchster gemessener Wert der letzten 24 Stunden (eine Messung pro Minute)." }),
+    statTile("Spitze 24 Stunden: VOD", history.peakVod === null ? "—" : iptvNumber(history.peakVod), { hint: "Höchste Zahl gleichzeitiger Filme und Serienfolgen in den letzten 24 Stunden (eine Messung pro Minute)." }),
   );
 }
 

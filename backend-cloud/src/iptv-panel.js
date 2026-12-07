@@ -251,13 +251,15 @@ export function createIptvPanelService({ pool, jwtKey, log = null, fetchImpl = f
       );
       await pool.query("delete from iptv_panel_samples where sampled_at < now() - make_interval(days => $1)", [keepSampleDays]);
       await pool.query(
-        `insert into iptv_panel_peaks (id, peak_total, peak_total_at, peak_app, peak_app_at) values (1, $1, now(), $2, now())
+        `insert into iptv_panel_peaks (id, peak_total, peak_total_at, peak_app, peak_app_at, peak_vod, peak_vod_at) values (1, $1, now(), $2, now(), $3, case when $3 > 0 then now() end)
          on conflict (id) do update set
            peak_total = greatest(iptv_panel_peaks.peak_total, excluded.peak_total),
            peak_total_at = case when excluded.peak_total > iptv_panel_peaks.peak_total then now() else iptv_panel_peaks.peak_total_at end,
            peak_app = greatest(iptv_panel_peaks.peak_app, excluded.peak_app),
-           peak_app_at = case when excluded.peak_app > iptv_panel_peaks.peak_app then now() else iptv_panel_peaks.peak_app_at end`,
-        [summary.total.all, summary.app.all],
+           peak_app_at = case when excluded.peak_app > iptv_panel_peaks.peak_app then now() else iptv_panel_peaks.peak_app_at end,
+           peak_vod = greatest(iptv_panel_peaks.peak_vod, excluded.peak_vod),
+           peak_vod_at = case when excluded.peak_vod > iptv_panel_peaks.peak_vod then now() else iptv_panel_peaks.peak_vod_at end`,
+        [summary.total.all, summary.app.all, summary.total.movies + summary.total.series],
       );
     } catch (error) {
       lastError = error instanceof PanelError ? error.message : "Die Abfrage des Panels ist fehlgeschlagen.";
@@ -281,17 +283,19 @@ export function createIptvPanelService({ pool, jwtKey, log = null, fetchImpl = f
     const rows = (
       await pool.query(
         `select date_trunc('hour', sampled_at) as hour,
-                max(live + movies + series) as total, max(app_live + app_movies + app_series) as app
+                max(live + movies + series) as total, max(app_live + app_movies + app_series) as app,
+                max(movies + series) as vod
            from iptv_panel_samples where sampled_at > now() - interval '24 hours' group by 1 order by 1`,
       )
     ).rows;
     const peak = (
       await pool.query(
-        `select max(live + movies + series) as total, max(app_live + app_movies + app_series) as app
+        `select max(live + movies + series) as total, max(app_live + app_movies + app_series) as app,
+                max(movies + series) as vod
            from iptv_panel_samples where sampled_at > now() - interval '24 hours'`,
       )
     ).rows[0];
-    const record = (await pool.query("select peak_total, peak_total_at, peak_app, peak_app_at, started_at from iptv_panel_peaks where id = 1")).rows[0];
+    const record = (await pool.query("select peak_total, peak_total_at, peak_app, peak_app_at, peak_vod, peak_vod_at, started_at from iptv_panel_peaks where id = 1")).rows[0];
     return {
       record: record
         ? {
@@ -299,12 +303,15 @@ export function createIptvPanelService({ pool, jwtKey, log = null, fetchImpl = f
             totalAt: record.peak_total_at ? new Date(record.peak_total_at).toISOString() : null,
             app: Number(record.peak_app),
             appAt: record.peak_app_at ? new Date(record.peak_app_at).toISOString() : null,
+            vod: Number(record.peak_vod ?? 0),
+            vodAt: record.peak_vod_at ? new Date(record.peak_vod_at).toISOString() : null,
             since: new Date(record.started_at).toISOString(),
           }
         : null,
-      hours: rows.map((row) => ({ hour: new Date(row.hour).toISOString(), total: Number(row.total), app: Number(row.app) })),
+      hours: rows.map((row) => ({ hour: new Date(row.hour).toISOString(), total: Number(row.total), app: Number(row.app), vod: Number(row.vod) })),
       peakTotal: peak?.total === null || peak?.total === undefined ? null : Number(peak.total),
       peakApp: peak?.app === null || peak?.app === undefined ? null : Number(peak.app),
+      peakVod: peak?.vod === null || peak?.vod === undefined ? null : Number(peak.vod),
     };
   }
 

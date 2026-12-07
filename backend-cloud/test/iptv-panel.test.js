@@ -181,7 +181,7 @@ test("the secrets are stored encrypted, never sent back and never written to the
   assert.equal(body.live.total.all, 2);
   assert.equal(body.live.app.all, 1);
   assert.equal(store.samples.length, 1);
-  assert.deepEqual(store.peaks, [[2, 1]]);
+  assert.deepEqual(store.peaks, [[2, 1, 1]], "total, app and VOD (movies + series) of the sample");
   const everything = JSON.stringify([body, (await send("GET", "/admin-api/iptv-panel")).json(), store.audits]);
   for (const secret of [credentials.apiKey, credentials.accessCode]) assert.ok(!everything.includes(secret), `${secret} leaked`);
   assert.deepEqual(store.audits.map((audit) => audit.operation), ["catalog_iptv_panel_save"]);

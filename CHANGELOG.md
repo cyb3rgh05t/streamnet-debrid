@@ -4,6 +4,9 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.075] - 2026-12-07
+
+- Backend, Admin-Panel: **Neuer Rekord für VOD** auf der Seite „IPTV-Panel“: die meisten Filme und Serienfolgen gleichzeitig (Live-Sender zählen nicht mit), mit Datum, dazu „Spitze 24 Stunden: VOD“. Die **Migration `021_iptv_panel_peak_vod.sql`** startet den Rekord aus den noch gespeicherten Messwerten der letzten 30 Tage, er ist nach dem Update also nicht leer. Danach `npm run migrate` ausführen.
 ## [Backend 2.6.074] - 2026-12-06
 
 - Backend: Der Cloud-Snapshot behält jetzt bis zu **200** statt 50 Weiterschauen-Einträge je Profil (die Apps zeigen weiterhin ihre neuesten 50). Die Grenze ist nur noch ein Sicherheitsnetz gegen einen ständig wachsenden Snapshot; gesehene Titel werden vorher entfernt und belegen keine Plätze. Die Server-Tabelle `watch_history` hatte nie eine Grenze.
