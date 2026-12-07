@@ -4,6 +4,9 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.077] - 2026-12-07
+
+- Backend, Admin-Panel, Sync Stats: **Die Marken „Geändert“ sind lesbarer.** Sie standen vorher ohne Abstand zwischen den Geräte-Marken und zeigten rohe Feldnamen (`localContinueWatchingByProfile`). Jetzt stehen sie in einer eigenen Zeile mit der Überschrift „Geändert“, schlichter gestaltet und mit deutschen Namen (z. B. „Weiterschauen“, „Kataloge“, „Änderungszeiten“). Der echte Feldname steht weiter im Tooltip. Keine Migration nötig.
 ## [Backend 2.6.076] - 2026-12-07
 
 - Backend, Admin-Panel, Sync Stats: **Man sieht jetzt, was die Pushes eines Accounts verändern.** Jeder angenommene Push merkt sich die Namen der Snapshot-Abschnitte, die er geändert hat (z. B. `catalogsByProfile`, `iptvByProfile`; nur Namen, nie Inhalte, höchstens 8). Die Tabelle „Sync-Gesundheit“ zeigt je Account die häufigsten als Marke („catalogsByProfile ×40“). Steht derselbe Abschnitt bei sehr vielen Pushes, überschreiben sich zwei Geräte gegenseitig. Anlass: Am 06.12. zwischen 20:00 und 20:10 pushten drei Geräte eines Accounts im Minutentakt, jedes Mal wurde der gespeicherte Stand geändert (ein Gerät schickte 302 KB, die anderen 304 KB); aus dem gespeicherten Stand allein ließ sich nicht erkennen, worum sie stritten. **Neue Migration `022_sync_push_changed_keys.sql`:** nach dem Update `npm run migrate` ausführen. Vor der Migration werden Pushes wie bisher ohne diese Angabe protokolliert.

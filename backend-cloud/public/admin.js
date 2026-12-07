@@ -962,6 +962,30 @@ async function loadDashboard() {
 
 // Which accounts push the most; the data comes from the push log, so it starts with migration 015/016.
 // Short form for the table chips: most devices are Android, so only other platforms are named.
+const syncSectionLabels = {
+  catalogsByProfile: "Kataloge",
+  catalogsUpdatedAtByProfile: "Katalog-Zeitstempel",
+  iptvByProfile: "IPTV",
+  addonsByProfile: "Addons",
+  watchlistByProfile: "Merkliste",
+  watchlistUpdatedAtByProfile: "Merkliste-Zeitstempel",
+  watchlistRemovedByProfile: "Merkliste entfernt",
+  localContinueWatchingByProfile: "Weiterschauen",
+  dismissedContinueWatchingByProfile: "Weiterschauen entfernt",
+  localWatchedMoviesByProfile: "Gesehene Filme",
+  localWatchedEpisodesByProfile: "Gesehene Folgen",
+  localWatchedMovieChangesByProfile: "Filme gesehen (Änderung)",
+  localWatchedEpisodeChangesByProfile: "Folgen gesehen (Änderung)",
+  mdbListSyncByProfile: "MDBList",
+  fieldUpdatedAt: "Änderungszeiten",
+  activeProfileId: "Aktives Profil",
+  userId: "Konto-Id",
+};
+
+function syncSectionLabel(name) {
+  return syncSectionLabels[name] ?? name.replace(/ByProfile$/, "");
+}
+
 function deviceChipLabel(platform, deviceType) {
   if (platform === "android") return { tv: "TV", phone: "Handy", mobile: "Handy", tablet: "Tablet" }[deviceType] || "Android";
   return deviceMixLabel(platform, deviceType);
@@ -1060,12 +1084,26 @@ async function renderSyncHealth(ids, onlyConspicuous) {
     }
     // What the pushes of this account changed (names of snapshot sections): a device that keeps overwriting another one
     // shows up as the same section over and over.
+    const sections = document.createElement("div");
+    sections.className = "sync-sections";
     for (const section of account.changedSections || []) {
       const chip = document.createElement("span");
-      chip.className = "sync-device";
-      chip.textContent = `${section.name} ×${section.pushes.toLocaleString("de-DE")}`;
+      chip.className = "sync-section";
+      const name = document.createElement("span");
+      name.className = "sync-section-name";
+      name.textContent = syncSectionLabel(section.name);
+      const count = document.createElement("span");
+      count.className = "sync-section-count";
+      count.textContent = `×${section.pushes.toLocaleString("de-DE")}`;
+      chip.append(name, count);
       chip.title = `${section.pushes} Pushes der letzten 24 Stunden haben den Abschnitt „${section.name}“ des Snapshots verändert. Steht derselbe Abschnitt bei sehr vielen Pushes, überschreiben sich zwei Geräte gegenseitig.`;
-      devices.append(chip);
+      sections.append(chip);
+    }
+    if (sections.hasChildNodes()) {
+      const caption = document.createElement("span");
+      caption.className = "sync-sections-caption";
+      caption.textContent = "Geändert";
+      sections.prepend(caption);
     }
     if (account.withoutDevice) {
       const chip = document.createElement("span");
@@ -1077,6 +1115,7 @@ async function renderSyncHealth(ids, onlyConspicuous) {
     if (!devices.hasChildNodes()) devices.textContent = "—";
     const devicesCell = document.createElement("td");
     devicesCell.append(devices);
+    if (sections.hasChildNodes()) devicesCell.append(sections);
     row.append(
       textCell(account.email || account.accountId, "account-primary"),
       level,

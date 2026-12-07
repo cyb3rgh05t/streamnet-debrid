@@ -854,6 +854,42 @@ button.metric {
   color: var(--accent);
   font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
 }
+.sync-sections {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.sync-sections-caption {
+  margin-right: 2px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.sync-section {
+  display: inline-flex;
+  align-items: stretch;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+}
+.sync-section-name {
+  padding: 4px 7px;
+}
+.sync-section-count {
+  padding: 4px 6px;
+  border-left: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+}
 .sync-device.is-anonymous {
   padding: 5px 8px;
   border-style: dashed;

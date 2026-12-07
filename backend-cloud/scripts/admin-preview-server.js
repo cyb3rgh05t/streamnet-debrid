@@ -564,9 +564,10 @@ const server = createServer(async (request, reply) => {
       return json(reply, 501, { error: "Demo: Im Demo-Modus gibt es kein Backup." });
     }
     if (url.pathname === "/admin-api/sync-health") {
-      const account = (accountId, email, pushes, peakPerHour, unchanged, conflicts, bytes, devices, withoutDevice, appVersions) => ({
+      const account = (accountId, email, pushes, peakPerHour, unchanged, conflicts, bytes, devices, withoutDevice, appVersions, sections = []) => ({
         accountId, email, pushes, peakPerHour, unchanged, conflicts, bytes, devices, withoutDevice, appVersions,
         liveTvPushLoop: appVersions.some((entry) => entry.platform === "android" && entry.version < "2.6.040"),
+        changedSections: sections,
         level: peakPerHour >= 120 ? "flood" : peakPerHour >= 40 ? "high" : "ok",
       });
       const device = (platform, deviceType, version) => ({ platform, deviceType, version });
@@ -578,7 +579,7 @@ const server = createServer(async (request, reply) => {
         totals: { pushes: 2410, accepted: 2230, unchanged: 170, conflicts: 10, bytes: 540_000_000, accounts: 31, topShare: 0.78 },
         accounts: [
           account("c359e606-48d3-4f16-924c-243178cbcc01", "viel.push@example.test", 1450, 410, 12, 0, 330_000_000, 0, 1450, [device("web", "web", "1.0.097"), device("android", "tv", "2.6.041"), device("android", "phone", "2.6.041"), device("web", "phone", "1.0.097")]),
-          account("c359e606-48d3-4f16-924c-243178cbcc02", "mehrere.geraete@example.test", 210, 55, 90, 6, 46_000_000, 3, 0, [device("android", "tablet", "2.6.041"), device("android", "tv", "2.6.041"), device("android", "phone", "2.6.038")]),
+          account("c359e606-48d3-4f16-924c-243178cbcc02", "mehrere.geraete@example.test", 210, 55, 90, 6, 46_000_000, 3, 0, [device("android", "tablet", "2.6.041"), device("android", "tv", "2.6.041"),           device("android", "phone", "2.6.038")], [{ name: "localContinueWatchingByProfile", pushes: 28 }, { name: "fieldUpdatedAt", pushes: 17 }, { name: "activeProfileId", pushes: 6 }, { name: "localWatchedEpisodeChangesByProfile", pushes: 5 }]),
           account("c359e606-48d3-4f16-924c-243178cbcc03", "alte.app@example.test", 180, 22, 0, 0, 40_000_000, 1, 0, [device("android", "tv", "2.6.031")]),
           account("demo-account-4", "ruhig@example.test", 24, 6, 6, 0, 5_000_000, 2, 0, [device("android", "phone", "2.6.041")]),
         ],
