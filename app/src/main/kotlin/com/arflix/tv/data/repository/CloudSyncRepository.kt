@@ -1645,13 +1645,26 @@ class CloudSyncRepository @Inject constructor(
         }
     }
 
+    /**
+     * The push after a local change event. Like `pushToCloud(force = true)` it ignores the backoff, but it does not
+     * upload a snapshot that is identical to the last successful upload: change events also fire without a real change,
+     * and every such upload moved ~300 KB only for the server to answer "unchanged".
+     */
+    suspend fun pushChangesToCloud(): Result<Unit> {
+        if (System.currentTimeMillis() < automaticPushBlockedUntil) return Result.success(Unit)
+        return cloudSyncMutex.withLock {
+            pushToCloudLocked(force = true, allowRemoteRestoreBeforePush = false, skipIfIdentical = true)
+        }
+    }
+
     suspend fun pushLocalSnapshotToCloud(): Result<Unit> = cloudSyncMutex.withLock {
         pushToCloudLocked(force = true, allowRemoteRestoreBeforePush = false)
     }
 
     private suspend fun pushToCloudLocked(
         force: Boolean = false,
-        allowRemoteRestoreBeforePush: Boolean = true
+        allowRemoteRestoreBeforePush: Boolean = true,
+        skipIfIdentical: Boolean = false,
     ): Result<Unit> {
         val now = System.currentTimeMillis()
         if (!force && pushFailureCount > 0) {
@@ -1759,6 +1772,17 @@ class CloudSyncRepository @Inject constructor(
             AppLogger.breadcrumb(
                 tag = "CloudSync",
                 message = "push_skipped_duplicate_hash",
+                severity = "info"
+            )
+            return Result.success(Unit)
+        }
+
+        if (shouldSkipIdenticalPush(skipIfIdentical, effectivePayload, existingRemotePayload, pushFailureCount)) {
+            // The cloud already holds exactly this: nothing is left to upload, so the change marker can go.
+            clearStaleLocalDirtyBeforeRemoteRestore()
+            AppLogger.breadcrumb(
+                tag = "CloudSync",
+                message = "push_skipped_identical_to_last_upload",
                 severity = "info"
             )
             return Result.success(Unit)
@@ -2823,4 +2847,33 @@ class CloudSyncRepository @Inject constructor(
         }.onFailure { AppLogger.recordException(it, mapOf("error_area" to "CloudSync", "cloud_flow" to "apply_local_watched")) }
 
     }
+}
+
+/**
+ * An upload is skipped when the snapshot just downloaded from the cloud already holds exactly this content
+ * (ignoring `updatedAt` and `revision`, like the server), unless an earlier upload failed.
+ */
+internal fun shouldSkipIdenticalPush(
+    skipIfIdentical: Boolean,
+    effectivePayload: String,
+    remotePayload: String?,
+    failureCount: Int
+): Boolean =
+    skipIfIdentical && failureCount == 0 && remotePayload != null &&
+        runCatching {
+            jsonValuesEqual(stripSyncMeta(JSONObject(effectivePayload)), stripSyncMeta(JSONObject(remotePayload)))
+        }.getOrDefault(false)
+
+private fun stripSyncMeta(json: JSONObject): JSONObject = json.apply {
+    remove("updatedAt")
+    remove("revision")
+}
+
+private fun jsonValuesEqual(a: Any?, b: Any?): Boolean = when {
+    a is JSONObject && b is JSONObject ->
+        a.length() == b.length() && a.keys().asSequence().all { key -> b.has(key) && jsonValuesEqual(a.opt(key), b.opt(key)) }
+    a is JSONArray && b is JSONArray ->
+        a.length() == b.length() && (0 until a.length()).all { jsonValuesEqual(a.opt(it), b.opt(it)) }
+    a === JSONObject.NULL || b === JSONObject.NULL -> a === b
+    else -> a == b
 }

@@ -103,7 +103,7 @@ class CloudSyncCoordinator @Inject constructor(
                 }
                 Log.i("CloudSyncCoordinator", "Flushing cloud sync for ${invalidation.scope}")
                 try {
-                    cloudSyncRepository.pushToCloud(force = true)
+                    cloudSyncRepository.pushChangesToCloud()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: retrofit2.HttpException) {
