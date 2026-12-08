@@ -1748,4 +1748,8 @@
     <string name="cloud_notice_unreachable">Cloud unreachable. Trying again automatically.</string>
     <string name="cloud_notice_reconnecting">Reconnecting to the cloud…</string>
     <string name="cloud_notice_reconnected">Cloud connected again</string>
+    <string name="cloud_lock_connected">Connected to the cloud</string>
+    <string name="cloud_lock_connecting">Connecting to the cloud…</string>
+    <string name="cloud_lock_not_connected">Not connected to the cloud</string>
+    <string name="cloud_lock_problem">Cloud connection problem</string>
 </resources>

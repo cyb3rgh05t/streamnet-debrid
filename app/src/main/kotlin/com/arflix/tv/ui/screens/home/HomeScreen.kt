@@ -3096,16 +3096,33 @@ private fun MobileHomeHeader(
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (currentProfile != null) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .clickable { onSwitchProfile() }
-            ) {
-                ProfileAvatarVisual(
-                    profile = currentProfile,
-                    letterFontSize = 15.sp,
-                    iconPadding = 5.dp
+            val context = LocalContext.current
+            val lockState = com.arflix.tv.ui.components.LocalCloudLockState.current
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .clickable { onSwitchProfile() }
+                ) {
+                    ProfileAvatarVisual(
+                        profile = currentProfile,
+                        letterFontSize = 15.sp,
+                        iconPadding = 5.dp
+                    )
+                }
+                // A tap tells what the lock means (the colour alone is easy to misread).
+                com.arflix.tv.ui.components.CloudLockBadge(
+                    modifier = Modifier
+                        .padding(start = 4.dp)
+                        .clip(CircleShape)
+                        .clickable {
+                            com.arflix.tv.ui.components.AppToastBus.show(
+                                context.getString(com.arflix.tv.ui.components.cloudLockDescriptionRes(lockState))
+                            )
+                        }
+                        .padding(6.dp),
+                    state = lockState,
                 )
             }
         } else {

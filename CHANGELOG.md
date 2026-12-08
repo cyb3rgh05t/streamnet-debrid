@@ -4,6 +4,9 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [2.6.053] - 2026-12-08
+
+- Android, Cloud: **Ein Schloss neben dem Profilbild zeigt, ob die App mit der Cloud verbunden ist.** Geschlossen und grün: angemeldet und die Live-Verbindung steht. Geschlossen und gelb: angemeldet, die Verbindung wird gerade (neu) aufgebaut. Offen und grau: kein Cloud-Konto im Gebrauch (nie angemeldet oder bewusst abgemeldet). Offen und rot: die Cloud sollte laufen, tut es aber nicht (Anmeldung abgelaufen oder Server nicht erreichbar). Es steht in der oberen Leiste (TV, Tablet, Suche, Merkliste, Einstellungen, Details, Live-TV, Downloads) und im Kopf der Startseite auf dem Handy; dort sagt ein Tipp auf das Schloss in Worten, was es bedeutet. Im selfHosted-Build, der keine Live-Verbindung hält, zählt die gespeicherte Anmeldung als „verbunden“. Der Zustand wird einmal oben in der App berechnet (derselbe wie für den Cloud-Hinweis aus 2.6.047) und an alle Leisten weitergegeben. Die Zuordnung ist per Unit-Test geprüft, die Darstellung gebaut, aber auf einem Gerät nicht angesehen.
 ## [2.6.052] - 2026-12-08
 
 - Android, Cloud: **Die App sagt dem Server jetzt, welche Version sie ist.** Anrufe an die StreamNet-Cloud (Anmeldung, Token-Erneuerung, Sync) tragen den User-Agent `StreamNet/<Version> (Android)` statt der Browser-Kennung (`Mozilla/5.0 … Chrome`). Alles andere (TMDB, Addons, IPTV, Player) behält seine bisherige Kennung. Damit kann der Server Versionen unterscheiden, z. B. für die Mindestversion im Admin-Panel; bisher ging das nicht, weil die App bei der Anmeldung gar keine Version mitschickte. Wirkt erst ab dieser Version, ältere Apps bleiben nicht erkennbar. Per Unit-Test geprüft, auf einem Gerät nicht ausprobiert.

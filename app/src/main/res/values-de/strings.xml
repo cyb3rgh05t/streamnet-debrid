@@ -1672,4 +1672,8 @@
     <string name="cloud_notice_unreachable">Cloud nicht erreichbar. Es wird automatisch erneut versucht.</string>
     <string name="cloud_notice_reconnecting">Verbindung zur Cloud wird neu aufgebaut…</string>
     <string name="cloud_notice_reconnected">Cloud wieder verbunden</string>
+    <string name="cloud_lock_connected">Mit der Cloud verbunden</string>
+    <string name="cloud_lock_connecting">Verbindung zur Cloud wird aufgebaut…</string>
+    <string name="cloud_lock_not_connected">Nicht mit der Cloud verbunden</string>
+    <string name="cloud_lock_problem">Problem mit der Cloud-Verbindung</string>
 </resources>

@@ -948,9 +948,17 @@ fun ArflixApp(
         !currentRoute.contains("cloud_connect") &&
         !currentRoute.contains("login")
 
+    val cloudLockState = com.arflix.tv.ui.components.resolveCloudLockState(
+        authState = authState,
+        sessionLost = cloudSessionLost,
+        syncStatus = cloudSyncState,
+        realtimeEnabled = com.arflix.tv.BuildConfig.ENABLE_REALTIME_CLOUD_SYNC,
+    )
+
     CompositionLocalProvider(
         com.arflix.tv.ui.components.LocalAppBottomBarVisible provides showBottomBar,
         com.arflix.tv.ui.components.LocalHasOfflineDownloads provides hasOfflineDownloads,
+        com.arflix.tv.ui.components.LocalCloudLockState provides cloudLockState,
         com.arflix.tv.util.LocalNavigationSoundOverlay provides navigationSoundOverlay,
     ) {
         Column(

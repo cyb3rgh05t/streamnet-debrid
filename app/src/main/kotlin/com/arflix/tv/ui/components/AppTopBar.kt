@@ -194,7 +194,9 @@ fun AppTopBar(
                     profile = profile,
                     isFocused = isFocused && focusedIndex == 0
                 )
-                Spacer(modifier = Modifier.width(16.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                CloudLockBadge()
+                Spacer(modifier = Modifier.width(12.dp))
             }
 
             // ── CENTER: Navigation chips (Search, Home, Watchlist, TV) ──
