@@ -6,8 +6,8 @@
     <meta name="robots" content="noindex,nofollow,noarchive" />
     <title>StreamNet Admin</title>
     <link rel="icon" href="/assets/streamnet-icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/admin/admin.css?v=1.0.088" />
-    <script src="/admin/admin.js?v=1.0.088" defer></script>
+    <link rel="stylesheet" href="/admin/admin.css?v=1.0.089" />
+    <script src="/admin/admin.js?v=1.0.089" defer></script>
   </head>
   <body>
     <div id="page-loading"></div>
@@ -2480,6 +2480,38 @@
               <p id="tmdb-form-note" class="dashboard-note" data-keep role="status"></p>
             </form>
           </section>
+          <section class="version-panel settings-panel" aria-labelledby="values-settings-title">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">SERVER</p>
+                <h2 id="values-settings-title">Server-Werte</h2>
+              </div>
+            </div>
+            <form id="values-form" class="iptv-form settings-form" autocomplete="off">
+              <label>Erlaubte Web-Adressen (CORS)
+                <textarea id="values-cors" rows="3" spellcheck="false" placeholder="https://web.example.com"></textarea>
+              </label>
+              <label>Laufzeit Zugangs-Token (Sekunden)
+                <input id="values-access-ttl" type="text" inputmode="numeric" autocomplete="off" />
+              </label>
+              <label>Laufzeit Login-Sitzung (Tage)
+                <input id="values-refresh-ttl" type="text" inputmode="numeric" autocomplete="off" />
+              </label>
+              <label>Gültigkeit Passwort-Link (Minuten)
+                <input id="values-reset-ttl" type="text" inputmode="numeric" autocomplete="off" />
+              </label>
+              <label>Log-Stufe
+                <select id="values-log-level"></select>
+              </label>
+              <p id="values-source" class="settings-source" role="status"></p>
+              <div class="maint-actions">
+                <button id="values-save" class="button primary" type="submit">Speichern</button>
+                <button id="values-clear" class="button secondary danger" type="button">Panel-Werte entfernen</button>
+              </div>
+              <p id="values-form-note" class="dashboard-note" data-keep role="status"></p>
+            </form>
+          </section>
+
           <section class="version-panel settings-panel" aria-labelledby="policy-settings-title">
             <div class="section-heading">
               <div>

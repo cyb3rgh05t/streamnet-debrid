@@ -24,7 +24,7 @@ import { deleteAccountData } from "./account-deletion.js";
 import { isValidWatchHistoryIdentity } from "./watch-history.js";
 import { registerAdminRoutes } from "./admin-routes.js";
 import { createIptvPanelService } from "./iptv-panel.js";
-import { createRuntimeSettings } from "./runtime-settings.js";
+import { createRuntimeSettings, logLevels } from "./runtime-settings.js";
 import { createAppPolicy, registerAppVersionGate } from "./app-policy.js";
 import { applyAppSettingValues } from "./admin-snapshots.js";
 import { readAppSettingDefaults } from "./app-setting-defaults.js";
@@ -49,19 +49,11 @@ const tvAuthTtlMs = 10 * 60_000;
 const publicDirectory = path.join(process.cwd(), "public");
 const deletionReceipts = new Map();
 
-const allowedCorsOrigins = new Set(
-  String(
-    process.env.CORS_ALLOWED_ORIGINS ||
-      "https://web.streamnet.live,http://localhost:3000,http://localhost:3001",
-  )
-    .split(",")
-    .map((origin) => origin.trim())
-    .filter(Boolean),
-);
+const defaultCorsOrigins = "https://web.streamnet.live,http://localhost:3000,http://localhost:3001";
 
 app.addHook("onRequest", async (request, reply) => {
   const origin = request.headers.origin;
-  if (origin && allowedCorsOrigins.has(origin)) {
+  if (origin && (await runtimeSettings.corsOrigins()).has(origin)) {
     reply.header("Access-Control-Allow-Origin", origin);
     reply.header("Vary", "Origin");
     reply.header("Access-Control-Allow-Credentials", "true");
@@ -78,6 +70,7 @@ const appPolicy = createAppPolicy({ pool, log: app.log });
 registerAppVersionGate(app, appPolicy);
 
 const iptvPanel = createIptvPanelService({ pool, jwtKey, log: app.log });
+const envSource = (name) => (process.env[name]?.trim() ? "env" : "default");
 const runtimeSettings = createRuntimeSettings({
   pool,
   jwtKey,
@@ -87,6 +80,16 @@ const runtimeSettings = createRuntimeSettings({
     resendApiKey: config.resendApiKey,
     emailFrom: config.emailFrom,
     emailFromSource: process.env.EMAIL_FROM?.trim() ? "env" : "default",
+    corsAllowedOrigins: { value: process.env.CORS_ALLOWED_ORIGINS?.trim() || defaultCorsOrigins, source: envSource("CORS_ALLOWED_ORIGINS") },
+    accessTokenTtlSeconds: { value: config.accessTokenTtlSeconds, source: envSource("ACCESS_TOKEN_TTL_SECONDS") },
+    refreshTokenTtlDays: { value: config.refreshTokenTtlDays, source: envSource("REFRESH_TOKEN_TTL_DAYS") },
+    passwordResetTtlMinutes: { value: config.passwordResetTtlMinutes, source: envSource("PASSWORD_RESET_TTL_MINUTES") },
+    logLevel: { value: process.env.LOG_LEVEL?.trim() || "info", source: envSource("LOG_LEVEL") },
+  },
+  // The log level of the panel applies within the next request after saving; the log targets let every level through.
+  onChange: (settings) => {
+    const level = settings.logLevel.value;
+    if (logLevels.includes(level) && app.log.level !== level) app.log.level = level;
   },
 });
 registerAdminRoutes(app, {
@@ -107,12 +110,12 @@ function randomCode(length) {
   return Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join("");
 }
 
-async function issueAccessToken(account) {
+async function issueAccessToken(account, ttlSeconds) {
   return new SignJWT({ email: account.email_normalized, purpose: "access" })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(account.id)
     .setIssuedAt()
-    .setExpirationTime(`${config.accessTokenTtlSeconds}s`)
+    .setExpirationTime(`${ttlSeconds}s`)
     .sign(jwtKey);
 }
 
@@ -141,8 +144,9 @@ function sessionMetadata(request, defaults = {}) {
 
 async function issueSession(account, request, defaults = {}) {
   const refreshToken = newRefreshToken();
+  const { accessTokenTtlSeconds, refreshTokenTtlDays } = await runtimeSettings.get();
   const expiresAt = new Date(
-    Date.now() + config.refreshTokenTtlDays * 86_400_000,
+    Date.now() + refreshTokenTtlDays.value * 86_400_000,
   );
   const metadata = sessionMetadata(request, defaults);
   await pool.query(
@@ -160,10 +164,10 @@ async function issueSession(account, request, defaults = {}) {
     ],
   );
   return {
-    access_token: await issueAccessToken(account),
+    access_token: await issueAccessToken(account, accessTokenTtlSeconds.value),
     refresh_token: refreshToken,
     token_type: "bearer",
-    expires_in: config.accessTokenTtlSeconds,
+    expires_in: accessTokenTtlSeconds.value,
     user: { id: account.id, email: account.email },
   };
 }
@@ -179,7 +183,8 @@ function escapeHtml(value) {
 
 async function sendPasswordResetEmail(account, token) {
   // The panel value wins over the .env variable.
-  const { resendApiKey, emailFrom } = await runtimeSettings.get();
+  const { resendApiKey, emailFrom, passwordResetTtlMinutes } = await runtimeSettings.get();
+  const resetMinutes = passwordResetTtlMinutes.value;
   if (!resendApiKey.value) {
     const error = new Error("Password reset mail delivery is not configured");
     error.statusCode = 503;
@@ -201,22 +206,22 @@ async function sendPasswordResetEmail(account, token) {
 English:
 Reset your StreamNet Cloud password:
 ${resetUrl}
-This link is valid for ${config.passwordResetTtlMinutes} minutes and can be used once.
+This link is valid for ${resetMinutes} minutes and can be used once.
 If you did not request this, you can ignore this email.
 
 Deutsch:
 Setze dein StreamNet-Cloud-Passwort zurück:
 ${resetUrl}
-Dieser Link ist ${config.passwordResetTtlMinutes} Minuten gültig und kann nur einmal verwendet werden.
+Dieser Link ist ${resetMinutes} Minuten gültig und kann nur einmal verwendet werden.
 Wenn du dies nicht angefordert hast, kannst du diese E-Mail ignorieren.`,
       html: `<!doctype html><html><body style="font-family:Arial,sans-serif;color:#222;line-height:1.5">
         <h2>Reset your StreamNet Cloud password</h2>
-        <p>This link is valid for ${config.passwordResetTtlMinutes} minutes and can be used once.</p>
+        <p>This link is valid for ${resetMinutes} minutes and can be used once.</p>
         <p><a href="${resetUrl}" style="display:inline-block;background:#e5a209;color:#18120a;padding:12px 18px;text-decoration:none;border-radius:6px">Choose a new password</a></p>
         <p>If you did not request this, you can ignore this email.</p>
         <hr style="border:0;border-top:1px solid #ddd;margin:28px 0">
         <h2>StreamNet-Cloud-Passwort zurücksetzen</h2>
-        <p>Dieser Link ist ${config.passwordResetTtlMinutes} Minuten gültig und kann nur einmal verwendet werden.</p>
+        <p>Dieser Link ist ${resetMinutes} Minuten gültig und kann nur einmal verwendet werden.</p>
         <p><a href="${resetUrl}" style="display:inline-block;background:#e5a209;color:#18120a;padding:12px 18px;text-decoration:none;border-radius:6px">Neues Passwort wählen</a></p>
         <p>Wenn du dies nicht angefordert hast, kannst du diese E-Mail ignorieren.</p>
         <p style="color:#666;font-size:12px">${escapeHtml(resetUrl)}</p>
@@ -719,10 +724,11 @@ app.post("/cloud-auth-reset", async (request, reply) => {
   if (!account) return { account_exists: false, email_sent: false };
 
   const token = newRefreshToken();
+  const { passwordResetTtlMinutes } = await runtimeSettings.get();
   await pool.query(
     `insert into password_reset_tokens (account_id, token_hash, expires_at)
      values ($1, $2, now() + ($3 * interval '1 minute'))`,
-    [account.id, hashToken(token), config.passwordResetTtlMinutes],
+    [account.id, hashToken(token), passwordResetTtlMinutes.value],
   );
   try {
     await sendPasswordResetEmail(account, token);
@@ -857,8 +863,9 @@ app.post("/auth-refresh", async (request, reply) => {
       [account.session_id],
     );
     const nextRefreshToken = newRefreshToken();
+    const { accessTokenTtlSeconds, refreshTokenTtlDays } = await runtimeSettings.get();
     const expiresAt = new Date(
-      Date.now() + config.refreshTokenTtlDays * 86_400_000,
+      Date.now() + refreshTokenTtlDays.value * 86_400_000,
     );
     const metadata = sessionMetadata(request, {
       clientType: account.client_type,
@@ -880,10 +887,10 @@ app.post("/auth-refresh", async (request, reply) => {
     );
     await client.query("commit");
     return {
-      access_token: await issueAccessToken(account),
+      access_token: await issueAccessToken(account, accessTokenTtlSeconds.value),
       refresh_token: nextRefreshToken,
       token_type: "bearer",
-      expires_in: config.accessTokenTtlSeconds,
+      expires_in: accessTokenTtlSeconds.value,
       user: { id: account.id, email: account.email },
     };
   } catch (error) {
@@ -1161,7 +1168,7 @@ app.get("/account-sync-events", async (request, reply) => {
   reply.raw.setHeader("X-Accel-Buffering", "no");
 
   const origin = request.headers.origin;
-  if (origin && allowedCorsOrigins.has(origin)) {
+  if (origin && (await runtimeSettings.corsOrigins()).has(origin)) {
     reply.raw.setHeader("Access-Control-Allow-Origin", origin);
     reply.raw.setHeader("Access-Control-Allow-Credentials", "true");
   }

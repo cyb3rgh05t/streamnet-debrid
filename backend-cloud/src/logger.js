@@ -45,6 +45,9 @@ export function backendLoggerOptions() {
   const logFile = process.env.LOG_FILE?.trim();
   if (!logFile && !pretty) return { level };
 
+  // The targets let every level through; the logger's own level decides, so the level can be changed at runtime
+  // (Einstellungen in the admin panel) in both directions.
+  const targetLevel = "trace";
   return {
     level,
     transport: {
@@ -52,7 +55,7 @@ export function backendLoggerOptions() {
         pretty
           ? {
               target: "pino-pretty",
-              level,
+              level: targetLevel,
               options: {
                 colorize: envFlag("LOG_COLOR", true),
                 colorizeObjects: false,
@@ -67,14 +70,14 @@ export function backendLoggerOptions() {
             }
           : {
               target: "pino/file",
-              level,
+              level: targetLevel,
               options: { destination: 1 },
             },
         ...(logFile
           ? [
               {
                 target: "pino-roll",
-                level,
+                level: targetLevel,
                 options: {
                   file: logFile,
                   frequency: process.env.LOG_FILE_FREQUENCY?.trim() || "daily",

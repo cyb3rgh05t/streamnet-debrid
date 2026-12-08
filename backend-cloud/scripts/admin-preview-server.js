@@ -407,6 +407,17 @@ const server = createServer(async (request, reply) => {
         tmdb: { source: "env", hint: null },
         resend: { source: "panel", hint: "x7Qa" },
         emailFrom: { source: "default", value: "StreamNet Cloud <noreply@example.com>" },
+        cors: { source: "env", value: "https://web.streamnet.live,http://localhost:3000,http://localhost:3001" },
+        accessTokenTtlSeconds: { source: "panel", value: 1800 },
+        refreshTokenTtlDays: { source: "default", value: 30 },
+        passwordResetTtlMinutes: { source: "default", value: 30 },
+        logLevel: { source: "env", value: "info" },
+        limits: {
+          accessTokenTtlSeconds: { min: 60, max: 86400, unit: "Sekunden" },
+          refreshTokenTtlDays: { min: 1, max: 365, unit: "Tage" },
+          passwordResetTtlMinutes: { min: 5, max: 1440, unit: "Minuten" },
+        },
+        logLevels: ["error", "warn", "info", "debug", "trace"],
         unreadable: false,
       });
     }

@@ -3355,8 +3355,17 @@ function auditSummary(audit) {
     case "app_defaults_save":
       return Array.isArray(details.fields) ? details.fields.join(", ") : "";
     case "catalog_server_settings_save": {
-      const names = { tmdbApiKey: "TMDB-Schlüssel", resendApiKey: "Resend-Schlüssel", emailFrom: "Absender" };
-      return Object.entries(details).map(([key, value]) => `${names[key] ?? key}${value === "cleared" ? " entfernt" : ""}`).join(", ");
+      const names = {
+        tmdbApiKey: "TMDB-Schlüssel", resendApiKey: "Resend-Schlüssel", emailFrom: "Absender",
+        corsAllowedOrigins: "Erlaubte Web-Adressen", accessTokenTtlSeconds: "Laufzeit Zugangs-Token",
+        refreshTokenTtlDays: "Laufzeit Login-Sitzung", passwordResetTtlMinutes: "Gültigkeit Passwort-Link", logLevel: "Log-Stufe",
+      };
+      // Keys are only named; plain values (numbers, the log level, the origin list) are shown.
+      const secrets = new Set(["tmdbApiKey", "resendApiKey"]);
+      return Object.entries(details).map(([key, value]) => {
+        if (value === "cleared") return `${names[key] ?? key} entfernt`;
+        return secrets.has(key) || key === "emailFrom" ? `${names[key] ?? key}` : `${names[key] ?? key}: ${String(value).split(",").join(", ")}`;
+      }).join(", ");
     }    case "catalog_outdated_mail_send":
       return `${details.sent ?? 0} von ${details.recipients ?? 0} Mails, Versionen unter ${details.version ?? "?"}${details.failed ? `, ${details.failed} fehlgeschlagen` : ""}`;
     case "catalog_outdated_mail_test":
@@ -6099,6 +6108,7 @@ function renderServerSettings(view) {
   const unreadable = view.unreadable ? "Der gespeicherte Schlüssel lässt sich nicht mehr entschlüsseln (JWT_SECRET geändert). Bitte neu eintragen." : "";
   byId("mail-form-note").textContent = unreadable;
   byId("tmdb-form-note").textContent = unreadable;
+  renderServerValues(view);
   if (!byId("mail-form").dataset.tipped) {
     byId("mail-form").dataset.tipped = "1";
     const tips = [
@@ -6108,6 +6118,63 @@ function renderServerSettings(view) {
     ];
     for (const [id, text] of tips) {
       const label = byId(id).parentElement;
+      const caption = document.createElement("span");
+      caption.append(label.firstChild, infoTip(text));
+      label.prepend(caption);
+    }
+  }
+}
+
+// Server values that used to be .env only: CORS list, token and link lifetimes, log level. An empty field means
+// "no value of its own in the panel", so the .env (or the built-in default) applies.
+const serverValueFields = [
+  { name: "corsAllowedOrigins", id: "values-cors", view: "cors", label: "Web-Adressen" },
+  { name: "accessTokenTtlSeconds", id: "values-access-ttl", view: "accessTokenTtlSeconds", label: "Zugangs-Token" },
+  { name: "refreshTokenTtlDays", id: "values-refresh-ttl", view: "refreshTokenTtlDays", label: "Login-Sitzung" },
+  { name: "passwordResetTtlMinutes", id: "values-reset-ttl", view: "passwordResetTtlMinutes", label: "Passwort-Link" },
+  { name: "logLevel", id: "values-log-level", view: "logLevel", label: "Log-Stufe" },
+];
+let serverValuesInitial = {};
+
+function renderServerValues(view) {
+  if (!view.cors) return;
+  const select = byId("values-log-level");
+  if (!select.options.length) {
+    for (const level of ["", ...view.logLevels]) {
+      const option = document.createElement("option");
+      option.value = level;
+      option.textContent = level || "Nicht überschreiben (.env oder Standard)";
+      select.append(option);
+    }
+    enhanceSelect(select);
+  }
+  serverValuesInitial = {};
+  const parts = [];
+  for (const field of serverValueFields) {
+    const entry = view[field.view];
+    const control = byId(field.id);
+    const isCors = field.name === "corsAllowedOrigins";
+    const own = entry.source === "panel" ? String(entry.value ?? "").split(",").join(isCors ? "\n" : ",") : "";
+    if (document.activeElement !== control) control.value = own;
+    serverValuesInitial[field.name] = { own, source: entry.source };
+    const effective = String(entry.value ?? "").split(",").join(isCors ? ", " : ",");
+    if (control.tagName !== "SELECT") control.placeholder = entry.source === "panel" ? "" : effective;
+    parts.push(`${field.label}: ${serverSourceText[entry.source] ?? entry.source}${isCors ? "" : ` (${effective})`}`);
+  }
+  byId("values-source").textContent = parts.join(" · ");
+  byId("values-clear").disabled = !serverValueFields.some((field) => serverValuesInitial[field.name].source === "panel");
+  if (!byId("values-form").dataset.tipped) {
+    byId("values-form").dataset.tipped = "1";
+    const limits = view.limits;
+    const tips = [
+      ["values-cors", "Welche Webseiten die API aus einem Browser aufrufen dürfen. Gebraucht wird das nur für den Web-Player (web.streamnet.live). Die Android-Apps und dieses Panel sind nicht betroffen. Eine Adresse pro Zeile, ohne Pfad und ohne Schrägstrich am Ende, z. B. https://web.streamnet.live. Fehlt die Adresse des Web-Players, kann er sich nicht mehr anmelden. Leer = Wert aus der .env oder der Standard."],
+      ["values-access-ttl", `Wie lange ein Zugangs-Token gilt (${limits.accessTokenTtlSeconds.min} bis ${limits.accessTokenTtlSeconds.max} Sekunden). Danach holt sich die App von selbst ein neues. Kürzer = mehr Erneuerungen, länger = ein gestohlener Token gilt länger. Gilt für neu ausgestellte Tokens.`],
+      ["values-refresh-ttl", `Wie lange man angemeldet bleibt, ohne dass die App sich meldet (${limits.refreshTokenTtlDays.min} bis ${limits.refreshTokenTtlDays.max} Tage). Jede Erneuerung beginnt die Frist neu. Gilt für neu ausgestellte Sitzungen.`],
+      ["values-reset-ttl", `Wie lange der Link in der Passwort-Mail gültig ist (${limits.passwordResetTtlMinutes.min} bis ${limits.passwordResetTtlMinutes.max} Minuten). Gilt für neu angeforderte Links.`],
+      ["values-log-level", "Wie viel der Server ins Log schreibt. „info“ zeigt jede Anfrage, „warn“ nur Probleme, „debug“ und „trace“ mehr Einzelheiten. Gilt sofort, ohne Neustart."],
+    ];
+    for (const [id, text] of tips) {
+      const label = byId(id).closest("label");
       const caption = document.createElement("span");
       caption.append(label.firstChild, infoTip(text));
       label.prepend(caption);
@@ -6181,6 +6248,33 @@ byId("tmdb-clear").addEventListener("click", async (event) => {
     danger: true,
   });
   if (confirmed) saveServerSettings(event.currentTarget, { clear: ["tmdbApiKey"] }, "Schlüssel entfernt.");
+});
+byId("values-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const body = { clear: [] };
+  for (const field of serverValueFields) {
+    const value = byId(field.id).value.trim();
+    const initial = serverValuesInitial[field.name] ?? { own: "", source: "none" };
+    if (value === initial.own.trim()) continue;
+    if (value) body[field.name] = value;
+    else if (initial.source === "panel") body.clear.push(field.name);
+  }
+  if (!Object.keys(body).length || (Object.keys(body).length === 1 && !body.clear.length)) {
+    byId("values-form-note").textContent = "Nichts geändert.";
+    return;
+  }
+  byId("values-form-note").textContent = "";
+  saveServerSettings(byId("values-save"), body, "Server-Werte gespeichert.");
+});
+byId("values-clear").addEventListener("click", async (event) => {
+  const confirmed = await confirmAction({
+    title: "Panel-Werte entfernen?",
+    eyebrow: "SERVER",
+    message: "Die hier gespeicherten Werte (Web-Adressen, Laufzeiten, Log-Stufe) werden gelöscht. Danach gelten wieder die Werte aus der .env oder die Standardwerte.",
+    confirmLabel: "Entfernen",
+    danger: true,
+  });
+  if (confirmed) saveServerSettings(event.currentTarget, { clear: serverValueFields.map((field) => field.name) }, "Panel-Werte entfernt.");
 });
 const loadSettings = () => Promise.all([loadIptv(), loadServerSettings(), loadAppPolicy(), loadOutdatedMail(), loadEnvOverview()]);
 
