@@ -400,13 +400,13 @@ button.metric {
 /* Quiet square button: only there while the layout was changed, and it says so with a small dot. */
 .icon-button {
   position: relative;
-  width: 42px;
+  width: 30px;
   padding: 0;
   color: var(--muted);
 }
 .icon-button svg {
-  width: 18px;
-  height: 18px;
+  width: 15px;
+  height: 15px;
   flex: none;
 }
 .icon-button:hover {
@@ -415,10 +415,10 @@ button.metric {
 .dashboard-reset::after {
   content: "";
   position: absolute;
-  top: 7px;
-  right: 7px;
-  width: 7px;
-  height: 7px;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: var(--accent);
   box-shadow: 0 0 0 2px var(--surface-raised);
@@ -1052,8 +1052,8 @@ button.metric {
   filter: grayscale(1) brightness(1.7);
 }
 .button .refresh-icon {
-  width: 24px;
-  height: 24px;
+  width: 16px;
+  height: 16px;
   flex: none;
   color: var(--accent);
   transform-origin: center;
@@ -1273,13 +1273,14 @@ textarea {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: 42px;
-  padding: 0 18px;
-  border-radius: var(--radius-sm);
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: 6px;
   border: 1px solid var(--line);
   color: var(--text);
   background: var(--surface-raised);
+  font-size: 11px;
   font-weight: 700;
   transition:
     border-color 0.15s var(--ease),
@@ -1526,10 +1527,6 @@ tbody tr[data-account-id]:focus {
   margin-top: 14px;
   color: var(--muted);
   font-size: 12px;
-}
-.pagination-bar .button {
-  min-height: 34px;
-  padding: 0 12px;
 }
 .device-activity-panel {
   min-width: 0;
@@ -2506,8 +2503,6 @@ pre {
   margin-bottom: 18px;
 }
 .maint-vacuum-all .button {
-  min-height: 44px;
-  padding: 0 22px;
   white-space: nowrap;
   border-color: var(--line-strong);
   background: var(--surface-hover);
@@ -2580,11 +2575,6 @@ pre {
 .maintenance-result-error {
   margin: 0;
   color: var(--danger);
-  font-size: 12px;
-}
-.maintenance-vacuum {
-  min-height: 32px;
-  padding: 0 12px;
   font-size: 12px;
 }
 @media (max-width: 720px) {
@@ -3365,11 +3355,6 @@ tbody tr[data-account-id]:focus .account-primary {
   gap: 8px;
   margin-top: auto;
   padding-top: 4px;
-}
-.rc-inv-actions .button {
-  min-height: 34px;
-  padding: 0 12px;
-  font-size: 13px;
 }
 .rc-split {
   display: grid;
@@ -4587,9 +4572,6 @@ body.is-sorting-active * {
   cursor: pointer;
 }
 .device-remove-button {
-  min-height: 32px;
-  padding: 0 12px;
-  font-size: 12px;
   white-space: nowrap;
 }
 /* More accent colour on the statistics pages: tiles get an accent edge, a soft glow and accent labels. */
