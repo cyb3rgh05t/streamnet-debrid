@@ -82,28 +82,30 @@ test("a database error never blocks anyone", async () => {
   assert.deepEqual(await policy.get(), { minVersion: null, message: null });
 });
 
-test("affected devices are the Android devices below the minimum, per device and per account", async () => {
+test("affected devices are the apps that identify themselves (2.6.052 on) and lie below the minimum", async () => {
   const pool = fakePool([
-    { account_id: "a", app_version: "2.6.029" }, { account_id: "a", app_version: "2.6.030" },
-    { account_id: "b", app_version: "2.6.031" }, { account_id: "c", app_version: "2.6.029-debug" },
-    { account_id: "d", app_version: "garbage" },
+    { account_id: "a", app_version: "2.6.052" }, { account_id: "a", app_version: "2.6.055" },
+    { account_id: "b", app_version: "2.6.060" }, { account_id: "c", app_version: "2.6.053-debug" },
+    { account_id: "d", app_version: "2.6.030" }, { account_id: "e", app_version: "garbage" },
   ]);
-  assert.deepEqual(await affectedBy(pool, "2.6.031"), { devices: 3, accounts: 2 });
+  // 2.6.030 is below the minimum too, but sends a browser User-Agent and cannot be recognised, so it is not counted.
+  assert.deepEqual(await affectedBy(pool, "2.6.060"), { devices: 3, accounts: 2 });
+  assert.deepEqual(await affectedBy(pool, "2.6.031"), { devices: 0, accounts: 0 });
   assert.deepEqual(await affectedBy(pool, ""), { devices: 0, accounts: 0 });
 });
 
 test("admin routes save the policy, log it, and show who is affected", async () => {
-  const pool = fakePool([{ account_id: "a", app_version: "2.6.029" }]);
+  const pool = fakePool([{ account_id: "a", app_version: "2.6.052" }]);
   const app = Fastify();
   const appPolicy = createAppPolicy({ pool, ttlMs: 0 });
   registerAppPolicyRoutes(app, { pool, appPolicy, authenticateAdmin: async () => ({ id: "admin-1" }) });
-  const saved = await app.inject({ method: "PUT", url: "/admin-api/settings/app-policy", payload: { minVersion: "2.6.031", message: "Code 1234" } });
+  const saved = await app.inject({ method: "PUT", url: "/admin-api/settings/app-policy", payload: { minVersion: "2.6.060", message: "Code 1234" } });
   assert.equal(saved.statusCode, 200);
-  assert.deepEqual(saved.json(), { minVersion: "2.6.031", message: "Code 1234", affected: { devices: 1, accounts: 1 } });
+  assert.deepEqual(saved.json(), { minVersion: "2.6.060", message: "Code 1234", affected: { devices: 1, accounts: 1 }, identifiesFrom: "2.6.052" });
   assert.equal(pool.store.audits[0].operation, "catalog_app_policy_save");
-  assert.deepEqual(pool.store.audits[0].details, { from: null, to: "2.6.031", messageChanged: true });
+  assert.deepEqual(pool.store.audits[0].details, { from: null, to: "2.6.060", messageChanged: true });
   assert.equal((await app.inject({ method: "PUT", url: "/admin-api/settings/app-policy", payload: { minVersion: "nope" } })).statusCode, 400);
-  assert.deepEqual((await app.inject({ url: "/admin-api/settings/app-policy/preview?version=2.6.050" })).json(), { devices: 1, accounts: 1 });
+  assert.deepEqual((await app.inject({ url: "/admin-api/settings/app-policy/preview?version=2.6.060" })).json(), { devices: 1, accounts: 1 });
   assert.deepEqual((await app.inject({ url: "/admin-api/settings/app-policy/preview?version=abc" })).json(), { devices: 0, accounts: 0 });
   await app.close();
 });

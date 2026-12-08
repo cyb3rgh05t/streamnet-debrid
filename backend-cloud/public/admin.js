@@ -593,6 +593,8 @@ function formatAuditOperation(operation) {
     catalog_iptv_panel_clear: "IPTV-Panel: Zugang entfernt",
     catalog_server_settings_save: "Server-Einstellungen gespeichert",
     catalog_app_policy_save: "Mindestversion (Android) geändert",
+    catalog_outdated_mail_send: "Mail an alte Apps gesendet",
+    catalog_outdated_mail_test: "Mail an alte Apps: Testmail",
     remove_devices: "Geräte entfernt",
     remove_superseded_devices: "Ersetzte Geräte entfernt",
     remove_offline_devices: "Offline-Geräte entfernt",
@@ -3355,7 +3357,11 @@ function auditSummary(audit) {
     case "catalog_server_settings_save": {
       const names = { tmdbApiKey: "TMDB-Schlüssel", resendApiKey: "Resend-Schlüssel", emailFrom: "Absender" };
       return Object.entries(details).map(([key, value]) => `${names[key] ?? key}${value === "cleared" ? " entfernt" : ""}`).join(", ");
-    }    case "catalog_app_policy_save":
+    }    case "catalog_outdated_mail_send":
+      return `${details.sent ?? 0} von ${details.recipients ?? 0} Mails, Versionen unter ${details.version ?? "?"}${details.failed ? `, ${details.failed} fehlgeschlagen` : ""}`;
+    case "catalog_outdated_mail_test":
+      return `Versionen unter ${details.version ?? "?"}`;
+    case "catalog_app_policy_save":
       return details.to ? `Mindestversion ${details.to}${details.from ? ` (vorher ${details.from})` : ""}` : "Sperre aufgehoben";
     case "catalog_iptv_panel_save": {
       const changed = [details.urlChanged ? "Adresse" : null, details.accessCodeChanged ? "Zugangscode" : null, details.apiKeyChanged ? "API-Schlüssel" : null].filter(Boolean);
@@ -6176,10 +6182,21 @@ byId("tmdb-clear").addEventListener("click", async (event) => {
   });
   if (confirmed) saveServerSettings(event.currentTarget, { clear: ["tmdbApiKey"] }, "Schlüssel entfernt.");
 });
-const loadSettings = () => Promise.all([loadIptv(), loadServerSettings(), loadAppPolicy(), loadEnvOverview()]);
+const loadSettings = () => Promise.all([loadIptv(), loadServerSettings(), loadAppPolicy(), loadOutdatedMail(), loadEnvOverview()]);
 
-// Minimum Android version: an older app can no longer sign in or refresh its session and sees the text below.
+// Minimum Android version: an app below it can no longer sign in or refresh its session and sees the text below.
+// Only apps that identify themselves (from 2.6.052 on) can be recognised; older ones are reached by the mail below.
+let policyIdentifiesFrom = "2.6.052";
+const versionParts = (version) => version.split(".").map(Number);
+const versionBelow = (left, right) => {
+  const a = versionParts(left);
+  const b = versionParts(right);
+  for (let index = 0; index < 3; index += 1) if (a[index] !== b[index]) return a[index] < b[index];
+  return false;
+};
+
 function renderAppPolicy(policy) {
+  policyIdentifiesFrom = policy.identifiesFrom ?? policyIdentifiesFrom;
   const min = byId("policy-min");
   const message = byId("policy-message");
   if (document.activeElement !== min) min.value = policy.minVersion ?? "";
@@ -6190,8 +6207,8 @@ function renderAppPolicy(policy) {
   if (!byId("policy-form").dataset.tipped) {
     byId("policy-form").dataset.tipped = "1";
     const tips = [
-      ["policy-min", "Apps mit einer kleineren Version können sich nicht mehr anmelden und verlieren ihre Cloud-Sitzung (Sync, Weiterschauen). Die App läuft lokal weiter. Apps ab dieser Version und der Web-Player sind nicht betroffen. Erkannt wird die Version am User-Agent der App."],
-      ["policy-message", "Dieser Text steht in der alten App beim Anmelden. Er muss ohne Formatierung auskommen (höchstens 300 Zeichen). Leer = ein Standardtext."],
+      ["policy-min", "Apps mit einer kleineren Version können sich nicht mehr anmelden und verlieren ihre Cloud-Sitzung (Sync, Weiterschauen). Die App läuft lokal weiter. Apps ab dieser Version und der Web-Player sind nicht betroffen. Erkannt wird die Version am User-Agent der App; das senden erst Apps ab 2.6.052."],
+      ["policy-message", "Dieser Text steht in der App beim Anmelden. Er muss ohne Formatierung auskommen (höchstens 300 Zeichen). Leer = ein Standardtext."],
     ];
     for (const [id, text] of tips) {
       const label = byId(id).parentElement;
@@ -6208,11 +6225,15 @@ function showPolicyAffected(version, affected) {
     node.textContent = "Keine Sperre aktiv. Alle Versionen können sich anmelden.";
     return;
   }
+  if (!versionBelow(policyIdentifiesFrom, version)) {
+    node.textContent = `Das sperrt kein Gerät: Erst Apps ab ${policyIdentifiesFrom} melden ihre Version, kleinere Versionen sind nicht erkennbar.`;
+    return;
+  }
   const devices = affected?.devices ?? 0;
   const accounts = affected?.accounts ?? 0;
   node.textContent = devices
-    ? `Gesperrt wären ${devices.toLocaleString("de-DE")} Gerät${devices === 1 ? "" : "e"} in ${accounts.toLocaleString("de-DE")} Account${accounts === 1 ? "" : "s"} (Meldung in den letzten 30 Tagen, unter ${version}).`
-    : `Kein Gerät mit einer Version unter ${version} hat sich in den letzten 30 Tagen gemeldet.`;
+    ? `Gesperrt wären ${devices.toLocaleString("de-DE")} Gerät${devices === 1 ? "" : "e"} in ${accounts.toLocaleString("de-DE")} Account${accounts === 1 ? "" : "s"} (Meldung in den letzten 30 Tagen, ab ${policyIdentifiesFrom} und unter ${version}).`
+    : `Kein Gerät zwischen ${policyIdentifiesFrom} und ${version} hat sich in den letzten 30 Tagen gemeldet.`;
 }
 
 async function loadAppPolicy() {
@@ -6275,6 +6296,111 @@ byId("policy-form").addEventListener("submit", async (event) => {
 byId("policy-clear").addEventListener("click", (event) => {
   byId("policy-min").value = "";
   saveAppPolicy(event.currentTarget, { minVersion: "", message: byId("policy-message").value }, "Sperre aufgehoben.");
+});
+
+// Mail to the accounts that still run an old app (2.6.029/030 cannot update themselves and cannot show server messages).
+const oldMailVersionPattern = /^\d{1,3}\.\d{1,3}\.\d{1,4}$/;
+let oldMailRecipients = null;
+let oldMailTimer = null;
+
+function oldMailBody() {
+  return { version: byId("oldmail-version").value.trim(), subject: byId("oldmail-subject").value, text: byId("oldmail-text").value };
+}
+
+function showOldMailRecipients(summary) {
+  oldMailRecipients = summary;
+  const node = byId("oldmail-recipients");
+  if (!summary) {
+    node.textContent = "";
+    return;
+  }
+  const versions = Object.entries(summary.versions).map(([version, accounts]) => `${version}: ${accounts}`).join(" · ");
+  node.textContent = summary.accounts
+    ? `${summary.accounts.toLocaleString("de-DE")} Account${summary.accounts === 1 ? "" : "s"} würden die Mail bekommen (${summary.devices.toLocaleString("de-DE")} Gerät${summary.devices === 1 ? "" : "e"}; ${versions}).`
+    : "Kein Account mit einer so alten Version hat sich in den letzten 30 Tagen gemeldet.";
+}
+
+async function refreshOldMailRecipients() {
+  const version = byId("oldmail-version").value.trim();
+  if (!oldMailVersionPattern.test(version)) {
+    showOldMailRecipients(null);
+    byId("oldmail-recipients").textContent = version ? "Die Version muss wie „2.6.031“ aussehen." : "";
+    return;
+  }
+  try {
+    showOldMailRecipients(await api(`/admin-api/mail/outdated/preview?version=${encodeURIComponent(version)}`));
+  } catch (error) {
+    showOldMailRecipients(null);
+    byId("oldmail-recipients").textContent = `Die Empfänger konnten nicht gezählt werden: ${error.message}`;
+  }
+}
+
+async function loadOutdatedMail() {
+  const token = state.token;
+  try {
+    const defaults = await api("/admin-api/mail/outdated/defaults");
+    if (token !== state.token) return;
+    if (!byId("oldmail-subject").value) byId("oldmail-subject").value = defaults.subject;
+    if (!byId("oldmail-text").value) byId("oldmail-text").value = defaults.text;
+    byId("oldmail-note").textContent = defaults.configured ? "" : "Der Mailversand ist nicht eingerichtet: Resend-Schlüssel und Absender stehen weiter oben unter „Passwort-Mails“.";
+    await refreshOldMailRecipients();
+  } catch (error) {
+    if (token !== state.token) return;
+    byId("oldmail-note").textContent = `Konnte nicht geladen werden: ${error.message}`;
+  }
+}
+
+byId("oldmail-version").addEventListener("input", () => {
+  clearTimeout(oldMailTimer);
+  oldMailTimer = setTimeout(refreshOldMailRecipients, 400);
+});
+
+byId("oldmail-test").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  setButtonBusy(button, true, "Sende …");
+  try {
+    const to = byId("oldmail-test-to").value.trim();
+    await api("/admin-api/mail/outdated/test", { method: "POST", body: JSON.stringify({ ...oldMailBody(), to }) });
+    byId("oldmail-note").textContent = `Testmail an ${to} gesendet.`;
+    showToast("Testmail gesendet.");
+  } catch (error) {
+    showApiError(error);
+  } finally {
+    setButtonBusy(button, false);
+  }
+});
+
+byId("oldmail-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  await refreshOldMailRecipients();
+  const accounts = oldMailRecipients?.accounts ?? 0;
+  if (!accounts) {
+    showToast("Es gibt keine Empfänger.", "error");
+    return;
+  }
+  const confirmed = await confirmAction({
+    title: `Mail an ${accounts.toLocaleString("de-DE")} Account${accounts === 1 ? "" : "s"} senden?`,
+    eyebrow: "E-MAIL",
+    message: `Betreff: „${byId("oldmail-subject").value.trim()}“. Die Mail geht einzeln an jeden dieser Accounts und lässt sich nicht zurückholen. Eine Testmail an dich selbst hast du vorher geprüft?`,
+    confirmLabel: "Jetzt senden",
+    danger: true,
+  });
+  if (!confirmed) return;
+  const button = byId("oldmail-send");
+  setButtonBusy(button, true, "Sende …");
+  try {
+    const result = await api("/admin-api/mail/outdated/send", { method: "POST", body: JSON.stringify({ ...oldMailBody(), expectedAccounts: accounts }) });
+    const text = result.failed
+      ? `${result.sent} von ${result.total} Mails gesendet, ${result.failed} fehlgeschlagen.`
+      : `${result.sent} Mails gesendet.`;
+    byId("oldmail-note").textContent = text;
+    showToast(text, result.failed ? "error" : "success");
+  } catch (error) {
+    showApiError(error);
+    await refreshOldMailRecipients();
+  } finally {
+    setButtonBusy(button, false);
+  }
 });
 async function loadIptv() {
   const token = state.token;

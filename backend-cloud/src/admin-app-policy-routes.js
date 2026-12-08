@@ -1,11 +1,11 @@
 // Admin routes for the minimum Android app version (Einstellungen). Saving is logged in the audit log.
 import crypto from "node:crypto";
-import { affectedBy, parseVersion, readPolicy, savePolicy, validatePolicyInput } from "./app-policy.js";
+import { affectedBy, identifiesFromVersion, parseVersion, readPolicy, savePolicy, validatePolicyInput } from "./app-policy.js";
 
 export function registerAppPolicyRoutes(app, { pool, authenticateAdmin, appPolicy }) {
   const view = async () => {
     const policy = await readPolicy(pool);
-    return { ...policy, affected: await affectedBy(pool, policy.minVersion) };
+    return { ...policy, affected: await affectedBy(pool, policy.minVersion), identifiesFrom: identifiesFromVersion };
   };
 
   app.get("/admin-api/settings/app-policy", async (request, reply) => {

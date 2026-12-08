@@ -1,0 +1,85 @@
+// Admin routes for the mail to accounts with an old app (Einstellungen). Every send is logged without addresses.
+import crypto from "node:crypto";
+import {
+  defaultSubject, defaultText, mailFooter, maxRecipients, outdatedRecipients, sendMessages, summarize, validateMailInput,
+} from "./outdated-mail.js";
+
+const cooldownMs = 60_000;
+const testAddress = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]{2,}$/;
+
+export function registerOutdatedMailRoutes(app, { pool, authenticateAdmin, runtime, fetchImpl = fetch, now = Date.now }) {
+  let lastSendAt = 0;
+
+  const audit = (admin, request, operation, details) =>
+    pool.query(
+      `insert into admin_audit_logs (
+         id, admin_id, account_id, operation, profile_id, reason,
+         details, revision_before, revision_after, request_ip, user_agent
+       ) values ($1, $2, null, $3, null, $4, $5::jsonb, 0, 0, $6, $7)`,
+      [
+        crypto.randomUUID(), admin.id, operation, "Mail an alte Apps", JSON.stringify(details), request.ip || null,
+        String(request.headers["user-agent"] || "").slice(0, 500) || null,
+      ],
+    );
+
+  const mailSettings = async () => {
+    const { resendApiKey, emailFrom } = await runtime.get();
+    return resendApiKey.value && emailFrom.value ? { apiKey: resendApiKey.value, from: emailFrom.value } : null;
+  };
+  const notConfigured = { error: "Der Mailversand ist nicht eingerichtet (Resend-Schlüssel und Absender unter Einstellungen)." };
+
+  app.get("/admin-api/mail/outdated/defaults", async (request, reply) => {
+    await authenticateAdmin(request);
+    reply.header("Cache-Control", "no-store");
+    return { subject: defaultSubject, text: defaultText, maxRecipients, configured: Boolean(await mailSettings()) };
+  });
+
+  app.get("/admin-api/mail/outdated/preview", async (request, reply) => {
+    await authenticateAdmin(request);
+    reply.header("Cache-Control", "no-store");
+    const input = validateMailInput({ version: request.query?.version }, { requireText: false });
+    if (input.error) return reply.code(400).send({ error: input.error });
+    return summarize(await outdatedRecipients(pool, input.version));
+  });
+
+  app.post("/admin-api/mail/outdated/test", async (request, reply) => {
+    const admin = await authenticateAdmin(request);
+    const input = validateMailInput(request.body ?? {});
+    if (input.error) return reply.code(400).send({ error: input.error });
+    const to = String(request.body?.to ?? "").trim();
+    if (!testAddress.test(to)) return reply.code(400).send({ error: "Bitte eine gültige Adresse für die Testmail eintragen." });
+    const settings = await mailSettings();
+    if (!settings) return reply.code(400).send(notConfigured);
+    const result = await sendMessages({
+      fetchImpl, apiKey: settings.apiKey, from: settings.from, log: app.log,
+      messages: [{ to, subject: `[Test] ${input.subject}`, text: input.text + mailFooter(input.version) }],
+    });
+    await audit(admin, request, "catalog_outdated_mail_test", { version: input.version, sent: result.sent, failed: result.failed });
+    if (result.failed) return reply.code(502).send({ error: "Die Testmail konnte nicht gesendet werden (Resend hat sie abgelehnt)." });
+    return { sent: result.sent };
+  });
+
+  app.post("/admin-api/mail/outdated/send", async (request, reply) => {
+    const admin = await authenticateAdmin(request);
+    const input = validateMailInput(request.body ?? {});
+    if (input.error) return reply.code(400).send({ error: input.error });
+    const settings = await mailSettings();
+    if (!settings) return reply.code(400).send(notConfigured);
+    if (now() - lastSendAt < cooldownMs) return reply.code(429).send({ error: "Es wurde gerade erst gesendet. Bitte eine Minute warten." });
+    const recipients = await outdatedRecipients(pool, input.version);
+    if (!recipients.length) return reply.code(400).send({ error: "Es gibt keine Accounts mit einer Version unter dieser." });
+    if (recipients.length > maxRecipients) return reply.code(400).send({ error: `Es wären ${recipients.length} Empfänger, erlaubt sind ${maxRecipients}. Bitte die Version enger fassen.` });
+    // The admin confirmed a number in the dialog; if the list changed since, ask again.
+    if (request.body?.expectedAccounts !== recipients.length) {
+      return reply.code(409).send({ error: `Die Empfängerzahl hat sich geändert (jetzt ${recipients.length}). Bitte die Vorschau prüfen und erneut senden.`, accounts: recipients.length });
+    }
+    lastSendAt = now();
+    const text = input.text + mailFooter(input.version);
+    const result = await sendMessages({
+      fetchImpl, apiKey: settings.apiKey, from: settings.from, log: app.log,
+      messages: recipients.map((recipient) => ({ to: recipient.email, subject: input.subject, text })),
+    });
+    await audit(admin, request, "catalog_outdated_mail_send", { version: input.version, recipients: recipients.length, sent: result.sent, failed: result.failed });
+    return { total: recipients.length, sent: result.sent, failed: result.failed };
+  });
+}

@@ -7,6 +7,12 @@ const versionPattern = /^\d{1,3}\.\d{1,3}\.\d{1,4}$/;
 const agentPattern = /^StreamNet\/(\d{1,3})\.(\d{1,3})\.(\d{1,4})(?:[-+][\w.+-]*)?\s*\(Android/i;
 const missingTable = (error) => error?.code === "42P01";
 
+/**
+ * The first app version that sends "StreamNet/<version> (Android)" on its sign-in and token refresh. Older apps
+ * (including 2.6.029 and 2.6.030) send a browser User-Agent, so the server cannot tell their version and cannot block them.
+ */
+export const identifiesFromVersion = "2.6.052";
+
 export const maxBlockMessageLength = 300;
 
 /** Requests an outdated app is not allowed to make; everything else (sync, history) keeps working as before. */
@@ -105,9 +111,13 @@ export function registerAppVersionGate(app, appPolicy) {
   });
 }
 
-/** How many Android devices (and accounts) reported a version below the minimum in the last 30 days. */
+/**
+ * How many Android devices (and accounts) the block would hit: those that reported a version from
+ * [identifiesFromVersion] on and below the minimum, in the last 30 days. Older apps cannot be recognised.
+ */
 export async function affectedBy(pool, minVersion) {
   const minimum = parseVersion(minVersion);
+  const first = parseVersion(identifiesFromVersion);
   if (!minimum) return { devices: 0, accounts: 0 };
   let rows;
   try {
@@ -123,7 +133,7 @@ export async function affectedBy(pool, minVersion) {
   let devices = 0;
   for (const row of rows) {
     const version = parseVersion(String(row.app_version).replace(/[-+].*$/, ""));
-    if (version && compareVersions(version, minimum) < 0) {
+    if (version && compareVersions(version, first) >= 0 && compareVersions(version, minimum) < 0) {
       devices += 1;
       accounts.add(row.account_id);
     }

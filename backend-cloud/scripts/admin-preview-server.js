@@ -410,14 +410,29 @@ const server = createServer(async (request, reply) => {
         unreadable: false,
       });
     }
+    if (url.pathname.startsWith("/admin-api/mail/outdated")) {
+      if (url.pathname.endsWith("/defaults")) {
+        return json(reply, 200, {
+          subject: "StreamNet: Bitte die App aktualisieren",
+          text: "Hallo,\n\ndeine StreamNet-App ist veraltet und kann sich nicht mehr selbst aktualisieren. Bitte installiere die neue Version einmal von Hand:\n\n1. Die Downloader-App öffnen\n2. Diesen Code eingeben: [CODE HIER EINTRAGEN]\n3. Die neue Version laden und installieren\n\nDanach aktualisiert sich die App wieder von selbst. Deine Daten bleiben erhalten.",
+          maxRecipients: 500,
+          configured: true,
+        });
+      }
+      if (url.pathname.endsWith("/preview")) return json(reply, 200, { accounts: 9, devices: 14, versions: { "2.6.029": 5, "2.6.030": 4 } });
+      const body = await readBody(request);
+      if (/\[CODE/i.test(String(body.text ?? ""))) return json(reply, 400, { error: "Im Text steht noch der Platzhalter für den Downloader-Code. Bitte den Code eintragen." });
+      if (url.pathname.endsWith("/test")) return json(reply, 200, { sent: 1 });
+      return json(reply, 200, { total: 9, sent: 9, failed: 0 });
+    }
     if (url.pathname.startsWith("/admin-api/settings/app-policy")) {
-      const affected = { devices: 14, accounts: 9 };
+      const affected = { devices: 3, accounts: 2 };
       if (url.pathname.endsWith("/preview")) return json(reply, 200, affected);
       if (request.method === "PUT") {
         const body = await readBody(request);
-        return json(reply, 200, { minVersion: body.minVersion || null, message: body.message || null, affected });
+        return json(reply, 200, { minVersion: body.minVersion || null, message: body.message || null, affected, identifiesFrom: "2.6.052" });
       }
-      return json(reply, 200, { minVersion: "2.6.031", message: "Bitte aktualisiere die App: In Downloader den Code 12345 eingeben und die neue Version laden.", affected });
+      return json(reply, 200, { minVersion: "2.6.060", message: "Bitte aktualisiere die App.", affected, identifiesFrom: "2.6.052" });
     }
     if (url.pathname === "/admin-api/settings/overview") {
       const entry = (key, group, label, where, extra = {}) => ({ key, group, label, secret: false, isSet: true, value: null, fallback: null, where, view: null, note: null, ...extra });

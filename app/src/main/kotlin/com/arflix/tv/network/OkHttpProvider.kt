@@ -11,7 +11,9 @@ import com.arflix.tv.BuildConfig
 import okhttp3.Cache
 import okhttp3.ConnectionPool
 import okhttp3.Dns
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.dnsoverhttps.DnsOverHttps
@@ -298,6 +300,7 @@ object OkHttpProvider {
         }
 
         val builder = OkHttpClient.Builder()
+            .addInterceptor(streamNetBackendUserAgentInterceptor)
             .addInterceptor(customUserAgentInterceptor)
             // TMDB/Trakt calls are proxied when Supabase proxy config is present.
             // Contributors can still use direct calls with their own local keys.
@@ -357,6 +360,17 @@ object OkHttpProvider {
             val userAgent = userAgentOr(DEFAULT_USER_AGENT)
             chain.proceed(request.newBuilder().header("User-Agent", userAgent).build())
         }
+    }
+
+    /**
+     * Calls to the StreamNet cloud backend say which app they come from ("StreamNet/2.6.051 (Android)"), so the
+     * server can tell app versions apart (minimum version, statistics). Everything else keeps the browser User-Agent.
+     * It runs before [customUserAgentInterceptor], which leaves an explicit User-Agent alone.
+     */
+    private val streamNetBackendUserAgentInterceptor = Interceptor { chain ->
+        val request = chain.request()
+        val agent = streamNetBackendUserAgent(request.url, BuildConfig.CLOUD_BACKEND_URL, BuildConfig.VERSION_NAME)
+        chain.proceed(if (agent == null) request else request.newBuilder().header("User-Agent", agent).build())
     }
 
     private fun isSafeHeaderValue(value: String): Boolean {
@@ -533,4 +547,13 @@ object OkHttpProvider {
             }
             .build()
     }
+}
+
+/**
+ * The User-Agent for a call to the StreamNet cloud backend, or null for any other host. [backendUrl] is the
+ * configured backend address (it can be empty in builds without cloud sync).
+ */
+internal fun streamNetBackendUserAgent(url: HttpUrl, backendUrl: String, versionName: String): String? {
+    val host = backendUrl.trim().toHttpUrlOrNull()?.host ?: return null
+    return if (url.host.equals(host, ignoreCase = true)) "StreamNet/$versionName (Android)" else null
 }

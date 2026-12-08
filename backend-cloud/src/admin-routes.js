@@ -18,6 +18,7 @@ import { orphanProfileData } from "./admin-snapshots.js";
 import { registerServerSettingsRoutes } from "./admin-server-settings-routes.js";
 import { createRuntimeSettings } from "./runtime-settings.js";
 import { registerAppPolicyRoutes } from "./admin-app-policy-routes.js";
+import { registerOutdatedMailRoutes } from "./admin-outdated-mail-routes.js";
 import { profileSettingGroups, normalizeAppSettings } from "./profile-settings-catalog.js";
 import { appSettingDefaultsId, readAppSettingDefaults } from "./app-setting-defaults.js";
 import { readSyncHealth } from "./sync-health.js";
@@ -697,6 +698,7 @@ export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLo
   registerSettingsRoutes(app, { authenticateAdmin: (request) => authenticatedAdmin(request, pool, jwtKey) });
   registerServerSettingsRoutes(app, { pool, jwtKey, runtime, authenticateAdmin: (request) => authenticatedAdmin(request, pool, jwtKey), fetchImpl: iptvFetch });
   registerAppPolicyRoutes(app, { pool, appPolicy, authenticateAdmin: (request) => authenticatedAdmin(request, pool, jwtKey) });
+  registerOutdatedMailRoutes(app, { pool, runtime, fetchImpl: iptvFetch, authenticateAdmin: (request) => authenticatedAdmin(request, pool, jwtKey) });
   registerIptvPanelRoutes(app, {
     pool,
     jwtKey,

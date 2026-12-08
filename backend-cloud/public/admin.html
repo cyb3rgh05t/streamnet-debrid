@@ -6,8 +6,8 @@
     <meta name="robots" content="noindex,nofollow,noarchive" />
     <title>StreamNet Admin</title>
     <link rel="icon" href="/assets/streamnet-icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/admin/admin.css?v=1.0.087" />
-    <script src="/admin/admin.js?v=1.0.087" defer></script>
+    <link rel="stylesheet" href="/admin/admin.css?v=1.0.088" />
+    <script src="/admin/admin.js?v=1.0.088" defer></script>
   </head>
   <body>
     <div id="page-loading"></div>
@@ -2488,6 +2488,7 @@
               </div>
             </div>
             <form id="policy-form" class="iptv-form settings-form" autocomplete="off">
+              <p id="policy-scope" class="dashboard-note" data-keep>Wirkt nur auf Apps ab 2.6.052: Ältere Versionen (auch 2.6.029 und 2.6.030) melden ihre Version beim Anmelden nicht und lassen sich hier nicht sperren. Für sie gibt es die Mail darunter.</p>
               <label>Mindestversion
                 <input id="policy-min" type="text" placeholder="z. B. 2.6.031 (leer = nichts sperren)" autocomplete="off" spellcheck="false" />
               </label>
@@ -2500,6 +2501,36 @@
                 <button id="policy-clear" class="button secondary danger" type="button">Sperre aufheben</button>
               </div>
               <p id="policy-form-note" class="dashboard-note" data-keep role="status"></p>
+            </form>
+          </section>
+
+          <section class="version-panel settings-panel" aria-labelledby="oldmail-settings-title">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">E-MAIL</p>
+                <h2 id="oldmail-settings-title">Mail an Accounts mit alter App</h2>
+              </div>
+            </div>
+            <form id="oldmail-form" class="iptv-form settings-form" autocomplete="off">
+              <p class="dashboard-note" data-keep>Schreibt allen Accounts, bei denen ein Android-Gerät mit einer kleineren Version gemeldet war (letzte 30 Tage). Jeder bekommt eine eigene Mail, niemand sieht fremde Adressen.</p>
+              <label>Versionen unter
+                <input id="oldmail-version" type="text" value="2.6.031" autocomplete="off" spellcheck="false" />
+              </label>
+              <label>Betreff
+                <input id="oldmail-subject" type="text" maxlength="150" autocomplete="off" />
+              </label>
+              <label>Text
+                <textarea id="oldmail-text" rows="9" maxlength="2000" spellcheck="false"></textarea>
+              </label>
+              <p id="oldmail-recipients" class="settings-source" role="status"></p>
+              <label>Testmail an
+                <input id="oldmail-test-to" type="text" placeholder="deine@adresse.de" autocomplete="off" spellcheck="false" />
+              </label>
+              <div class="maint-actions">
+                <button id="oldmail-test" class="button secondary" type="button">Testmail senden</button>
+                <button id="oldmail-send" class="button primary" type="submit">An alle senden</button>
+              </div>
+              <p id="oldmail-note" class="dashboard-note" data-keep role="status"></p>
             </form>
           </section>
 
