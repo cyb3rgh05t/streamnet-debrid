@@ -4764,38 +4764,6 @@ body.is-sorting-active * {
   font-size: 12px;
   line-height: 1.5;
 }
-.settings-env-table tr:not(.settings-env-group) td:first-child {
-  display: grid;
-  gap: 2px;
-}
-.settings-env-table td:first-child code {
-  color: var(--muted);
-  font-size: 11px;
-}
-.settings-env-table td {
-  overflow-wrap: anywhere;
-}
-.settings-env-group td {
-  padding-top: 18px;
-  color: var(--accent);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-.settings-env-default {
-  color: var(--muted);
-}
-.settings-env-link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--accent);
-  font: inherit;
-  font-weight: 600;
-  text-decoration: underline;
-  cursor: pointer;
-}
 /* Stacked panels need air between them (the base style has no margin). */
 #iptv-view .version-panel + .version-panel,
 #settings-view .version-panel + .version-panel {

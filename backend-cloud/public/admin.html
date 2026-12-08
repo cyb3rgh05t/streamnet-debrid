@@ -6,8 +6,8 @@
     <meta name="robots" content="noindex,nofollow,noarchive" />
     <title>StreamNet Admin</title>
     <link rel="icon" href="/assets/streamnet-icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/admin/admin.css?v=1.0.089" />
-    <script src="/admin/admin.js?v=1.0.089" defer></script>
+    <link rel="stylesheet" href="/admin/admin.css?v=1.0.090" />
+    <script src="/admin/admin.js?v=1.0.090" defer></script>
   </head>
   <body>
     <div id="page-loading"></div>
@@ -2405,7 +2405,7 @@
                 </svg>
                 Einstellungen
               </h2>
-              <p class="dashboard-panel-description">Alles, was sich im Admin-Panel einstellen lässt, an einem Ort: Verbindungen zu anderen Diensten, die Wartung und ein Überblick über die Server-Konfiguration (.env).</p>
+              <p class="dashboard-panel-description">Alles, was sich im Admin-Panel einstellen lässt, an einem Ort: Verbindungen zu anderen Diensten, Server-Werte, App-Version und die Wartung.</p>
             </div>
           </header>
 
@@ -2586,24 +2586,6 @@
                 <strong>Audit-Protokoll</strong>
                 <span>Was im Admin-Panel geändert wurde, auch an diesen Einstellungen.</span>
               </button>
-            </div>
-          </section>
-
-          <section class="version-panel settings-panel" aria-labelledby="settings-env-title">
-            <div class="section-heading">
-              <div>
-                <p class="eyebrow">SERVER</p>
-                <h2 id="settings-env-title">Server-Konfiguration (.env)</h2>
-              </div>
-            </div>
-            <p id="settings-env-note" class="dashboard-note" data-keep>Nur zum Ansehen. Geheime Werte werden nie angezeigt, nur ob sie gesetzt sind. Änderungen an der <code>.env</code> brauchen einen Neustart des Containers.</p>
-            <div class="table-wrap">
-              <table class="settings-env-table">
-                <thead>
-                  <tr><th>Einstellung</th><th>Wert</th><th>Ändern</th></tr>
-                </thead>
-                <tbody id="settings-env-body"></tbody>
-              </table>
             </div>
           </section>
         </section>

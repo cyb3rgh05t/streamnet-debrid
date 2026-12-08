@@ -445,20 +445,7 @@ const server = createServer(async (request, reply) => {
       }
       return json(reply, 200, { minVersion: "2.6.060", message: "Bitte aktualisiere die App.", affected, identifiesFrom: "2.6.052" });
     }
-    if (url.pathname === "/admin-api/settings/overview") {
-      const entry = (key, group, label, where, extra = {}) => ({ key, group, label, secret: false, isSet: true, value: null, fallback: null, where, view: null, note: null, ...extra });
-      return json(reply, 200, {
-        environment: [
-          entry("PUBLIC_BASE_URL", "Server", "Öffentliche Adresse", "env", { value: "https://cloud.example.com", note: "Wird für Links in E-Mails gebraucht." }),
-          entry("PORT", "Server", "Port", "env", { isSet: false, fallback: "3000" }),
-          entry("DATABASE_URL", "Server", "Datenbank-Adresse", "env", { secret: true }),
-          entry("JWT_SECRET", "Sicherheit", "Geheimer Schlüssel für Logins", "env", { secret: true, note: "Signiert alle Logins." }),
-          entry("RESEND_API_KEY", "E-Mail", "Resend-Schlüssel (Mailversand)", "possible", { secret: true }),
-          entry("TMDB_API_KEY", "Dienste", "TMDB-Schlüssel", "possible", { secret: true, isSet: false }),
-          entry("MAINTENANCE_ENABLED", "Wartung", "Automatische Wartung", "ui", { isSet: false, fallback: "an", view: "maintenance" }),
-        ],
-      });
-    }    if (url.pathname.startsWith("/admin-api/iptv-panel")) {
+    if (url.pathname.startsWith("/admin-api/iptv-panel")) {
       const hours = Array.from({ length: 24 }, (_, index) => {
         const total = Math.round(240 + 190 * Math.sin((index - 6) / 3.8) + (index * 7) % 23);
         return { hour: new Date(Date.now() - (23 - index) * 3_600_000).toISOString(), total, app: Math.round(total * 0.045) };

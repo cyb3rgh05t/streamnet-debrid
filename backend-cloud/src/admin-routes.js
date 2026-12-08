@@ -12,7 +12,6 @@ import { deleteAccountData } from "./account-deletion.js";
 import { registerCatalogConfigRoutes } from "./catalog-config.js";
 import { registerMaintenanceRoutes } from "./admin-maintenance-routes.js";
 import { registerIptvPanelRoutes } from "./admin-iptv-routes.js";
-import { registerSettingsRoutes } from "./admin-settings-routes.js";
 import { deleteProfileHistory, historyOrphans, mergeOrphanLists } from "./orphan-history.js";
 import { orphanProfileData } from "./admin-snapshots.js";
 import { registerServerSettingsRoutes } from "./admin-server-settings-routes.js";
@@ -695,7 +694,6 @@ export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLo
     ...maintenanceOptions,
   });
 
-  registerSettingsRoutes(app, { authenticateAdmin: (request) => authenticatedAdmin(request, pool, jwtKey) });
   registerServerSettingsRoutes(app, { pool, jwtKey, runtime, authenticateAdmin: (request) => authenticatedAdmin(request, pool, jwtKey), fetchImpl: iptvFetch });
   registerAppPolicyRoutes(app, { pool, appPolicy, authenticateAdmin: (request) => authenticatedAdmin(request, pool, jwtKey) });
   registerOutdatedMailRoutes(app, { pool, runtime, fetchImpl: iptvFetch, authenticateAdmin: (request) => authenticatedAdmin(request, pool, jwtKey) });

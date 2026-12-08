@@ -6014,80 +6014,6 @@ function renderIptv(data) {
   renderIptvHistory(data.history);
 }
 
-const envWhere = {
-  ui: ["Im Admin-Panel", "count-badge is-ok"],
-  possible: ["Nur in .env, könnte ins Panel", "changed-badge"],
-  env: ["Nur in .env", "count-badge"],
-};
-
-function renderEnvOverview(entries) {
-  const body = byId("settings-env-body");
-  body.replaceChildren();
-  let group = null;
-  for (const entry of entries) {
-    if (entry.group !== group) {
-      group = entry.group;
-      const head = document.createElement("tr");
-      head.className = "settings-env-group";
-      const cell = document.createElement("td");
-      cell.colSpan = 3;
-      cell.textContent = group;
-      head.append(cell);
-      body.append(head);
-    }
-    const row = document.createElement("tr");
-    const name = document.createElement("td");
-    const label = document.createElement("strong");
-    label.textContent = entry.label;
-    if (entry.note) label.append(infoTip(entry.note));
-    const key = document.createElement("code");
-    key.textContent = entry.key;
-    name.append(label, key);
-    const value = document.createElement("td");
-    if (entry.secret) {
-      const badge = document.createElement("span");
-      badge.className = entry.isSet ? "count-badge is-ok" : "count-badge";
-      badge.textContent = entry.isSet ? "gesetzt" : "nicht gesetzt";
-      value.append(badge);
-    } else if (entry.isSet) {
-      value.textContent = entry.value;
-    } else {
-      value.className = "settings-env-default";
-      value.textContent = entry.fallback ? `Standard: ${entry.fallback}` : "nicht gesetzt";
-    }
-    const where = document.createElement("td");
-    const [text, badgeClass] = envWhere[entry.where] ?? envWhere.env;
-    if (entry.view) {
-      const link = document.createElement("button");
-      link.type = "button";
-      link.className = "settings-env-link";
-      link.textContent = text;
-      link.addEventListener("click", () => selectView(entry.view));
-      where.append(link);
-    } else {
-      const badge = document.createElement("span");
-      badge.className = badgeClass;
-      badge.textContent = text;
-      where.append(badge);
-    }
-    row.append(name, value, where);
-    body.append(row);
-  }
-}
-
-async function loadEnvOverview() {
-  const token = state.token;
-  try {
-    const data = await api("/admin-api/settings/overview");
-    if (token !== state.token) return;
-    renderEnvOverview(data.environment);
-  } catch (error) {
-    if (token !== state.token) return;
-    byId("settings-env-body").replaceChildren();
-    byId("settings-env-note").textContent = `Konnte nicht geladen werden: ${error.message}`;
-  }
-}
-
 // Settings that used to be .env variables: the Resend key with the mail sender, and the TMDB key. Keys are write-only.
 const serverSourceText = { panel: "Aus dem Admin-Panel", env: "Aus der .env", default: "Standardwert", none: "Nicht gesetzt" };
 
@@ -6276,7 +6202,7 @@ byId("values-clear").addEventListener("click", async (event) => {
   });
   if (confirmed) saveServerSettings(event.currentTarget, { clear: serverValueFields.map((field) => field.name) }, "Panel-Werte entfernt.");
 });
-const loadSettings = () => Promise.all([loadIptv(), loadServerSettings(), loadAppPolicy(), loadOutdatedMail(), loadEnvOverview()]);
+const loadSettings = () => Promise.all([loadIptv(), loadServerSettings(), loadAppPolicy(), loadOutdatedMail()]);
 
 // Minimum Android version: an app below it can no longer sign in or refresh its session and sees the text below.
 // Only apps that identify themselves (from 2.6.052 on) can be recognised; older ones are reached by the mail below.
