@@ -7337,11 +7337,13 @@ const noteObserver = new MutationObserver((records) => {
 
 function tipifyNote(note) {
   if (tippedNotes.has(note) || note.hasAttribute("data-keep")) return;
-  const heading = noteHeading(note);
-  if (!heading) return;
+  // data-tip-for puts the "i" right behind the named button instead of behind the card heading.
+  const anchor = note.dataset.tipFor ? document.getElementById(note.dataset.tipFor) : noteHeading(note);
+  if (!anchor) return;
   const tip = infoTip("");
   tip.hidden = true;
-  heading.append(tip);
+  if (note.dataset.tipFor) anchor.after(tip);
+  else anchor.append(tip);
   note.dataset.tipped = "1";
   tippedNotes.set(note, tip);
   noteObserver.observe(note, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ["data-warn"] });

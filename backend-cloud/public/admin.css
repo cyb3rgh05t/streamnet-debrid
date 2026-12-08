@@ -4381,6 +4381,11 @@ body.is-sorting-active * {
 .info-tip:focus-visible::after {
   opacity: 1;
 }
+.button-with-tip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
 
 /* Automatic maintenance: main switch, status tiles and one row per kind of row. */
 .maintenance-auto {

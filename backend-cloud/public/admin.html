@@ -6,8 +6,8 @@
     <meta name="robots" content="noindex,nofollow,noarchive" />
     <title>StreamNet Admin</title>
     <link rel="icon" href="/assets/streamnet-icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/admin/admin.css?v=1.0.094" />
-    <script src="/admin/admin.js?v=1.0.094" defer></script>
+    <link rel="stylesheet" href="/admin/admin.css?v=1.0.095" />
+    <script src="/admin/admin.js?v=1.0.095" defer></script>
   </head>
   <body>
     <div id="page-loading"></div>
@@ -724,12 +724,18 @@
               </div>
             </div>
             <div class="maint-actions maint-vacuum-all">
-              <button id="maintenance-vacuum-plain" class="button secondary" type="button">Ganze Datenbank: VACUUM</button>
-              <button id="maintenance-vacuum-full" class="button secondary" type="button">Ganze Datenbank: VACUUM FULL</button>
-              <p class="dashboard-note">
-                „VACUUM“ sperrt nichts und macht freien Platz wieder nutzbar (mit Statistik-Update). „VACUUM FULL“
-                schreibt jede Tabelle neu und gibt Platz ans System zurück; jede Tabelle ist dabei kurz gesperrt.
-              </p>
+              <span class="button-with-tip">
+                <button id="maintenance-vacuum-plain" class="button secondary" type="button">Ganze Datenbank: VACUUM</button>
+                <p class="dashboard-note" data-tip-for="maintenance-vacuum-plain">
+                  „VACUUM“ sperrt nichts und macht freien Platz wieder nutzbar (mit Statistik-Update).
+                </p>
+              </span>
+              <span class="button-with-tip">
+                <button id="maintenance-vacuum-full" class="button secondary" type="button">Ganze Datenbank: VACUUM FULL</button>
+                <p class="dashboard-note" data-tip-for="maintenance-vacuum-full">
+                  „VACUUM FULL“ schreibt jede Tabelle neu und gibt Platz ans System zurück; jede Tabelle ist dabei kurz gesperrt.
+                </p>
+              </span>
             </div>
             <div class="table-wrap">
               <table>
@@ -1090,7 +1096,7 @@
                 <h3 class="rc-heading">Zusätzliche Home-Kataloge für alle</h3>
                 <p class="rc-hint">
                   Eine MDBList- oder Trakt-Liste, die als Reihe auf der Startseite aller Geräte erscheint (auch bei
-                  Neuinstallationen). Trakt-Reihen zeigen erst Android ab 2.6.035 und der Web-Player ab 1.0.094; ältere
+                  Neuinstallationen). Trakt-Reihen zeigen erst Android ab 2.6.035 und der Web-Player ab 1.0.095; ältere
                   Versionen ignorieren sie.
                 </p>
                 <div id="rc-newrows" class="rc-source-rows"></div>
@@ -1210,7 +1216,7 @@
 
                 <h3 class="rc-heading">Bei bestehenden Accounts: was die Aktionen tun</h3>
                 <ul>
-                  <li><strong>Neue Home-Kataloge</strong> – legst du oben unter „Zusätzliche Home-Kataloge für alle“ an (MDBList- oder Trakt-Liste, gilt auch für Neuinstallationen). Trakt-Reihen zeigen nur Apps ab Android 2.6.035 und der Web-Player ab 1.0.094; ältere Versionen ignorieren sie.</li>
+                  <li><strong>Neue Home-Kataloge</strong> – legst du oben unter „Zusätzliche Home-Kataloge für alle“ an (MDBList- oder Trakt-Liste, gilt auch für Neuinstallationen). Trakt-Reihen zeigen nur Apps ab Android 2.6.035 und der Web-Player ab 1.0.095; ältere Versionen ignorieren sie.</li>
                   <li><strong>Katalog umbenennen</strong> – wirkt auf die App-Kataloge in den gespeicherten Accounts. Ein- und Ausblenden einer Reihe geht oben mit dem Schalter und gilt für alle Geräte.</li>
                   <li><strong>Alte Austausche zurücksetzen</strong> – entfernt Listen-Austausche, die früher pro Account gespeichert wurden, damit wieder die zentralen Werte gelten.</li>
                   <li><strong>Veraltetes bereinigen</strong> – entfernt Netzwerk-, Studio- und Featured-Collections, die die aktuelle App nicht mehr ausliefert.</li>
