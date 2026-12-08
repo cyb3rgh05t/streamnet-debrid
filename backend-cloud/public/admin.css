@@ -17,6 +17,11 @@
   --warn-soft: rgba(242, 184, 75, 0.1);
   --danger: #ff8778;
   --danger-soft: rgba(255, 135, 120, 0.1);
+  --info: #7ab4ff;
+  --violet: #b69cff;
+  --orange: #ffa65e;
+  --teal: #4fd1c5;
+  --pink: #ff8fb8;
   --radius-sm: 6px;
   --radius: 10px;
   --radius-lg: 14px;
@@ -342,8 +347,8 @@ button.metric {
   width: 34px;
   height: 34px;
   border-radius: var(--radius-sm);
-  color: var(--accent);
-  background: var(--accent-soft);
+  color: var(--tone, var(--accent));
+  background: color-mix(in srgb, var(--tone, var(--accent)) 16%, transparent);
 }
 .metric-icon svg {
   width: 18px;
@@ -702,11 +707,36 @@ button.metric {
   gap: 8px;
   font-size: 15px;
 }
-.stat-tile.is-ok .stat-tile-value {
-  color: var(--ok);
+/* Colour tones: a card or badge sets --tone and everything coloured follows it. */
+:is(.stat-tile, .metric, .tone).is-accent, .tone-accent { --tone: var(--accent); }
+:is(.stat-tile, .metric, .tone).is-ok, .tone-ok { --tone: var(--ok); }
+:is(.stat-tile, .metric, .tone).is-warn, .tone-warn { --tone: var(--orange); }
+:is(.stat-tile, .metric, .tone).is-danger, .tone-danger { --tone: var(--danger); }
+:is(.stat-tile, .metric, .tone).is-info, .tone-info { --tone: var(--info); }
+:is(.stat-tile, .metric, .tone).is-violet, .tone-violet { --tone: var(--violet); }
+:is(.stat-tile, .metric, .tone).is-orange, .tone-orange { --tone: var(--orange); }
+:is(.stat-tile, .metric, .tone).is-teal, .tone-teal { --tone: var(--teal); }
+:is(.stat-tile, .metric, .tone).is-pink, .tone-pink { --tone: var(--pink); }
+.stat-tile[class*="is-"] {
+  border-color: color-mix(in srgb, var(--tone) 40%, transparent);
+  border-top: 2px solid var(--tone);
+  background: linear-gradient(165deg, color-mix(in srgb, var(--tone) 22%, transparent), color-mix(in srgb, var(--tone) 4%, transparent) 75%);
 }
-.stat-tile.is-warn .stat-tile-value {
-  color: var(--accent);
+.stat-tile[class*="is-"] .stat-tile-value,
+.stat-tile[class*="is-"] .stat-tile-lines {
+  color: var(--tone);
+}
+/* Badges that take their colour from a tone class (device kinds, platforms, events) */
+.device-badge[class*="tone-"],
+.sync-device-kind[class*="tone-"] {
+  border-color: color-mix(in srgb, var(--tone) 40%, transparent);
+  background: color-mix(in srgb, var(--tone) 12%, transparent);
+  color: var(--tone);
+}
+.sync-device-kind[class*="tone-"] {
+  border-radius: 0;
+  border-width: 0;
+  font-weight: 600;
 }
 @media (max-width: 900px) {
   .stat-tiles {
@@ -1446,14 +1476,18 @@ tbody tr[data-account-id]:focus {
   line-height: 1.3;
 }
 #account-devices .device-type-badge {
-  color: var(--text);
+  color: var(--tone, var(--text));
   font-weight: 700;
 }
-#account-devices .device-version-badge,
-#account-devices .device-event-badge {
+#account-devices .device-version-badge {
   color: var(--accent);
   border-color: var(--line-strong);
   background: var(--accent-soft);
+}
+#account-devices .device-event-badge {
+  color: var(--tone, var(--accent));
+  border-color: color-mix(in srgb, var(--tone, var(--accent)) 40%, transparent);
+  background: color-mix(in srgb, var(--tone, var(--accent)) 12%, transparent);
 }
 .pagination-bar {
   display: flex;
@@ -2742,7 +2776,7 @@ pre {
 .metric {
   position: relative;
   overflow: hidden;
-  border-top: 2px solid var(--line-strong);
+  border-top: 2px solid color-mix(in srgb, var(--tone, var(--accent)) 60%, transparent);
   background: var(--surface);
 }
 #dashboard-home-view .metric::after {
@@ -2753,11 +2787,11 @@ pre {
   width: 3rem;
   height: 3rem;
   border-radius: 0 0 0 100%;
-  background: var(--accent-soft);
+  background: color-mix(in srgb, var(--tone, var(--accent)) 14%, transparent);
   pointer-events: none;
 }
 .metric-value {
-  color: var(--accent);
+  color: var(--tone, var(--accent));
 }
 .detail-panel,
 .editor-panel,
@@ -4533,27 +4567,20 @@ body.is-sorting-active * {
 #iptv-view .stat-tile,
 #version-stats-view .stat-tile,
 #sync-stats-view .stat-tile {
-  border-color: rgba(229, 162, 9, 0.22);
-  border-top: 2px solid var(--accent);
-  background: linear-gradient(165deg, var(--accent-soft), rgba(255, 255, 255, 0.02) 70%);
+  border-color: color-mix(in srgb, var(--tone, var(--accent)) 30%, transparent);
+  border-top: 2px solid var(--tone, var(--accent));
+  background: linear-gradient(165deg, color-mix(in srgb, var(--tone, var(--accent)) 20%, transparent), rgba(255, 255, 255, 0.02) 70%);
 }
 #iptv-view .stat-tile-label,
 #version-stats-view .stat-tile-label,
 #sync-stats-view .stat-tile-label {
-  color: var(--accent);
+  color: var(--tone, var(--accent));
 }
 #iptv-view .stat-tile-sub,
 #version-stats-view .stat-tile-sub,
 #sync-stats-view .stat-tile-sub {
   color: var(--text);
   opacity: 0.7;
-}
-.stat-tile.is-accent .stat-tile-value {
-  color: var(--accent);
-}
-#iptv-view .stat-tile.is-accent {
-  background: linear-gradient(165deg, rgba(229, 162, 9, 0.26), rgba(229, 162, 9, 0.05) 75%);
-  border-color: var(--line-strong);
 }
 #sync-health-facts {
   grid-template-columns: repeat(3, minmax(0, 1fr));

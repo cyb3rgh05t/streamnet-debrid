@@ -853,18 +853,18 @@ function normalizeAddonLinkField() {
 
 function renderMetrics(metrics) {
   const definitions = [
-    ["accounts", "Accounts", metrics.accounts],
-    ["snapshots", "Snapshots", metrics.snapshots],
-    ["sessions", "Geräte online", metrics.online_devices, "online-filter"],
-    ["sessions", "Gültige Logins", metrics.active_sessions, "sessions-info"],
-    ["events", "Events · 24 h", metrics.events_24h],
-    ["database", "Datenbank", formatBytes(metrics.database_bytes)],
+    ["accounts", "Accounts", metrics.accounts, undefined, "info"],
+    ["snapshots", "Snapshots", metrics.snapshots, undefined, "violet"],
+    ["sessions", "Geräte online", metrics.online_devices, "online-filter", "ok"],
+    ["sessions", "Gültige Logins", metrics.active_sessions, "sessions-info", "teal"],
+    ["events", "Events · 24 h", metrics.events_24h, undefined, "orange"],
+    ["database", "Datenbank", formatBytes(metrics.database_bytes), undefined, "pink"],
   ];
   const container = byId("metrics");
   container.replaceChildren();
-  definitions.forEach(([icon, label, value, action], index) => {
+  definitions.forEach(([icon, label, value, action, tone], index) => {
     const item = document.createElement(action ? "button" : "div");
-    item.className = "metric";
+    item.className = `metric is-${tone}`;
     if (action) {
       item.type = "button";
       item.classList.add("metric-action");
@@ -1037,13 +1037,16 @@ async function renderSyncHealth(ids, onlyConspicuous) {
       statTile("Pushes", totals.pushes.toLocaleString("de-DE"), { tone: "accent", hint: "So oft haben Geräte in den letzten 24 Stunden ihren Stand in die Cloud hochgeladen." }),
       statTile("Davon ohne Änderung", totals.unchanged.toLocaleString("de-DE"), {
         sub: totals.pushes ? percent(totals.unchanged / totals.pushes) : "",
-        tone: totals.pushes && totals.unchanged / totals.pushes >= 0.4 ? "warn" : "",
+        tone: totals.pushes && totals.unchanged / totals.pushes >= 0.4 ? "warn" : "ok",
         hint: "Uploads, die nichts Neues enthielten. Sie kosten Datenverkehr, ändern aber nichts.",
       }),
-      statTile("Konflikte (409)", totals.conflicts.toLocaleString("de-DE"), { hint: "Ein Gerät wollte auf einen veralteten Stand aufbauen und wurde abgewiesen. Einzelne sind normal." }),
-      statTile("Upload gesamt", formatBytes(totals.bytes), { hint: "Alle hochgeladenen Daten der letzten 24 Stunden." }),
-      statTile("Accounts mit Pushes", totals.accounts.toLocaleString("de-DE"), { hint: "Wie viele Accounts in den letzten 24 Stunden hochgeladen haben." }),
-      statTile("Anteil der 10 häufigsten", totals.pushes ? percent(totals.topShare) : "—", { hint: "Wie viel der Pushes von den zehn Accounts mit den meisten Pushes kommt." }),
+      statTile("Konflikte (409)", totals.conflicts.toLocaleString("de-DE"), {
+        tone: !totals.conflicts ? "ok" : totals.pushes && totals.conflicts / totals.pushes >= 0.05 ? "danger" : "info",
+        hint: "Ein Gerät wollte auf einen veralteten Stand aufbauen und wurde abgewiesen. Einzelne sind normal.",
+      }),
+      statTile("Upload gesamt", formatBytes(totals.bytes), { tone: "violet", hint: "Alle hochgeladenen Daten der letzten 24 Stunden." }),
+      statTile("Accounts mit Pushes", totals.accounts.toLocaleString("de-DE"), { tone: "teal", hint: "Wie viele Accounts in den letzten 24 Stunden hochgeladen haben." }),
+      statTile("Anteil der 10 häufigsten", totals.pushes ? percent(totals.topShare) : "—", { tone: "info", hint: "Wie viel der Pushes von den zehn Accounts mit den meisten Pushes kommt." }),
     );
   }
   const levels = syncLevels;
@@ -1067,7 +1070,7 @@ async function renderSyncHealth(ids, onlyConspicuous) {
       const chip = document.createElement("span");
       chip.className = "sync-device";
       const kind = document.createElement("span");
-      kind.className = "sync-device-kind";
+      kind.className = `sync-device-kind${deviceKindToneByLabel[label] ? ` tone-${deviceKindToneByLabel[label]}` : ""}`;
       kind.textContent = label;
       const version = document.createElement("span");
       version.className = "sync-device-version";
@@ -1166,7 +1169,7 @@ function versionChipsFor(devices) {
     const chip = document.createElement("span");
     chip.className = "sync-device";
     const kind = document.createElement("span");
-    kind.className = "sync-device-kind";
+    kind.className = `sync-device-kind${deviceKindToneByLabel[group.label] ? ` tone-${deviceKindToneByLabel[group.label]}` : ""}`;
     kind.textContent = group.label;
     const version = document.createElement("span");
     version.className = "sync-device-version";
@@ -1267,20 +1270,22 @@ function renderVersionOverview(data, ids) {
   const tileData = [
     {
       label: "Aktuelle Version",
+      tone: "accent",
       lines: ["android", "web"].map((name) => `${versionPlatformNames[name]} ${latest[name] ?? "—"}`),
     },
-    { label: "Accounts gesamt", hint: "alle registrierten Konten", value: number(accountsTotal) },
-    { label: "Version bekannt", hint: `Accounts mit App-Gerätemeldung in ${data.windowDays} Tagen`, value: number(totals.accounts), sub: accountsTotal ? `${Math.round(totals.accounts / accountsTotal * 100)} %` : "" },
+    { label: "Accounts gesamt", tone: "info", hint: "alle registrierten Konten", value: number(accountsTotal) },
+    { label: "Version bekannt", tone: "teal", hint: `Accounts mit App-Gerätemeldung in ${data.windowDays} Tagen`, value: number(totals.accounts), sub: accountsTotal ? `${Math.round(totals.accounts / accountsTotal * 100)} %` : "" },
     {
       label: "Version unbekannt",
+      tone: "violet",
       hint: "Accounts ohne Gerätemeldung: sehr alte App oder Gerät entfernt, meldet sich beim nächsten App-Start wieder",
       value: number(totals.accountsWithoutDevice),
       sub: accountsTotal ? `${Math.round(totals.accountsWithoutDevice / accountsTotal * 100)} %` : "",
     },
-    { label: "Geräte mit bekannter Version", hint: `in der Geräteliste, gemeldet in ${data.windowDays} Tagen`, value: number(totals.devices) },
+    { label: "Geräte mit bekannter Version", tone: "pink", hint: `in der Geräteliste, gemeldet in ${data.windowDays} Tagen`, value: number(totals.devices) },
     { label: "Davon auf aktueller Version", value: number(totals.current), sub: share(totals.current), tone: "ok" },
-    { label: "Davon veraltet", value: number(totals.outdated), sub: share(totals.outdated), tone: totals.outdated ? "warn" : "" },
-    { label: "Accounts mit veralteten Geräten", hint: "von den Accounts mit bekannter Version", value: number(totals.accountsOutdated), sub: `von ${number(totals.accounts)}`, tone: totals.accountsOutdated ? "warn" : "" },
+    { label: "Davon veraltet", value: number(totals.outdated), sub: share(totals.outdated), tone: totals.outdated ? "warn" : "ok" },
+    { label: "Accounts mit veralteten Geräten", hint: "von den Accounts mit bekannter Version", value: number(totals.accountsOutdated), sub: `von ${number(totals.accounts)}`, tone: totals.accountsOutdated ? "warn" : "ok" },
   ];
   const extras = [
     totals.unknown ? `${number(totals.unknown)} Geräte mit unbekannter Version` : "",
@@ -1373,14 +1378,14 @@ function renderWebUsage(data) {
   if (!web) return;
   const number = (value) => value.toLocaleString("de-DE");
   const items = [
-    { label: "Aktiv heute", value: number(web.activeToday) },
-    { label: "Aktiv in 7 Tagen", value: number(web.active7Days) },
-    { label: "Aktiv in 30 Tagen", value: number(web.active30Days), sub: `${number(web.accounts30Days)} ${web.accounts30Days === 1 ? "Account" : "Accounts"}` },
-    { label: "Accounts nur mit Web-Player", value: number(data.totals.accountsWebOnly ?? 0) },
+    { label: "Aktiv heute", tone: "ok", value: number(web.activeToday) },
+    { label: "Aktiv in 7 Tagen", tone: "teal", value: number(web.active7Days) },
+    { label: "Aktiv in 30 Tagen", tone: "info", value: number(web.active30Days), sub: `${number(web.accounts30Days)} ${web.accounts30Days === 1 ? "Account" : "Accounts"}` },
+    { label: "Accounts nur mit Web-Player", tone: "orange", value: number(data.totals.accountsWebOnly ?? 0) },
   ];
   for (const item of items) {
     const node = document.createElement("div");
-    node.className = "stat-tile";
+    node.className = `stat-tile is-${item.tone}`;
     const label = document.createElement("span");
     label.className = "stat-tile-label";
     label.textContent = item.label;
@@ -1808,9 +1813,11 @@ function renderAccounts(accounts) {
   }
 }
 
+const metricNodeTones = { sessions: "teal", history: "pink", snapshots: "violet", created: "info" };
+
 function metricNode(icon, label, value, tip = "") {
   const node = document.createElement("div");
-  node.className = "metric";
+  node.className = `metric is-${metricNodeTones[icon] ?? "accent"}`;
   const iconNode = document.createElement("span");
   iconNode.className = "metric-icon";
   if (metricIcons[icon]) iconNode.append(svgIcon(metricIcons[icon]));
@@ -1975,13 +1982,21 @@ function renderDeviceBadges(devices, preserveExpansion = false, web = null) {
     status.textContent =
       device.status_label || (device.online ? "Online" : "Offline");
     const deviceCell = document.createElement("td");
-    const deviceType = badgeNode(deviceTypeLabels[device.device_type] || device.device_type || "Unbekannt");
+    const deviceType = badgeNode(
+      deviceTypeLabels[device.device_type] || device.device_type || "Unbekannt",
+      deviceKindTones[device.device_type] || "",
+    );
     deviceType.classList.add("device-type-badge");
     const deviceMeta = document.createElement("div");
     deviceMeta.className = "device-meta";
     deviceMeta.append(deviceType);
-    if (device.platform) deviceMeta.append(badgeNode(device.platform === "android" ? "Android" : device.platform === "web" ? "Web" : device.platform));
-    if (device.kind === "session") deviceMeta.append(badgeNode("Session"));
+    if (device.platform) {
+      deviceMeta.append(badgeNode(
+        device.platform === "android" ? "Android" : device.platform === "web" ? "Web" : device.platform,
+        device.platform === "android" ? "ok" : device.platform === "web" ? "orange" : "",
+      ));
+    }
+    if (device.kind === "session") deviceMeta.append(badgeNode("Session", "pink"));
     deviceCell.append(deviceMeta);
     const profileName = device.profile_id
       ? profileNames.get(device.profile_id) || device.profile_id
@@ -1996,15 +2011,15 @@ function renderDeviceBadges(devices, preserveExpansion = false, web = null) {
     }
     if (device.app_version_code)
       appBadges.append(badgeNode(`Build ${device.app_version_code}`));
-    if (device.distribution) appBadges.append(badgeNode(device.distribution));
+    if (device.distribution) appBadges.append(badgeNode(device.distribution, "violet"));
     if (!appBadges.childNodes.length) appBadges.textContent = "—";
     appCell.append(appBadges);
     const statusCell = document.createElement("td");
     statusCell.append(status);
     const profileCell = document.createElement("td");
-    profileCell.append(badgeNode(profileName));
+    profileCell.append(badgeNode(profileName, device.profile_id ? "pink" : ""));
     const eventCell = document.createElement("td");
-    const eventBadge = badgeNode(formatDeviceEvent(device.event_name));
+    const eventBadge = badgeNode(formatDeviceEvent(device.event_name), "teal");
     eventBadge.classList.add("device-event-badge");
     eventCell.append(eventBadge);
     const selectCell = document.createElement("td");
@@ -2151,12 +2166,16 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") void refreshVisiblePresence();
 });
 
-function badgeNode(label) {
+function badgeNode(label, tone = "") {
   const badge = document.createElement("span");
-  badge.className = "device-badge";
+  badge.className = `device-badge${tone ? ` tone-${tone}` : ""}`;
   badge.textContent = label;
   return badge;
 }
+
+// One colour per kind of device, used for the badges in the device list and the chips in Sync Stats.
+const deviceKindTones = { tv: "info", phone: "teal", mobile: "teal", tablet: "violet", web: "orange" };
+const deviceKindToneByLabel = { TV: "info", Handy: "teal", Tablet: "violet", Web: "orange", Android: "ok" };
 
 async function openAccount(accountId) {
   const data = await api(
@@ -3976,8 +3995,8 @@ async function loadCatalogConfig() {
   renderRcStandards();
 }
 
-function rcMetric(label, value, { text = false } = {}) {
-  const item = rcElement("div", null, "metric");
+function rcMetric(label, value, { text = false, tone = "accent" } = {}) {
+  const item = rcElement("div", null, `metric is-${tone}`);
   const body = rcElement("div", null, "metric-body");
   body.append(rcElement("span", label, "metric-label"), rcElement("strong", value, text ? "metric-value metric-value-text" : "metric-value"));
   item.append(body);
@@ -4011,16 +4030,16 @@ function renderRcOverview() {
   const changedLists = franchises.filter((item) => item.builtin && item.custom);
   const count = (map) => Object.keys(map || {}).length;
   byId("rc-metrics").replaceChildren(
-    rcMetric("Eigene Franchises", custom.length),
-    rcMetric("Neue Dienste / Jahrzehnte", (overrides.newCollections || []).length),
-    rcMetric("Geänderte Franchise-Listen", changedLists.length),
-    rcMetric("Eigene Cover", count(overrides.covers)),
-    rcMetric("Ersetzte Quellen", count(overrides.sources)),
+    rcMetric("Eigene Franchises", custom.length, { tone: "violet" }),
+    rcMetric("Neue Dienste / Jahrzehnte", (overrides.newCollections || []).length, { tone: "teal" }),
+    rcMetric("Geänderte Franchise-Listen", changedLists.length, { tone: "orange" }),
+    rcMetric("Eigene Cover", count(overrides.covers), { tone: "pink" }),
+    rcMetric("Ersetzte Quellen", count(overrides.sources), { tone: "info" }),
     rcMetric("Einzelne Filme / Serien ergänzt",
       Object.values(overrides.extras || {}).reduce((sum, refs) => sum + refs.length, 0) +
-      Object.values(overrides.sources || {}).reduce((sum, value) => sum + (value.curated?.length ?? 0), 0)),
+      Object.values(overrides.sources || {}).reduce((sum, value) => sum + (value.curated?.length ?? 0), 0), { tone: "ok" }),
     rcMetric("Home-Kataloge geändert", count(overrides.rows) + (overrides.hidden || []).length + (overrides.newRows || []).length),
-    rcMetric("Letzte Änderung", rc.data.updatedAt ? formatDate(rc.data.updatedAt).replace(", ", "\n") : "—", { text: true }),
+    rcMetric("Letzte Änderung", rc.data.updatedAt ? formatDate(rc.data.updatedAt).replace(", ", "\n") : "—", { text: true, tone: "info" }),
   );
 
   const listed = franchises.filter((item) => !item.builtin || item.custom);
@@ -5832,17 +5851,18 @@ function renderIptvLive(live, error, settings, devicesOnline) {
   if (!live) return;
   const total = live.total.all;
   tiles.append(
-    statTile("Verbindungen gesamt", iptvNumber(total), { tone: "accent", hint: "Alle Verbindungen, die das Panel gerade offen hat, egal von welchem Programm." }),
-    statTile("Live", iptvNumber(live.total.live), { sub: `${iptvNumber(live.app.live)} über die App`, hint: "Laufende Live-Streams (Sender)." }),
-    statTile("Filme", iptvNumber(live.total.movies), { sub: `${iptvNumber(live.app.movies)} über die App`, hint: "Laufende Filme (VOD)." }),
-    statTile("Serien", iptvNumber(live.total.series), { sub: `${iptvNumber(live.app.series)} über die App`, hint: "Laufende Serienfolgen (VOD)." }),
+    statTile("Verbindungen gesamt", iptvNumber(total), { tone: "info", hint: "Alle Verbindungen, die das Panel gerade offen hat, egal von welchem Programm." }),
+    statTile("Live", iptvNumber(live.total.live), { tone: "orange", sub: `${iptvNumber(live.app.live)} über die App`, hint: "Laufende Live-Streams (Sender)." }),
+    statTile("Filme", iptvNumber(live.total.movies), { tone: "violet", sub: `${iptvNumber(live.app.movies)} über die App`, hint: "Laufende Filme (VOD)." }),
+    statTile("Serien", iptvNumber(live.total.series), { tone: "teal", sub: `${iptvNumber(live.app.series)} über die App`, hint: "Laufende Serienfolgen (VOD)." }),
     statTile("Über die StreamNet-App", iptvNumber(live.app.all), {
       sub: iptvShare(live.app.all, total),
       tone: "accent",
       hint: "Erkannt am User-Agent „StreamNet/…“. Wer in den App-Einstellungen einen eigenen User-Agent setzt, wird hier nicht erkannt und zählt unter „Andere Programme“.",
     }),
-    statTile("Leitungen über die App", iptvNumber(live.app.lines), { hint: "Wie viele verschiedene Panel-Zugänge (Leitungen) gerade über die App streamen. Eine Leitung kann mehrere Verbindungen haben." }),
+    statTile("Leitungen über die App", iptvNumber(live.app.lines), { tone: "ok", hint: "Wie viele verschiedene Panel-Zugänge (Leitungen) gerade über die App streamen. Eine Leitung kann mehrere Verbindungen haben." }),
     statTile("Geräte online (Cloud)", iptvNumber(devicesOnline?.total), {
+      tone: "pink",
       sub: `${iptvNumber(devicesOnline?.app)} App`,
       hint: "Dieselbe Zahl wie auf dem Dashboard: Geräte mit einem Heartbeat in den letzten 90 Sekunden. Sie ist nicht dieselbe wie die Panel-Zahl: Eine geöffnete App streamt nicht unbedingt, ein streamendes Gerät kann mehrere Verbindungen haben, und ältere App-Versionen melden keinen Heartbeat.",
     }),
@@ -5884,16 +5904,18 @@ function renderIptvRecords(history) {
       hint: `Die meisten Verbindungen über die StreamNet-App zur gleichen Zeit. ${since || "Der Rekord wächst, sobald die Abfrage läuft."}`.trim(),
     }),
     statTile("Rekord: gesamt gleichzeitig", record ? iptvNumber(record.total) : "—", {
+      tone: "info",
       sub: record?.totalAt ? iptvDate(record.totalAt) : "",
       hint: "Die meisten Verbindungen im Panel zur gleichen Zeit, von allen Programmen (Live, Filme und Serien).",
     }),
     statTile("Rekord: VOD gleichzeitig", record ? iptvNumber(record.vod) : "—", {
+      tone: "violet",
       sub: record?.vodAt ? iptvDate(record.vodAt) : "",
       hint: "Die meisten Filme und Serienfolgen (VOD) zur gleichen Zeit, von allen Programmen. Live-Sender zählen nicht mit.",
     }),
-    statTile("Spitze 24 Stunden: App", history.peakApp === null ? "—" : iptvNumber(history.peakApp), { hint: "Höchster gemessener Wert der letzten 24 Stunden (eine Messung pro Minute)." }),
-    statTile("Spitze 24 Stunden: gesamt", history.peakTotal === null ? "—" : iptvNumber(history.peakTotal), { hint: "Höchster gemessener Wert der letzten 24 Stunden (eine Messung pro Minute)." }),
-    statTile("Spitze 24 Stunden: VOD", history.peakVod === null ? "—" : iptvNumber(history.peakVod), { hint: "Höchste Zahl gleichzeitiger Filme und Serienfolgen in den letzten 24 Stunden (eine Messung pro Minute)." }),
+    statTile("Spitze 24 Stunden: App", history.peakApp === null ? "—" : iptvNumber(history.peakApp), { tone: "accent", hint: "Höchster gemessener Wert der letzten 24 Stunden (eine Messung pro Minute)." }),
+    statTile("Spitze 24 Stunden: gesamt", history.peakTotal === null ? "—" : iptvNumber(history.peakTotal), { tone: "info", hint: "Höchster gemessener Wert der letzten 24 Stunden (eine Messung pro Minute)." }),
+    statTile("Spitze 24 Stunden: VOD", history.peakVod === null ? "—" : iptvNumber(history.peakVod), { tone: "violet", hint: "Höchste Zahl gleichzeitiger Filme und Serienfolgen in den letzten 24 Stunden (eine Messung pro Minute)." }),
   );
 }
 
