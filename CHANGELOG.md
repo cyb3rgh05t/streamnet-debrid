@@ -4,6 +4,9 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [2.6.051] - 2026-12-08
+
+- Android, Live TV: **Zu „The Fast and the Furious“ lief weiter das Bild des Films von 1954 statt dem von 2001.** Beide heißen auf TMDB gleich, kamen mit demselben Punktestand an, und danach entschied nur die Beliebtheit (bei der Suche stand der alte Film vorn). Bei gleichem Titel und gleicher Art (Film) entscheidet jetzt zuerst die Beschreibung aus der Programmvorschau: Teilen mindestens zwei Wörter mit dem TMDB-Text (hier „Polizei“, „Brian“, „Dominic“), gewinnt dieser Treffer. Gilt nur für Filme, Serien behalten ihre Regel (neueste zuerst), und ohne passende Beschreibung bleibt alles wie vorher. Die Log-Zeile „Ranked …“ nennt jetzt je Treffer die Beliebtheit (`p…`). Per Unit-Test geprüft, auf einem Gerät nicht ausprobiert.
 ## [2.6.050] - 2026-12-08
 
 - Android, Live TV: **Zu „The Fast and the Furious“ lief manchmal das Bild eines anderen Films der Reihe.** Beim Suchen des Sendungsbilds wurden Artikel und „&“ gleichgesetzt: „The Fast and the Furious“ (2001) und „Fast & Furious“ (2009) ergaben denselben Suchtext, beide bekamen die volle Punktzahl, und die beliebtere Fassung gewann, solange der Sender kein Jahr mitliefert. Jetzt gibt die genaue Schreibweise (mit Artikel) einen kleinen Vorsprung; er entscheidet nur zwischen sonst gleichwertigen Treffern und schlägt weder Film/Serie (Laufzeit) noch die Beschreibung. Per Unit-Test geprüft, auf einem Gerät nicht ausprobiert. Liefert der Sender ein Jahr, wurde schon vorher nach dem Jahr gefiltert.

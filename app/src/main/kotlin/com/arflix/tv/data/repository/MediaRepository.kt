@@ -305,6 +305,10 @@ internal fun rankIptvArtworkCandidates(
     val descriptionScores = iptvArtworkDescriptionScores(
         description, candidates.filter { it.mediaType to it.id in eligibleRefs },
     )
+    // Movies only: a series keeps its newest-first rule, and an old series shares character names with its reboot.
+    val descriptionOverlap = iptvArtworkDescriptionOverlap(
+        description, candidates.filter { it.mediaType == MediaType.MOVIE && it.mediaType to it.id in eligibleRefs },
+    )
     return merged.sortedWith(
         compareByDescending<MediaItem> {
             iptvArtworkCandidateScore(title, it.title, it.mediaType, durationMs, preferredMediaType = preferredMediaType) +
@@ -316,6 +320,8 @@ internal fun rankIptvArtworkCandidates(
             familyPopularity[family(it)] ?: 0f
         }.thenByDescending {
             if (it.mediaType == MediaType.TV) it.year.toIntOrNull() ?: 0 else 0
+        }.thenByDescending {
+            descriptionOverlap[it.mediaType to it.id] ?: 0
         }.thenByDescending { it.popularity }
     )
 }
@@ -2978,7 +2984,7 @@ class MediaRepository @Inject constructor(
             "Ranked title=$title year=$year selected=${selected?.id} type=${selected?.mediaType} " +
                 "candidateTitle=${selected?.title} originalTitle=${selected?.let { originalTitles[it.mediaType to it.id] }} " +
                 "candidateYear=${selected?.year} candidates=${candidates.size} " +
-                "top=${candidates.take(3).joinToString { "${it.mediaType.name.first()}${it.id}:${it.year}" }} " +
+                "top=${candidates.take(3).joinToString { "${it.mediaType.name.first()}${it.id}:${it.year}:p${it.popularity.toInt()}" }} " +
                 "descStart=${description?.take(60)?.replace('\n', ' ')}",
         )
         return candidates

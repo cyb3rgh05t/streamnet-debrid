@@ -45,3 +45,22 @@ internal fun iptvArtworkDescriptionScores(
 }
 
 private const val MIN_DESCRIPTION_SCORE = 100.0
+
+/**
+ * Number of words the programme description shares with each candidate's overview. Used only to separate candidates
+ * that are otherwise equal (remakes and namesakes such as the 1954 and the 2001 "The Fast and the Furious"), so a
+ * single shared word never counts: fewer than [MIN_OVERLAP_WORDS] gives 0.
+ */
+internal fun iptvArtworkDescriptionOverlap(
+    description: String?,
+    candidates: List<MediaItem>,
+): Map<Pair<MediaType, Int>, Int> {
+    val requested = descriptionTokens(description.orEmpty())
+    if (requested.size < 2) return emptyMap()
+    return candidates.groupBy { it.mediaType to it.id }.mapValues { (_, aliases) ->
+        val shared = requested.intersect(aliases.flatMap { descriptionTokens(it.overview) }.toSet()).size
+        if (shared >= MIN_OVERLAP_WORDS) shared else 0
+    }
+}
+
+private const val MIN_OVERLAP_WORDS = 2

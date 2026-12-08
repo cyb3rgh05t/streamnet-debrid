@@ -44,6 +44,32 @@ class IptvArtworkTitleTest {
     }
 
     @Test
+    fun `a namesake film is told apart by the programme description when title and type tie`() {
+        val old = MediaItem(
+            20174, "The Fast and the Furious", year = "1954", mediaType = MediaType.MOVIE, popularity = 30f,
+            overview = "Dem unschuldig wegen Mordes angeklagten Straefling Frank Webbster gelingt die Flucht aus dem Gefaengnis. " +
+                "Er nimmt die Rennfahrerin Conny als Geisel und schreibt sich fuer ein Autorennen ein.",
+        )
+        val film = MediaItem(
+            9799, "The Fast and the Furious", year = "2001", mediaType = MediaType.MOVIE, popularity = 12f,
+            overview = "Eine Reihe von Trucküberfaellen haelt die Polizei von Los Angeles in Atem. Die Polizei glaubt, dass " +
+                "Dominic dahintersteckt. Also wird jemand eingeschleust: Brian.",
+        )
+        val fourth = MediaItem(13804, "Fast & Furious", year = "2009", mediaType = MediaType.MOVIE, popularity = 20f, overview = "Dom flieht.")
+        val description = "Um eine Diebstahlserie aufzuklaeren, schleust die Polizei Brian ein. Dominic organisiert Rennen."
+        listOf(listOf(old, film, fourth), listOf(fourth, film, old)).forEach { candidates ->
+            assertEquals(film.id, rankIptvArtworkCandidates(
+                "The Fast And The Furious", candidates, 107 * 60_000L, null, description = description,
+            ).first().id)
+        }
+        // Without a description, or with one that fits neither, popularity still decides.
+        assertEquals(old.id, rankIptvArtworkCandidates("The Fast And The Furious", listOf(old, film), 107 * 60_000L, null).first().id)
+        assertEquals(old.id, rankIptvArtworkCandidates(
+            "The Fast And The Furious", listOf(film, old), 107 * 60_000L, null, description = "Ein voellig anderes Thema ohne Bezug.",
+        ).first().id)
+    }
+
+    @Test
     fun `for all mankind episode prefers series over documentary description overlap`() {
         val series = MediaItem(
             id = 87917, title = "For All Mankind", year = "2019", mediaType = MediaType.TV,
