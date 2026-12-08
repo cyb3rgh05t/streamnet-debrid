@@ -1104,6 +1104,12 @@ class AuthRepository @Inject constructor(
         return saveAccountSyncPayload(payload, expectedRevision)
     }
 
+    /** The cloud revision the last upload or download of this session left behind (null if unknown). */
+    internal suspend fun currentAccountSyncRevision(): Long? {
+        val userId = getCurrentUserIdForSync()
+        return accountSyncRevision.takeIf { accountSyncRevisionUserId == userId }
+    }
+
     internal suspend fun saveAccountSyncPayload(payload: String, expectedRevision: Long?): Result<Unit> {
         getCurrentUserIdForSync() ?: return Result.failure(Exception("Not logged in"))
         return saveAccountSyncPayloadToCloud(payload, expectedRevision)

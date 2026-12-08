@@ -1616,6 +1616,7 @@ class CloudSyncRepository @Inject constructor(
 
     @Volatile
     private var lastPushedPayloadHash: Int? = null
+    private var lastPushedRevision: Long? = null
 
     @Volatile
     var pushFailureCount: Int = 0
@@ -1777,7 +1778,11 @@ class CloudSyncRepository @Inject constructor(
             return Result.success(Unit)
         }
 
-        if (shouldSkipIdenticalPush(skipIfIdentical, effectivePayload, existingRemotePayload, pushFailureCount)) {
+        if (shouldSkipIdenticalPush(
+                skipIfIdentical, effectivePayload, existingRemotePayload, pushFailureCount,
+                payloadHash, lastPushedPayloadHash, remoteSnapshot?.revision, lastPushedRevision,
+            )
+        ) {
             // The cloud already holds exactly this: nothing is left to upload, so the change marker can go.
             clearStaleLocalDirtyBeforeRemoteRestore()
             AppLogger.breadcrumb(
@@ -1804,6 +1809,7 @@ class CloudSyncRepository @Inject constructor(
         if (result.isSuccess) {
             clearLocalDirtyAfterSuccessfulPush()
             lastPushedPayloadHash = payloadHash
+            lastPushedRevision = authRepository.currentAccountSyncRevision()
             pushFailureCount = 0
             Log.i(TAG, "Push succeeded size=${payloadSizeBucket(uploadedPayload)}")
             AppLogger.breadcrumb(
@@ -2850,19 +2856,30 @@ class CloudSyncRepository @Inject constructor(
 }
 
 /**
- * An upload is skipped when the snapshot just downloaded from the cloud already holds exactly this content
- * (ignoring `updatedAt` and `revision`, like the server), unless an earlier upload failed.
+ * An upload is skipped when it would add nothing: either the cloud snapshot just downloaded already holds exactly this
+ * content (ignoring `updatedAt` and `revision`), or the cloud is still at the revision our own last upload produced and
+ * the content is the same as that upload. The second rule matters because the server normalises what it stores (for
+ * example it drops the redundant legacy `catalogs` list), so the app's snapshot never equals the stored one byte for
+ * byte. A failed earlier upload always disables the skip.
  */
 internal fun shouldSkipIdenticalPush(
     skipIfIdentical: Boolean,
     effectivePayload: String,
     remotePayload: String?,
-    failureCount: Int
-): Boolean =
-    skipIfIdentical && failureCount == 0 && remotePayload != null &&
-        runCatching {
-            jsonValuesEqual(stripSyncMeta(JSONObject(effectivePayload)), stripSyncMeta(JSONObject(remotePayload)))
-        }.getOrDefault(false)
+    failureCount: Int,
+    payloadHash: Int? = null,
+    lastPushedHash: Int? = null,
+    remoteRevision: Long? = null,
+    lastPushedRevision: Long? = null,
+): Boolean {
+    if (!skipIfIdentical || failureCount != 0) return false
+    val unchangedSinceOwnUpload = payloadHash != null && payloadHash == lastPushedHash &&
+        remoteRevision != null && remoteRevision == lastPushedRevision
+    if (unchangedSinceOwnUpload) return true
+    return remotePayload != null && runCatching {
+        jsonValuesEqual(stripSyncMeta(JSONObject(effectivePayload)), stripSyncMeta(JSONObject(remotePayload)))
+    }.getOrDefault(false)
+}
 
 private fun stripSyncMeta(json: JSONObject): JSONObject = json.apply {
     remove("updatedAt")
