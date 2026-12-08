@@ -4,6 +4,9 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [2.6.050] - 2026-12-08
+
+- Android, Live TV: **Zu „The Fast and the Furious“ lief manchmal das Bild eines anderen Films der Reihe.** Beim Suchen des Sendungsbilds wurden Artikel und „&“ gleichgesetzt: „The Fast and the Furious“ (2001) und „Fast & Furious“ (2009) ergaben denselben Suchtext, beide bekamen die volle Punktzahl, und die beliebtere Fassung gewann, solange der Sender kein Jahr mitliefert. Jetzt gibt die genaue Schreibweise (mit Artikel) einen kleinen Vorsprung; er entscheidet nur zwischen sonst gleichwertigen Treffern und schlägt weder Film/Serie (Laufzeit) noch die Beschreibung. Per Unit-Test geprüft, auf einem Gerät nicht ausprobiert. Liefert der Sender ein Jahr, wurde schon vorher nach dem Jahr gefiltert.
 ## [2.6.049] - 2026-12-08
 
 - Android, Cloud: **Die Änderung aus 2.6.048 griff nicht, jetzt greift sie.** Der Dump vom 08.12. zeigt, dass Geräte mit 2.6.048 (z. B. ein Handy) nach jedem Wiedergabe-Push eine Sekunde später einen zweiten Upload derselben Größe schicken, den der Server mit „unverändert“ beantwortet. Grund: Der Server speichert den Snapshot normalisiert (er wirft z. B. die doppelte `catalogs`-Liste weg, gespeichert ca. 118 KB, hochgeladen ca. 220 KB), der Vergleich „Cloud-Stand = unser Stand“ konnte deshalb nie zutreffen. Jetzt überspringt die App den Upload auch dann, wenn die Cloud noch genau auf der Revision steht, die unser letzter Upload erzeugt hat, und der Inhalt derselbe ist. Hat ein anderes Gerät etwas geändert (neue Revision), oder ist der letzte Upload fehlgeschlagen, wird weiter hochgeladen; „Cloud-Sync erzwingen“ lädt immer hoch. Gebaut und per Unit-Test geprüft; auf einem Gerät nicht ausprobiert.

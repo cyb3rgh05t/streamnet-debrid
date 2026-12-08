@@ -180,6 +180,28 @@ internal fun normalizeIptvArtworkTitle(value: String): String =
         .replace(IPTV_ARTWORK_WHITESPACE_REGEX, " ")
         .trim()
 
+/** Like [normalizeIptvArtworkTitle] but keeps articles, so "The Fast and the Furious" stays apart from "Fast & Furious". */
+private fun normalizeIptvArtworkTitleWithArticles(value: String): String =
+    Normalizer.normalize(value, Normalizer.Form.NFD)
+        .replace(IPTV_ARTWORK_DIACRITICS_REGEX, "")
+        .lowercase(Locale.US)
+        .replace(IPTV_ARTWORK_INITIALISM_REGEX) { it.value.replace(".", "") }
+        .replace("&", " and ")
+        .replace(IPTV_ARTWORK_NON_ALPHANUMERIC_REGEX, " ")
+        .replace(IPTV_ARTWORK_WHITESPACE_REGEX, " ")
+        .trim()
+
+/**
+ * Titles that only differ in an article normalise to the same text, so a sequel-like remake tied with the film that
+ * is on air ("Fast & Furious" 2009 against "The Fast and the Furious" 2001) and the more popular one won. The exact
+ * spelling, articles included, breaks that tie without outweighing the media type or the description.
+ */
+internal fun iptvArtworkExactTitleBonus(requestedTitle: String, vararg candidateTitles: String): Double {
+    val requested = normalizeIptvArtworkTitleWithArticles(requestedTitle)
+    if (requested.isBlank()) return 0.0
+    return if (candidateTitles.any { normalizeIptvArtworkTitleWithArticles(it) == requested }) 50.0 else 0.0
+}
+
 internal fun iptvArtworkSearchQueries(cleanedTitle: String): List<String> {
     val queries = mutableListOf(cleanedTitle.trim())
     var shortened = cleanedTitle.trim()
@@ -286,6 +308,7 @@ internal fun rankIptvArtworkCandidates(
     return merged.sortedWith(
         compareByDescending<MediaItem> {
             iptvArtworkCandidateScore(title, it.title, it.mediaType, durationMs, preferredMediaType = preferredMediaType) +
+                iptvArtworkExactTitleBonus(title, it.title, originalTitle(it)) +
                 (descriptionScores[it.mediaType to it.id] ?: 0.0)
         }.thenByDescending {
             iptvArtworkTitleScore(title, originalTitle(it))

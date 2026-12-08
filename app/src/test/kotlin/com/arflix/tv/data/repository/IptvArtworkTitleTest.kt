@@ -33,6 +33,17 @@ class IptvArtworkTitleTest {
     }
 
     @Test
+    fun `the fast and the furious keeps the film on air instead of the more popular Fast and Furious`() {
+        val original = MediaItem(9799, "The Fast and the Furious", year = "2001", mediaType = MediaType.MOVIE, popularity = 25f)
+        val fourth = MediaItem(13804, "Fast & Furious", year = "2009", mediaType = MediaType.MOVIE, popularity = 60f)
+        val tokyoDrift = MediaItem(9615, "The Fast and the Furious: Tokyo Drift", year = "2006", mediaType = MediaType.MOVIE, popularity = 40f)
+        listOf(listOf(fourth, original, tokyoDrift), listOf(tokyoDrift, original, fourth)).forEach { candidates ->
+            assertEquals(original.id, rankIptvArtworkCandidates("The Fast and the Furious", candidates, 106 * 60_000L, null).first().id)
+            assertEquals(fourth.id, rankIptvArtworkCandidates("Fast & Furious", candidates, 106 * 60_000L, null).first().id)
+        }
+    }
+
+    @Test
     fun `for all mankind episode prefers series over documentary description overlap`() {
         val series = MediaItem(
             id = 87917, title = "For All Mankind", year = "2019", mediaType = MediaType.TV,
