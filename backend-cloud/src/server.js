@@ -25,6 +25,7 @@ import { isValidWatchHistoryIdentity } from "./watch-history.js";
 import { registerAdminRoutes } from "./admin-routes.js";
 import { createIptvPanelService } from "./iptv-panel.js";
 import { createRuntimeSettings } from "./runtime-settings.js";
+import { createAppPolicy, registerAppVersionGate } from "./app-policy.js";
 import { applyAppSettingValues } from "./admin-snapshots.js";
 import { readAppSettingDefaults } from "./app-setting-defaults.js";
 import { registerPresenceRoutes } from "./presence.js";
@@ -73,6 +74,9 @@ app.addHook("onRequest", async (request, reply) => {
   if (request.method === "OPTIONS") return reply.code(204).send();
 });
 
+const appPolicy = createAppPolicy({ pool, log: app.log });
+registerAppVersionGate(app, appPolicy);
+
 const iptvPanel = createIptvPanelService({ pool, jwtKey, log: app.log });
 const runtimeSettings = createRuntimeSettings({
   pool,
@@ -90,6 +94,7 @@ registerAdminRoutes(app, {
   jwtKey,
   iptvPanel,
   runtimeSettings,
+  appPolicy,
   publicDirectory,
   databaseUrl: config.databaseUrl,
   tmdbLookup: () => runtimeSettings.tmdbLookup(),

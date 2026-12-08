@@ -6,8 +6,8 @@
     <meta name="robots" content="noindex,nofollow,noarchive" />
     <title>StreamNet Admin</title>
     <link rel="icon" href="/assets/streamnet-icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/admin/admin.css?v=1.0.086" />
-    <script src="/admin/admin.js?v=1.0.086" defer></script>
+    <link rel="stylesheet" href="/admin/admin.css?v=1.0.087" />
+    <script src="/admin/admin.js?v=1.0.087" defer></script>
   </head>
   <body>
     <div id="page-loading"></div>
@@ -2480,6 +2480,29 @@
               <p id="tmdb-form-note" class="dashboard-note" data-keep role="status"></p>
             </form>
           </section>
+          <section class="version-panel settings-panel" aria-labelledby="policy-settings-title">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">APP-VERSION</p>
+                <h2 id="policy-settings-title">Mindestversion (Android)</h2>
+              </div>
+            </div>
+            <form id="policy-form" class="iptv-form settings-form" autocomplete="off">
+              <label>Mindestversion
+                <input id="policy-min" type="text" placeholder="z. B. 2.6.031 (leer = nichts sperren)" autocomplete="off" spellcheck="false" />
+              </label>
+              <label>Text für die Nutzer
+                <textarea id="policy-message" rows="3" maxlength="300" spellcheck="false" placeholder="Bitte aktualisiere die App: Downloader-Code 12345 eingeben und die neue Version laden."></textarea>
+              </label>
+              <p id="policy-affected" class="settings-source" role="status"></p>
+              <div class="maint-actions">
+                <button id="policy-save" class="button primary" type="submit">Speichern</button>
+                <button id="policy-clear" class="button secondary danger" type="button">Sperre aufheben</button>
+              </div>
+              <p id="policy-form-note" class="dashboard-note" data-keep role="status"></p>
+            </form>
+          </section>
+
           <section class="version-panel settings-panel" aria-labelledby="settings-links-title">
             <div class="section-heading">
               <div>

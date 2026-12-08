@@ -592,6 +592,7 @@ function formatAuditOperation(operation) {
     catalog_iptv_panel_save: "IPTV-Panel: Einstellungen gespeichert",
     catalog_iptv_panel_clear: "IPTV-Panel: Zugang entfernt",
     catalog_server_settings_save: "Server-Einstellungen gespeichert",
+    catalog_app_policy_save: "Mindestversion (Android) geändert",
     remove_devices: "Geräte entfernt",
     remove_superseded_devices: "Ersetzte Geräte entfernt",
     remove_offline_devices: "Offline-Geräte entfernt",
@@ -3354,7 +3355,9 @@ function auditSummary(audit) {
     case "catalog_server_settings_save": {
       const names = { tmdbApiKey: "TMDB-Schlüssel", resendApiKey: "Resend-Schlüssel", emailFrom: "Absender" };
       return Object.entries(details).map(([key, value]) => `${names[key] ?? key}${value === "cleared" ? " entfernt" : ""}`).join(", ");
-    }    case "catalog_iptv_panel_save": {
+    }    case "catalog_app_policy_save":
+      return details.to ? `Mindestversion ${details.to}${details.from ? ` (vorher ${details.from})` : ""}` : "Sperre aufgehoben";
+    case "catalog_iptv_panel_save": {
       const changed = [details.urlChanged ? "Adresse" : null, details.accessCodeChanged ? "Zugangscode" : null, details.apiKeyChanged ? "API-Schlüssel" : null].filter(Boolean);
       return [changed.length ? `geändert: ${changed.join(", ")}` : "nichts geändert", details.enabled ? "Abfrage an" : "Abfrage aus"].join(" · ");
     }
@@ -6173,7 +6176,106 @@ byId("tmdb-clear").addEventListener("click", async (event) => {
   });
   if (confirmed) saveServerSettings(event.currentTarget, { clear: ["tmdbApiKey"] }, "Schlüssel entfernt.");
 });
-const loadSettings = () => Promise.all([loadIptv(), loadServerSettings(), loadEnvOverview()]);
+const loadSettings = () => Promise.all([loadIptv(), loadServerSettings(), loadAppPolicy(), loadEnvOverview()]);
+
+// Minimum Android version: an older app can no longer sign in or refresh its session and sees the text below.
+function renderAppPolicy(policy) {
+  const min = byId("policy-min");
+  const message = byId("policy-message");
+  if (document.activeElement !== min) min.value = policy.minVersion ?? "";
+  if (document.activeElement !== message) message.value = policy.message ?? "";
+  byId("policy-clear").disabled = !policy.minVersion;
+  byId("policy-form-note").textContent = policy.missing ? "Die Migration 023_app_policy.sql ist noch nicht gelaufen (npm run migrate)." : "";
+  showPolicyAffected(policy.minVersion, policy.affected);
+  if (!byId("policy-form").dataset.tipped) {
+    byId("policy-form").dataset.tipped = "1";
+    const tips = [
+      ["policy-min", "Apps mit einer kleineren Version können sich nicht mehr anmelden und verlieren ihre Cloud-Sitzung (Sync, Weiterschauen). Die App läuft lokal weiter. Apps ab dieser Version und der Web-Player sind nicht betroffen. Erkannt wird die Version am User-Agent der App."],
+      ["policy-message", "Dieser Text steht in der alten App beim Anmelden. Er muss ohne Formatierung auskommen (höchstens 300 Zeichen). Leer = ein Standardtext."],
+    ];
+    for (const [id, text] of tips) {
+      const label = byId(id).parentElement;
+      const caption = document.createElement("span");
+      caption.append(label.firstChild, infoTip(text));
+      label.prepend(caption);
+    }
+  }
+}
+
+function showPolicyAffected(version, affected) {
+  const node = byId("policy-affected");
+  if (!version) {
+    node.textContent = "Keine Sperre aktiv. Alle Versionen können sich anmelden.";
+    return;
+  }
+  const devices = affected?.devices ?? 0;
+  const accounts = affected?.accounts ?? 0;
+  node.textContent = devices
+    ? `Gesperrt wären ${devices.toLocaleString("de-DE")} Gerät${devices === 1 ? "" : "e"} in ${accounts.toLocaleString("de-DE")} Account${accounts === 1 ? "" : "s"} (Meldung in den letzten 30 Tagen, unter ${version}).`
+    : `Kein Gerät mit einer Version unter ${version} hat sich in den letzten 30 Tagen gemeldet.`;
+}
+
+async function loadAppPolicy() {
+  const token = state.token;
+  try {
+    const policy = await api("/admin-api/settings/app-policy");
+    if (token !== state.token) return;
+    renderAppPolicy(policy);
+  } catch (error) {
+    if (token !== state.token) return;
+    byId("policy-form-note").textContent = `Konnte nicht geladen werden: ${error.message}`;
+  }
+}
+
+let policyPreviewTimer = null;
+byId("policy-min").addEventListener("input", () => {
+  clearTimeout(policyPreviewTimer);
+  policyPreviewTimer = setTimeout(async () => {
+    const version = byId("policy-min").value.trim();
+    if (!/^\d{1,3}\.\d{1,3}\.\d{1,4}$/.test(version)) {
+      byId("policy-affected").textContent = version ? "Die Mindestversion muss wie „2.6.031“ aussehen." : "Keine Sperre aktiv. Alle Versionen können sich anmelden.";
+      return;
+    }
+    try {
+      showPolicyAffected(version, await api(`/admin-api/settings/app-policy/preview?version=${encodeURIComponent(version)}`));
+    } catch {
+      byId("policy-affected").textContent = "Die Zahl der betroffenen Geräte konnte nicht geladen werden.";
+    }
+  }, 400);
+});
+
+async function saveAppPolicy(button, body, done) {
+  setButtonBusy(button, true, "Speichern …");
+  try {
+    renderAppPolicy(await api("/admin-api/settings/app-policy", { method: "PUT", body: JSON.stringify(body) }));
+    showToast(done);
+  } catch (error) {
+    showApiError(error);
+  } finally {
+    setButtonBusy(button, false);
+  }
+}
+
+byId("policy-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const minVersion = byId("policy-min").value.trim();
+  const body = { minVersion, message: byId("policy-message").value };
+  if (minVersion) {
+    const confirmed = await confirmAction({
+      title: `Apps unter ${minVersion} sperren?`,
+      eyebrow: "APP-VERSION",
+      message: `${byId("policy-affected").textContent} Diese Geräte können sich nicht mehr anmelden, ihre Cloud-Sitzung endet beim nächsten Erneuern, und sie sehen den eingetragenen Text. Die Daten in der Cloud bleiben erhalten.`,
+      confirmLabel: "Sperren",
+      danger: true,
+    });
+    if (!confirmed) return;
+  }
+  saveAppPolicy(byId("policy-save"), body, minVersion ? "Mindestversion gespeichert." : "Sperre aufgehoben.");
+});
+byId("policy-clear").addEventListener("click", (event) => {
+  byId("policy-min").value = "";
+  saveAppPolicy(event.currentTarget, { minVersion: "", message: byId("policy-message").value }, "Sperre aufgehoben.");
+});
 async function loadIptv() {
   const token = state.token;
   try {

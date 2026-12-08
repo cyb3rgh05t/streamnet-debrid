@@ -409,7 +409,17 @@ const server = createServer(async (request, reply) => {
         emailFrom: { source: "default", value: "StreamNet Cloud <noreply@example.com>" },
         unreadable: false,
       });
-    }    if (url.pathname === "/admin-api/settings/overview") {
+    }
+    if (url.pathname.startsWith("/admin-api/settings/app-policy")) {
+      const affected = { devices: 14, accounts: 9 };
+      if (url.pathname.endsWith("/preview")) return json(reply, 200, affected);
+      if (request.method === "PUT") {
+        const body = await readBody(request);
+        return json(reply, 200, { minVersion: body.minVersion || null, message: body.message || null, affected });
+      }
+      return json(reply, 200, { minVersion: "2.6.031", message: "Bitte aktualisiere die App: In Downloader den Code 12345 eingeben und die neue Version laden.", affected });
+    }
+    if (url.pathname === "/admin-api/settings/overview") {
       const entry = (key, group, label, where, extra = {}) => ({ key, group, label, secret: false, isSet: true, value: null, fallback: null, where, view: null, note: null, ...extra });
       return json(reply, 200, {
         environment: [
