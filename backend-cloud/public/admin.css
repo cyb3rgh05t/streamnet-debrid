@@ -397,6 +397,35 @@ button.metric {
 .dashboard-header-actions {
   gap: 10px;
 }
+/* Quiet square button: only there while the layout was changed, and it says so with a small dot. */
+.icon-button {
+  position: relative;
+  width: 42px;
+  padding: 0;
+  color: var(--muted);
+}
+.icon-button svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.icon-button:hover {
+  color: var(--accent);
+}
+.dashboard-reset::after {
+  content: "";
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface-raised);
+}
+.dashboard-reset:not(.hidden) {
+  animation: rise 0.25s var(--ease) both;
+}
 .dashboard-panel-header {
   display: flex;
   align-items: flex-start;

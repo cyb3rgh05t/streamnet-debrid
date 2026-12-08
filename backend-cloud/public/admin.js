@@ -7086,6 +7086,9 @@ const dashboardSortGroups = [
 const dashboardDefaultOrder = {};
 let dashboardSortDrag = null;
 let dashboardResetButton = null;
+// Counter-clockwise arrow ("undo"): the layout goes back to how it was delivered.
+const resetLayoutIconMarkup =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>';
 
 function readDashboardOrder() {
   try {
@@ -7284,11 +7287,15 @@ function initDashboardSorting() {
   }
   dashboardResetButton = document.createElement("button");
   dashboardResetButton.type = "button";
-  dashboardResetButton.className = "button secondary hidden";
-  dashboardResetButton.textContent = "Anordnung zurücksetzen";
-  dashboardResetButton.title = "Karten und Boxen wieder in der Standardreihenfolge anzeigen";
-  dashboardResetButton.addEventListener("click", resetDashboardOrder);
-  byId("dashboard-header-actions").prepend(dashboardResetButton);
+  dashboardResetButton.className = "button icon-button dashboard-reset hidden";
+  dashboardResetButton.title = "Anordnung zurücksetzen: Karten und Boxen wieder in der Standardreihenfolge anzeigen";
+  dashboardResetButton.setAttribute("aria-label", "Anordnung zurücksetzen");
+  dashboardResetButton.append(svgIcon(resetLayoutIconMarkup));
+  dashboardResetButton.addEventListener("click", () => {
+    resetDashboardOrder();
+    showToast("Anordnung zurückgesetzt.");
+  });
+  byId("dashboard-header-actions").querySelector(".dashboard-updated").after(dashboardResetButton);
   dashboardResetButton.classList.toggle("hidden", !Object.keys(saved).length);
   document.addEventListener("pointerdown", startDashboardSort);
   document.addEventListener("dragstart", (event) => {
