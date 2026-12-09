@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.101] - 2026-12-09
+
+- Backend, Admin-Panel: **Die Problem-Liste unter E-Mails › Zustellung ist übersichtlicher.** Die langen Texte von Resend liefen vorher als eine Zeile aus der Karte heraus. Jetzt hat jede Spalte eine feste Breite, „Was“ ist eine farbige Plakette (rot: abgelehnt, als Spam markiert, fehlgeschlagen; orange: unterdrückt, verzögert), die Adresse steht fett, die Zeit gedämpft. Der Grund bricht auf höchstens zwei Zeilen um (der volle Text steht beim Darüberfahren), und die Art des Fehlers (z. B. „Transient · ContentRejected“) steht als kleine Marke davor. Keine Migration nötig, es werden keine Daten verändert.
+
 ## [Backend 2.6.100] - 2026-12-09
 
 - Backend, Admin-Panel: **Die Statistik-Karten auf der Seite „Accounts“ sitzen jetzt in einer Box** („Übersicht · Accounts im Überblick“) mit dem Akzentrand wie auf den anderen Seiten; vorher standen sie lose über der Liste. Keine Migration nötig, es werden keine Daten verändert.

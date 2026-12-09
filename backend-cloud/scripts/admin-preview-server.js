@@ -447,7 +447,8 @@ const server = createServer(async (request, reply) => {
         createdAt: ago(48),
         counts: { "email.sent": 42, "email.delivered": 39, "email.delivery_delayed": 1, "email.bounced": 2, "email.complained": 0 },
         problems: [
-          { type: "email.bounced", recipient: "tippfehler@gmial.com", subject: "StreamNet Cloud: Confirm your email / E-Mail bestätigen", detail: "Permanent/General: The recipient's email address does not exist", at: ago(3) },
+          { type: "email.bounced", recipient: "tippfehler@gmial.com", subject: "StreamNet Cloud: Confirm your email / E-Mail bestätigen", detail: "Transient/ContentRejected: The recipient's email provider sent a bounce message because the message you sent contains content that the provider doesn't allow. You might be able to send a message to the same recipient if you change the content of the message.", at: ago(3) },
+          { type: "email.suppressed", recipient: "sepp@mystreamnet.club", subject: "x", detail: "The recipient's email address is on the suppression list because it has a recent history of producing hard bounces.", at: ago(3) },
           { type: "email.delivery_delayed", recipient: "voll@example.org", subject: "StreamNet Cloud: Reset your password", detail: "Mailbox full", at: ago(20) },
         ],
         lastEventAt: ago(0.2),

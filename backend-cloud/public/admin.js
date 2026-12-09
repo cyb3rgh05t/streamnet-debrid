@@ -6255,6 +6255,10 @@ const webhookEventLabels = {
   "email.suppressed": "Unterdrückt",
 };
 
+const webhookEventTones = {
+  "email.bounced": "danger", "email.complained": "danger", "email.failed": "danger", "email.suppressed": "warn", "email.delivery_delayed": "warn",
+};
+
 function renderWebhook(view) {
   byId("webhook-endpoint").textContent = `Adresse: ${view.endpoint}${view.webhookId ? ` · Webhook ${view.webhookId}` : ""}`;
   const tone = view.missing || !view.resendConfigured ? "warn" : view.configured ? "ok" : "";
@@ -6274,7 +6278,30 @@ function renderWebhook(view) {
   }
   const rows = view.problems.map((entry) => {
     const row = document.createElement("tr");
-    row.append(textCell(formatDate(entry.at)), textCell(webhookEventLabels[entry.type] ?? entry.type), textCell(entry.recipient), textCell(entry.detail || entry.subject));
+    const kindCell = document.createElement("td");
+    const badge = document.createElement("span");
+    const tone = webhookEventTones[entry.type] ?? "";
+    badge.className = `count-badge settings-status${tone ? ` is-${tone}` : ""}`;
+    badge.textContent = webhookEventLabels[entry.type] ?? entry.type;
+    kindCell.append(badge);
+    const recipient = textCell(entry.recipient, "webhook-recipient");
+    // "Permanent/General: The address does not exist" -> a small chip with the kind, then the sentence.
+    const reasonCell = document.createElement("td");
+    reasonCell.className = "webhook-reason";
+    const [, kind, sentence] = /^([A-Za-z]+(?:\/[A-Za-z]+)?): ([\s\S]+)$/.exec(entry.detail ?? "") ?? [];
+    const full = entry.detail || entry.subject || "—";
+    if (kind) {
+      const chip = document.createElement("span");
+      chip.className = "webhook-kind";
+      chip.textContent = kind.replace("/", " · ");
+      reasonCell.append(chip);
+    }
+    const text = document.createElement("span");
+    text.className = "webhook-reason-text";
+    text.textContent = kind ? sentence : full;
+    reasonCell.title = full;
+    reasonCell.append(text);
+    row.append(textCell(formatDate(entry.at), "webhook-when"), kindCell, recipient, reasonCell);
     return row;
   });
   byId("webhook-problems-body").replaceChildren(...rows);

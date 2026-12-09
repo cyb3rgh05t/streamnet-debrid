@@ -4954,3 +4954,50 @@ body.is-sorting-active * {
     flex-wrap: wrap;
   }
 }
+
+/* Delivery problems (E-Mails > Zustellung): short columns stay on one line, the reason wraps to two lines instead of running off the card. */
+#webhook-problems table {
+  table-layout: fixed;
+  width: 100%;
+}
+#webhook-problems th:nth-child(1), #webhook-problems td:nth-child(1) { width: 150px; }
+#webhook-problems th:nth-child(2), #webhook-problems td:nth-child(2) { width: 150px; }
+#webhook-problems th:nth-child(3), #webhook-problems td:nth-child(3) { width: 24%; }
+#webhook-problems td {
+  vertical-align: top;
+  white-space: normal;
+}
+#webhook-problems .webhook-when {
+  color: var(--muted);
+  white-space: nowrap;
+}
+#webhook-problems .webhook-recipient {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+#webhook-problems .webhook-reason {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+#webhook-problems .webhook-kind {
+  display: inline-block;
+  margin: 0 8px 4px 0;
+  padding: 1px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 11px;
+  font-weight: 700;
+}
+#webhook-problems .webhook-reason-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+@media (max-width: 720px) {
+  #webhook-problems th:nth-child(1), #webhook-problems td:nth-child(1),
+  #webhook-problems th:nth-child(2), #webhook-problems td:nth-child(2) { width: 110px; }
+}
