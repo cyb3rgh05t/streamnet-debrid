@@ -1520,6 +1520,10 @@
     <string name="auth_invalid_credentials">Invalid email or password.</string>
     <string name="auth_invalid_credentials_with_signup">Email or password is incorrect. If you do not have an account yet, please create one.</string>
     <string name="auth_verify_email">Please verify your email to continue.</string>
+    <string name="auth_email_confirmation_title">Confirm your email</string>
+    <string name="auth_email_confirmation_sent">We sent a confirmation link to your email address. Open it, then sign in here. Check your spam folder if you cannot find it.</string>
+    <string name="auth_email_not_verified_sent">Please confirm your email address first. We sent you a new link.</string>
+    <string name="auth_email_not_verified_waiting">Please confirm your email address first: use the link in the email we sent you (check your spam folder).</string>
     <string name="auth_signin_failed">Sign in failed</string>
     <string name="auth_signup_failed">Sign up failed</string>
     <string name="auth_unable_create_account">Unable to create account</string>

@@ -109,6 +109,20 @@ internal data class AccountSyncSnapshot(
 
 private class AccountSyncPayloadRejectedException(message: String) : Exception(message)
 
+/**
+ * The backend wants the email address confirmed first (a link in a mail; the account only exists after that, or the
+ * sign-in of a still unconfirmed address). Not a failure: the login screen explains what to do.
+ */
+class EmailConfirmationRequiredException(message: String) : Exception(message)
+
+/** The text for an answer of the backend that asks for the confirmation, or null for every other answer. */
+internal fun emailConfirmationMessageRes(code: String?, emailSent: Boolean): Int? = when (code) {
+    "email_verification_required" -> R.string.auth_email_confirmation_sent
+    "email_not_verified" ->
+        if (emailSent) R.string.auth_email_not_verified_sent else R.string.auth_email_not_verified_waiting
+    else -> null
+}
+
 private class CloudBackendHttpException(
     val statusCode: Int,
     val responseBody: String
@@ -547,6 +561,10 @@ class AuthRepository @Inject constructor(
             Result.failure(Exception(message))
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            if (e is EmailConfirmationRequiredException) {
+                AppLogger.breadcrumb("Auth", "email_sign_in_needs_confirmation")
+                return Result.failure(e)
+            }
 
             val message = safeErrorMessage(e, context.getString(R.string.auth_signin_failed))
             AppLogger.breadcrumb("Auth", "email_sign_in_failed ${e::class.java.simpleName}", severity = "warning")
@@ -574,6 +592,10 @@ class AuthRepository @Inject constructor(
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            if (e is EmailConfirmationRequiredException) {
+                AppLogger.breadcrumb("Auth", "email_sign_up_needs_confirmation")
+                return Result.failure(e)
+            }
 
             val message = safeErrorMessage(e, context.getString(R.string.auth_signup_failed))
             AppLogger.recordException(
@@ -633,6 +655,8 @@ class AuthRepository @Inject constructor(
                 val body = response.body?.string().orEmpty()
                 val json = try { JSONObject(body) } catch (e: org.json.JSONException) { null }
                 if (!response.isSuccessful) {
+                    emailConfirmationMessageRes(json?.optString("code"), json?.optBoolean("email_sent", false) == true)
+                        ?.let { throw EmailConfirmationRequiredException(context.getString(it)) }
                     val message = if (
                         response.code == 401 &&
                         json?.optString("code") != "password_setup_required"

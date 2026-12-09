@@ -449,6 +449,15 @@ fun LoginScreen(
                 accentColor = accentColor,
                 onDismiss = viewModel::clearError,
             )
+        } else if (uiState.notice != null) {
+            // Asking to confirm the email address is not an error: accent border and its own title.
+            LoginTouchErrorDialog(
+                message = uiState.notice!!,
+                accentColor = accentColor,
+                onDismiss = viewModel::clearError,
+                title = stringResource(R.string.auth_email_confirmation_title),
+                borderColor = accentColor,
+            )
         }
     }
 }
@@ -458,6 +467,8 @@ private fun LoginTouchErrorDialog(
     message: String,
     accentColor: Color,
     onDismiss: () -> Unit,
+    title: String = stringResource(R.string.settings_cloud_signin_title),
+    borderColor: Color = ErrorRed,
 ) {
     Dialog(
         onDismissRequest = onDismiss,
@@ -473,7 +484,7 @@ private fun LoginTouchErrorDialog(
                 .widthIn(max = 520.dp)
                 .clip(RoundedCornerShape(20.dp))
                 .background(BackgroundCard.copy(alpha = 0.98f))
-                .border(1.dp, ErrorRed.copy(alpha = 0.72f), RoundedCornerShape(20.dp))
+                .border(1.dp, borderColor.copy(alpha = 0.72f), RoundedCornerShape(20.dp))
                 .padding(28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -485,7 +496,7 @@ private fun LoginTouchErrorDialog(
             )
             Spacer(modifier = Modifier.height(14.dp))
             Text(
-                text = stringResource(R.string.settings_cloud_signin_title),
+                text = title,
                 fontSize = 22.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = TextPrimary,

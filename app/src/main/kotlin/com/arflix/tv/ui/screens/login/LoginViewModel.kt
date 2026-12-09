@@ -7,6 +7,7 @@ import com.arflix.tv.R
 import com.arflix.tv.data.repository.AuthRepository
 import com.arflix.tv.data.repository.AuthState
 import com.arflix.tv.data.repository.CloudSyncRepository
+import com.arflix.tv.data.repository.EmailConfirmationRequiredException
 import com.arflix.tv.data.repository.StreamRepository
 import com.arflix.tv.util.AuthEmailValidator
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -21,6 +22,8 @@ import javax.inject.Inject
 data class LoginUiState(
     val isLoading: Boolean = false,
     val error: String? = null,
+    // Not an error: the backend asked to confirm the email address first (link in a mail).
+    val notice: String? = null,
     val authState: AuthState = AuthState.Loading,
     val loginReady: Boolean = false
 )
@@ -82,7 +85,8 @@ class LoginViewModel @Inject constructor(
             _uiState.update { state ->
                 state.copy(
                     isLoading = false,
-                    error = result.exceptionOrNull()?.message,
+                    error = result.exceptionOrNull()?.takeUnless { it is EmailConfirmationRequiredException }?.message,
+                    notice = (result.exceptionOrNull() as? EmailConfirmationRequiredException)?.message,
                     loginReady = result.isSuccess
                 )
             }
@@ -125,7 +129,8 @@ class LoginViewModel @Inject constructor(
             _uiState.update { state ->
                 state.copy(
                     isLoading = false,
-                    error = result.exceptionOrNull()?.message
+                    error = result.exceptionOrNull()?.takeUnless { it is EmailConfirmationRequiredException }?.message,
+                    notice = (result.exceptionOrNull() as? EmailConfirmationRequiredException)?.message
                 )
             }
         }
@@ -136,7 +141,7 @@ class LoginViewModel @Inject constructor(
     }
 
     fun clearError() {
-        _uiState.update { it.copy(error = null) }
+        _uiState.update { it.copy(error = null, notice = null) }
     }
 
 }

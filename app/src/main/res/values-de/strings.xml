@@ -1411,6 +1411,10 @@
     <string name="auth_invalid_credentials">Ungültige E-Mail-Adresse oder falsches Passwort.</string>
     <string name="auth_invalid_credentials_with_signup">E-Mail-Adresse oder Passwort ist falsch. Falls du noch kein Konto hast, erstelle bitte eines.</string>
     <string name="auth_verify_email">Bitte bestätige deine E-Mail-Adresse, um fortzufahren.</string>
+    <string name="auth_email_confirmation_title">E-Mail bestätigen</string>
+    <string name="auth_email_confirmation_sent">Wir haben dir einen Bestätigungslink per E-Mail geschickt. Öffne ihn und melde dich danach hier an. Schau auch im Spam-Ordner nach, falls du ihn nicht findest.</string>
+    <string name="auth_email_not_verified_sent">Bitte bestätige zuerst deine E-Mail-Adresse. Wir haben dir einen neuen Link geschickt.</string>
+    <string name="auth_email_not_verified_waiting">Bitte bestätige zuerst deine E-Mail-Adresse: Nutze den Link in der Mail, die wir dir geschickt haben (auch im Spam-Ordner nachsehen).</string>
     <string name="auth_signin_failed">Anmeldung fehlgeschlagen</string>
     <string name="auth_signup_failed">Registrierung fehlgeschlagen</string>
     <string name="auth_unable_create_account">Konto konnte nicht erstellt werden</string>
