@@ -290,14 +290,6 @@ private fun rememberTouchRailItems(
         }
         tree.countries.categories.forEach { add(TouchCategoryRailItem(it.id, liveCategoryLabel(it.label), it.count)) }
         tree.adult.categories.forEach { add(TouchCategoryRailItem(it.id, liveCategoryLabel(it.label), it.count)) }
-        tree.hidden.categories.filter { it.playlistGroupName != null }.forEach {
-            add(
-                TouchCategoryRailItem(
-                    "hidden:${it.id}", liveCategoryLabel(it.label), it.count,
-                    it.playlistId, it.playlistGroupName, hidden = true,
-                )
-            )
-        }
     }.distinctBy { it.id }.toMutableList()
 
     val selected = tree.byId(selectedId)

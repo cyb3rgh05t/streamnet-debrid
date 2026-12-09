@@ -53,6 +53,11 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 ## [Web 2.6.047] - 2026-12-09
 
 - Web-Player: **Registrierung mit E-Mail-Bestätigung.** Nach „Konto erstellen“ zeigt der Player, dass eine Bestätigungsmail unterwegs ist; bei der Anmeldung mit unbestätigter Adresse steht ein passender Hinweis statt einer Fehlermeldung (die Fehler-Toasts für diese Fälle entfallen). Gehört zu Backend 2.6.092.
+## [2.6.055] - 2026-12-09
+
+- Android, Live-TV (Touch): **Am Ende der Kategorie-Leiste stehen keine ausgeblendeten Kategorien mehr.** Die Leiste zeigt nur noch die sichtbaren; ausgeblendete Gruppen blendest du über die Einstellungen wieder ein.
+- Android, Live-TV (klassisches Layout, TV): **Die Kanalliste folgt dem D-Pad beim Halten der Taste flüssiger.** Die feste Pause von 16 ms vor jedem Fokuswechsel entfällt, und bei schnell aufeinanderfolgenden Tastendrücken läuft die Scroll-Animation nur 60 statt 110 ms, damit die Liste dem Fokus nicht hinterherhängt. Gebaut, auf einem Gerät nicht gemessen.
+
 ## [2.6.054] - 2026-12-09
 
 - Android, Cloud: **Registrierung mit E-Mail-Bestätigung.** Nach dem Erstellen eines Kontos bzw. bei der Anmeldung mit unbestätigter Adresse zeigt die App einen neutralen Hinweis (Akzentrand, Titel „E-Mail bestätigen“, EN/DE) statt eines Fehlers. Gehört zu Backend 2.6.092; mit älterem Server unverändert. Per Unit-Test geprüft (Zuordnung der Meldungen), gebaut, auf einem Gerät nicht ausprobiert.

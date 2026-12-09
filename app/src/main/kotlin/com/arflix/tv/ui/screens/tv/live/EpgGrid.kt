@@ -227,7 +227,13 @@ fun EpgGrid(
     }
 
     val scope = rememberCoroutineScope()
+    val lastRevealAtMs = remember { longArrayOf(0L) }
     suspend fun revealRow(rowIdx: Int) {
+        val now = android.os.SystemClock.uptimeMillis()
+        // A held D-pad key fires every ~30-60 ms and each step cancels the previous animation; a short
+        // tween keeps the list on the pace of the focus instead of lagging behind it.
+        val fastRepeat = now - lastRevealAtMs[0] < 140L
+        lastRevealAtMs[0] = now
         val layout = channelListState.layoutInfo
         val visible = layout.visibleItemsInfo
         val row = visible.firstOrNull { it.index == rowIdx }
@@ -257,7 +263,7 @@ fun EpgGrid(
             delta == null -> channelListState.scrollToItem(rowIdx)
             delta != 0f -> channelListState.animateScrollBy(
                 value = delta,
-                animationSpec = tween(durationMillis = 110, easing = FastOutSlowInEasing),
+                animationSpec = tween(durationMillis = if (fastRepeat) 60 else 110, easing = FastOutSlowInEasing),
             )
         }
     }
@@ -307,7 +313,6 @@ fun EpgGrid(
         focusJob?.cancel()
         focusJob = scope.launch {
             launch { revealRow(rowIdx) }
-            delay(16L)
             repeat(10) { attempt ->
                 val requester = channelFocusRequesters[channel.id] ?: when {
                     rowIdx == 0 -> firstChannelFocusRequester
