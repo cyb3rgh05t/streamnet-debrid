@@ -6,8 +6,8 @@
     <meta name="robots" content="noindex,nofollow,noarchive" />
     <title>StreamNet Admin</title>
     <link rel="icon" href="/assets/streamnet-icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/admin/admin.css?v=1.0.108" />
-    <script src="/admin/admin.js?v=1.0.108" defer></script>
+    <link rel="stylesheet" href="/admin/admin.css?v=1.0.109" />
+    <script src="/admin/admin.js?v=1.0.109" defer></script>
   </head>
   <body>
     <div id="page-loading"></div>
@@ -2439,7 +2439,7 @@
                 </svg>
                 E-Mails
               </h2>
-              <p class="dashboard-panel-description">Alles rund um die Mails des Servers: was aus ihnen wurde (Zustellung), der Resend-Zugang mit Absender und die Mail an Nutzer alter App-Versionen.</p>
+              <p class="dashboard-panel-description">Alles rund um die Mails des Servers: was aus ihnen wurde (Zustellung) und die Mail an Nutzer alter App-Versionen. Resend-Schlüssel und Absender stehen unter Einstellungen.</p>
             </div>
             <div class="dashboard-header-actions">
               <button id="mail-refresh" class="button secondary" type="button">
@@ -2456,7 +2456,8 @@
 
           <nav class="settings-tabs" aria-label="E-Mails">
             <button class="settings-tab" type="button" data-mail-tab-button="webhook" aria-pressed="true">Zustellung</button>
-            <button class="settings-tab" type="button" data-mail-tab-button="resend" aria-pressed="false">Absender &amp; Schlüssel</button>
++
+
             <button class="settings-tab" type="button" data-mail-tab-button="oldapps" aria-pressed="false">Mail an alte Apps</button>
           </nav>
           <section class="version-panel settings-panel" data-mail-tab="webhook" aria-labelledby="webhook-settings-title">
@@ -2492,31 +2493,6 @@
               </div>
               <p id="webhook-note" class="dashboard-note" data-keep role="status"></p>
             </div>
-          </section>
-
-          <section class="version-panel settings-panel" data-mail-tab="resend" aria-labelledby="mail-settings-title">
-            <div class="section-heading">
-              <div>
-                <p class="eyebrow">E-MAIL</p>
-                <h2 id="mail-settings-title">Resend: Schlüssel &amp; Absender</h2>
-              </div>
-              <span id="mail-status" class="count-badge settings-status" hidden></span>
-            </div>
-            <form id="mail-form" class="iptv-form settings-form" autocomplete="off">
-              <label>Resend-Schlüssel
-                <input id="mail-resend-key" type="password" autocomplete="new-password" spellcheck="false" />
-              </label>
-              <label>Absender
-                <input id="mail-from" type="text" autocomplete="off" spellcheck="false" />
-              </label>
-              <p id="mail-source" class="settings-source" role="status"></p>
-              <div class="maint-actions">
-                <button id="mail-save" class="button primary" type="submit">Speichern</button>
-                <button id="mail-test" class="button secondary" type="button">Schlüssel testen</button>
-                <button id="mail-clear" class="button secondary danger" type="button">Panel-Werte entfernen</button>
-              </div>
-              <p id="mail-form-note" class="dashboard-note" data-keep role="status"></p>
-            </form>
           </section>
 
           <section class="version-panel settings-panel" data-mail-tab="oldapps" aria-labelledby="oldmail-settings-title">
@@ -2594,6 +2570,31 @@
                 <button id="iptv-clear" class="button secondary danger" type="button">Zugang entfernen</button>
               </div>
               <p id="iptv-form-note" class="dashboard-note" data-keep role="status"></p>
+            </form>
+          </section>
+
+          <section class="version-panel settings-panel" data-settings-tab="connections" aria-labelledby="mail-settings-title">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">E-MAIL</p>
+                <h2 id="mail-settings-title">E-Mail-Versand (Resend)</h2>
+              </div>
+              <span id="mail-status" class="count-badge settings-status" hidden></span>
+            </div>
+            <form id="mail-form" class="iptv-form settings-form" autocomplete="off">
+              <label>Resend-Schlüssel
+                <input id="mail-resend-key" type="password" autocomplete="new-password" spellcheck="false" />
+              </label>
+              <label>Absender
+                <input id="mail-from" type="text" autocomplete="off" spellcheck="false" />
+              </label>
+              <p id="mail-source" class="settings-source" role="status"></p>
+              <div class="maint-actions">
+                <button id="mail-save" class="button primary" type="submit">Speichern</button>
+                <button id="mail-test" class="button secondary" type="button">Schlüssel testen</button>
+                <button id="mail-clear" class="button secondary danger" type="button">Panel-Werte entfernen</button>
+              </div>
+              <p id="mail-form-note" class="dashboard-note" data-keep role="status"></p>
             </form>
           </section>
 
@@ -2686,7 +2687,7 @@
             <div class="settings-links">
               <button class="settings-link" type="button" data-goto-view="mail">
                 <strong>E-Mails</strong>
-                <span>Resend-Schlüssel und Absender, Zustellberichte und die Mail an alte Apps.</span>
+                <span>Zustellberichte von Resend und die Mail an Nutzer alter App-Versionen.</span>
               </button>
               <button class="settings-link" type="button" data-goto-view="maintenance">
                 <strong>Automatische Wartung</strong>

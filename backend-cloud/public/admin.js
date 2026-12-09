@@ -6216,7 +6216,7 @@ byId("values-clear").addEventListener("click", async (event) => {
   if (confirmed) saveServerSettings(event.currentTarget, { clear: serverValueFields.map((field) => field.name) }, "Panel-Werte entfernt.");
 });
 const loadSettings = () => Promise.all([loadIptv(), loadServerSettings(), loadAppPolicy()]);
-const loadMail = () => Promise.all([loadServerSettings(), loadOutdatedMail(), loadWebhook()]);
+const loadMail = () => Promise.all([loadOutdatedMail(), loadWebhook()]);
 
 // Resend webhook: what became of the mails (delivered, bounced ...), created and removed at Resend with one click.
 const webhookEventLabels = {
@@ -6256,7 +6256,7 @@ function renderWebhook(view) {
   const note = view.missing
     ? "Die Migration 026_resend_webhook.sql ist noch nicht gelaufen (npm run migrate)."
     : !view.resendConfigured
-      ? "Zuerst den Resend-Schlüssel eintragen (Reiter „Absender & Schlüssel“). Er braucht volle Rechte, nicht nur „Senden“."
+      ? "Zuerst den Resend-Schlüssel eintragen (Einstellungen › Verbindungen › E-Mail-Versand). Er braucht volle Rechte, nicht nur „Senden“."
       : !view.configured
         ? view.endpointUsable ? "Noch kein Webhook: „Webhook anlegen“ richtet ihn bei Resend ein." : `Resend ruft nur https-Adressen auf, PUBLIC_BASE_URL ist aber „${view.endpoint.replace(/\/webhooks\/resend$/, "")}“.`
         : view.lastEventAt ? `Letzte Meldung: ${formatDate(view.lastEventAt)}.` : "Noch keine Meldung eingetroffen. Sie kommen, sobald eine Mail gesendet wurde.";
@@ -6512,7 +6512,7 @@ async function loadOutdatedMail() {
     if (token !== state.token) return;
     if (!byId("oldmail-subject").value) byId("oldmail-subject").value = defaults.subject;
     if (!byId("oldmail-text").value) byId("oldmail-text").value = defaults.text;
-    byId("oldmail-note").textContent = defaults.configured ? "" : "Der Mailversand ist nicht eingerichtet: Resend-Schlüssel und Absender stehen im Reiter „Absender & Schlüssel“.";
+    byId("oldmail-note").textContent = defaults.configured ? "" : "Der Mailversand ist nicht eingerichtet: Resend-Schlüssel und Absender stehen unter Einstellungen › Verbindungen › „E-Mail-Versand“.";
     await refreshOldMailRecipients();
   } catch (error) {
     if (token !== state.token) return;

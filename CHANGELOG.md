@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.095] - 2026-12-09
+
+- Backend, Admin-Panel: **Die Karte mit Resend-Schlüssel und Absender ist wieder unter Einstellungen** (Reiter „Verbindungen“, jetzt „E-Mail-Versand (Resend)“). Die Seite „E-Mails“ hat nur noch die Reiter „Zustellung“ und „Mail an alte Apps“ und verweist auf die Einstellungen. Es werden keine Daten gelöscht oder verändert, es ist keine Migration nötig.
+
 ## [Backend 2.6.094] - 2026-12-09
 
 - Backend, Admin-Panel: **Neue Seite „E-Mails“** in der Seitenleiste, zwischen „Wartung“ und „Einstellungen“. Alles rund um Mails ist dort an einem Ort, in drei Reitern: „Zustellung“ (Resend-Webhook, Zahlen der letzten 7 Tage, letzte Probleme), „Absender & Schlüssel“ (Resend-Schlüssel und Absender, vorher „Passwort-Mails“) und „Mail an alte Apps“. Die drei Karten sind aus den Einstellungen hierher umgezogen und funktionieren unverändert; die Einstellungen haben dafür den Reiter „E-Mail“ verloren und verlinken unter „Weitere Seiten“ auf die neue Seite. Die Seite hat oben einen „Aktualisieren“-Knopf und merkt sich den gewählten Reiter. Keine Migration nötig.## [Web 2.6.048] - 2026-12-09
