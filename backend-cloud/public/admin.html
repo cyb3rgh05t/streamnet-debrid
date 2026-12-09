@@ -6,8 +6,8 @@
     <meta name="robots" content="noindex,nofollow,noarchive" />
     <title>StreamNet Admin</title>
     <link rel="icon" href="/assets/streamnet-icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/admin/admin.css?v=1.0.101" />
-    <script src="/admin/admin.js?v=1.0.101" defer></script>
+    <link rel="stylesheet" href="/admin/admin.css?v=1.0.102" />
+    <script src="/admin/admin.js?v=1.0.102" defer></script>
   </head>
   <body>
     <div id="page-loading"></div>
@@ -129,12 +129,6 @@
               </svg>
               Version Stats
             </button>
-            <button class="nav-item" data-view="maintenance">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
-              </svg>
-              Wartung
-            </button>
             <button class="nav-item" data-view="global">
               <svg
                 width="16"
@@ -159,6 +153,12 @@
                 <path d="M8 20h8M12 16v4" />
               </svg>
               IPTV-Panel
+            </button>
+            <button class="nav-item" data-view="maintenance">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+              </svg>
+              Wartung
             </button>
             <button class="nav-item" data-view="settings">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -656,7 +656,15 @@
             </div>
           </header>
 
-          <section class="version-panel maintenance-panel" aria-labelledby="maintenance-state-title">
+          <nav class="settings-tabs" aria-label="Wartung">
+            <button class="settings-tab" type="button" data-maintenance-tab-button="state" aria-pressed="true">Zustand &amp; Automatik</button>
+            <button class="settings-tab" type="button" data-maintenance-tab-button="clean" aria-pressed="false">Aufräumen</button>
+            <button class="settings-tab" type="button" data-maintenance-tab-button="measure" aria-pressed="false">Messen</button>
+            <button class="settings-tab" type="button" data-maintenance-tab-button="tables" aria-pressed="false">Tabellen &amp; VACUUM</button>
+            <button class="settings-tab" type="button" data-maintenance-tab-button="runs" aria-pressed="false">Verlauf</button>
+          </nav>
+
+          <section class="version-panel maintenance-panel" data-maintenance-tab="state" aria-labelledby="maintenance-state-title">
             <div class="section-heading">
               <div>
                 <p class="eyebrow">DATENBANK</p>
@@ -671,7 +679,7 @@
             </div>
           </section>
 
-          <section class="version-panel maintenance-panel" aria-labelledby="maintenance-auto-title">
+          <section class="version-panel maintenance-panel" data-maintenance-tab="state" aria-labelledby="maintenance-auto-title">
             <div class="section-heading">
               <div>
                 <p class="eyebrow">AUTOMATIK</p>
@@ -684,7 +692,7 @@
             <p id="maintenance-auto-note" class="dashboard-note"></p>
           </section>
 
-          <section class="version-panel maintenance-panel" aria-labelledby="maintenance-steps-title">
+          <section class="version-panel maintenance-panel" data-maintenance-tab="clean" aria-labelledby="maintenance-steps-title">
             <div class="section-heading">
               <div>
                 <p class="eyebrow">AUFRÄUMEN</p>
@@ -700,7 +708,7 @@
             <div id="maintenance-results" class="maintenance-results" aria-live="polite"></div>
           </section>
 
-          <section class="version-panel maintenance-panel" aria-labelledby="maintenance-measure-title">
+          <section class="version-panel maintenance-panel" data-maintenance-tab="measure" aria-labelledby="maintenance-measure-title">
             <div class="section-heading">
               <div>
                 <p class="eyebrow">MESSEN</p>
@@ -716,7 +724,7 @@
             <div id="maintenance-measure-results" class="maintenance-results" aria-live="polite"></div>
           </section>
 
-          <section class="version-panel maintenance-panel" aria-labelledby="maintenance-tables-title">
+          <section class="version-panel maintenance-panel" data-maintenance-tab="tables" aria-labelledby="maintenance-tables-title">
             <div class="section-heading">
               <div>
                 <p class="eyebrow">TABELLEN</p>
@@ -758,7 +766,7 @@
             </p>
           </section>
 
-          <section class="version-panel maintenance-panel" aria-labelledby="maintenance-runs-title">
+          <section class="version-panel maintenance-panel" data-maintenance-tab="runs" aria-labelledby="maintenance-runs-title">
             <div class="section-heading">
               <div>
                 <p class="eyebrow">VERLAUF</p>
@@ -1096,7 +1104,7 @@
                 <h3 class="rc-heading">Zusätzliche Home-Kataloge für alle</h3>
                 <p class="rc-hint">
                   Eine MDBList- oder Trakt-Liste, die als Reihe auf der Startseite aller Geräte erscheint (auch bei
-                  Neuinstallationen). Trakt-Reihen zeigen erst Android ab 2.6.035 und der Web-Player ab 1.0.101; ältere
+                  Neuinstallationen). Trakt-Reihen zeigen erst Android ab 2.6.035 und der Web-Player ab 1.0.102; ältere
                   Versionen ignorieren sie.
                 </p>
                 <div id="rc-newrows" class="rc-source-rows"></div>
@@ -1216,7 +1224,7 @@
 
                 <h3 class="rc-heading">Bei bestehenden Accounts: was die Aktionen tun</h3>
                 <ul>
-                  <li><strong>Neue Home-Kataloge</strong> – legst du oben unter „Zusätzliche Home-Kataloge für alle“ an (MDBList- oder Trakt-Liste, gilt auch für Neuinstallationen). Trakt-Reihen zeigen nur Apps ab Android 2.6.035 und der Web-Player ab 1.0.101; ältere Versionen ignorieren sie.</li>
+                  <li><strong>Neue Home-Kataloge</strong> – legst du oben unter „Zusätzliche Home-Kataloge für alle“ an (MDBList- oder Trakt-Liste, gilt auch für Neuinstallationen). Trakt-Reihen zeigen nur Apps ab Android 2.6.035 und der Web-Player ab 1.0.102; ältere Versionen ignorieren sie.</li>
                   <li><strong>Katalog umbenennen</strong> – wirkt auf die App-Kataloge in den gespeicherten Accounts. Ein- und Ausblenden einer Reihe geht oben mit dem Schalter und gilt für alle Geräte.</li>
                   <li><strong>Alte Austausche zurücksetzen</strong> – entfernt Listen-Austausche, die früher pro Account gespeichert wurden, damit wieder die zentralen Werte gelten.</li>
                   <li><strong>Veraltetes bereinigen</strong> – entfernt Netzwerk-, Studio- und Featured-Collections, die die aktuelle App nicht mehr ausliefert.</li>
