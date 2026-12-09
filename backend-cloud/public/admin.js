@@ -6250,6 +6250,7 @@ function setupTabs(name, storageKey) {
 setupTabs("settings", "streamnet.admin.settingsTab.v1");
 setupTabs("iptv", "streamnet.admin.iptvTab.v1");
 setupTabs("maintenance", "streamnet.admin.maintenanceTab.v1");
+setupTabs("versions", "streamnet.admin.versionsTab.v1");
 
 // Minimum Android version: an app below it can no longer sign in or refresh its session and sees the text below.
 // Only apps that identify themselves (from 2.6.052 on) can be recognised; older ones are reached by the mail below.

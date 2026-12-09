@@ -19,6 +19,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 ## [2.6.049] - 2026-12-08
 
 - Android, Cloud: **Die Änderung aus 2.6.048 griff nicht, jetzt greift sie.** Der Dump vom 08.12. zeigt, dass Geräte mit 2.6.048 (z. B. ein Handy) nach jedem Wiedergabe-Push eine Sekunde später einen zweiten Upload derselben Größe schicken, den der Server mit „unverändert“ beantwortet. Grund: Der Server speichert den Snapshot normalisiert (er wirft z. B. die doppelte `catalogs`-Liste weg, gespeichert ca. 118 KB, hochgeladen ca. 220 KB), der Vergleich „Cloud-Stand = unser Stand“ konnte deshalb nie zutreffen. Jetzt überspringt die App den Upload auch dann, wenn die Cloud noch genau auf der Revision steht, die unser letzter Upload erzeugt hat, und der Inhalt derselbe ist. Hat ein anderes Gerät etwas geändert (neue Revision), oder ist der letzte Upload fehlgeschlagen, wird weiter hochgeladen; „Cloud-Sync erzwingen“ lädt immer hoch. Gebaut und per Unit-Test geprüft; auf einem Gerät nicht ausprobiert.
+## [Backend 2.6.089] - 2026-12-09
+
+- Backend, Admin-Panel: **Version Stats hat Reiter und die Karten der Einstellungen-Seite (Akzentrand).** Die Reiter: „Apps“ und „Web-Player“. Der zuletzt gewählte Reiter wird gemerkt. Sync Stats behält sein bisheriges Layout (eine Karte mit Kennzahlen und Tabelle).
+- Backend, Admin-Panel: **„Sync Stats“ und „Version Stats“ stehen in der Seitenleiste jetzt direkt unter „Remote Config“** (vorher direkt unter „Accounts“). Keine Migration nötig.
 ## [Backend 2.6.088] - 2026-12-09
 
 - Backend, Admin-Panel: **Die Wartungsseite ist übersichtlicher und passt zur Einstellungen-Seite.** Statt sechs langer Karten untereinander gibt es fünf Reiter: „Zustand & Automatik“ (Zustand und Backup, Automatische Wartung), „Aufräumen“, „Messen“, „Tabellen & VACUUM“ und „Verlauf“. Der zuletzt gewählte Reiter wird gemerkt. Die Karten haben den Akzentrand der Einstellungen-Seite.
