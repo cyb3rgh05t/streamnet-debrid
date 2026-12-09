@@ -576,6 +576,8 @@ Expected first response: `{"payload":null,"revision":0,...}`. Do not import Supa
 
 ## Account Registration Test
 
+When a Resend key is configured (panel value or `RESEND_API_KEY`) and migration `025_pending_signups.sql` has run, a sign-up creates no account: it stores a `pending_signups` row (email, password hash, token hash) and mails a confirmation link (`GET /verify-email?token=`, valid 72 hours, single-use). The endpoint answers `403` with `code: "email_verification_required"`; signing in with the right password before confirming answers `403` `email_not_verified` (a new link is sent at most once per minute). Maintenance removes unconfirmed rows with the expired-code step (about four days after sign-up). Without a Resend key or before the migration, accounts are created immediately as described below. All mails share one HTML layout (`src/mail-layout.js`, templates in `src/mail-templates.js`) with a plain-text part.
+
 `POST /cloud-auth-email` now creates a new self-hosted account and returns a session immediately. The isolated Android test build can use its normal Sign Up action for this endpoint. It rejects malformed addresses, `.local`/`.test` domains, short passwords, duplicate accounts, and repeated registration attempts for the same email within five minutes.
 
 ## TV Pairing Test

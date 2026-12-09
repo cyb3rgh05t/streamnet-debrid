@@ -5,6 +5,7 @@ const routeActions = new Map([
   ["DELETE /watch-history", "Watch history removed"],
   ["POST /auth-login", "Account sign-in"],
   ["POST /cloud-auth-email", "Account created"],
+  ["GET /verify-email", "Email confirmation opened"],
   ["POST /auth-refresh", "Session refreshed"],
   ["POST /app-usage-event", "App usage recorded"],
   ["POST /account-sync-pull", "Cloud snapshot loaded"],

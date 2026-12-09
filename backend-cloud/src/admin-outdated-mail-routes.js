@@ -1,8 +1,9 @@
 // Admin routes for the mail to accounts with an old app (Einstellungen). Every send is logged without addresses.
 import crypto from "node:crypto";
 import {
-  defaultSubject, defaultText, mailFooter, maxRecipients, outdatedRecipients, sendMessages, summarize, validateMailInput,
+  defaultSubject, defaultText, mailReason, maxRecipients, outdatedRecipients, sendMessages, summarize, validateMailInput,
 } from "./outdated-mail.js";
+import { outdatedAppMail } from "./mail-templates.js";
 
 const cooldownMs = 60_000;
 const testAddress = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]{2,}$/;
@@ -52,7 +53,7 @@ export function registerOutdatedMailRoutes(app, { pool, authenticateAdmin, runti
     if (!settings) return reply.code(400).send(notConfigured);
     const result = await sendMessages({
       fetchImpl, apiKey: settings.apiKey, from: settings.from, log: app.log,
-      messages: [{ to, subject: `[Test] ${input.subject}`, text: input.text + mailFooter(input.version) }],
+      messages: [{ to, ...outdatedAppMail({ subject: `[Test] ${input.subject}`, body: input.text, reason: mailReason(input.version) }) }],
     });
     await audit(admin, request, "catalog_outdated_mail_test", { version: input.version, sent: result.sent, failed: result.failed });
     if (result.failed) return reply.code(502).send({ error: "Die Testmail konnte nicht gesendet werden (Resend hat sie abgelehnt)." });
@@ -74,10 +75,10 @@ export function registerOutdatedMailRoutes(app, { pool, authenticateAdmin, runti
       return reply.code(409).send({ error: `Die Empfängerzahl hat sich geändert (jetzt ${recipients.length}). Bitte die Vorschau prüfen und erneut senden.`, accounts: recipients.length });
     }
     lastSendAt = now();
-    const text = input.text + mailFooter(input.version);
+    const mail = outdatedAppMail({ subject: input.subject, body: input.text, reason: mailReason(input.version) });
     const result = await sendMessages({
       fetchImpl, apiKey: settings.apiKey, from: settings.from, log: app.log,
-      messages: recipients.map((recipient) => ({ to: recipient.email, subject: input.subject, text })),
+      messages: recipients.map((recipient) => ({ to: recipient.email, ...mail })),
     });
     await audit(admin, request, "catalog_outdated_mail_send", { version: input.version, recipients: recipients.length, sent: result.sent, failed: result.failed });
     return { total: recipients.length, sent: result.sent, failed: result.failed };

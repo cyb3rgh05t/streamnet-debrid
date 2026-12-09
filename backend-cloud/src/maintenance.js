@@ -34,7 +34,7 @@ export const automaticSteps = [
     key: "pairing",
     label: "Abgelaufene Einmal-Codes",
     description:
-      "TV-Kopplungscodes (10 Minuten gültig), Discord-Logins und Passwort-Reset-Tokens, die seit mehr als einem Tag abgelaufen sind. Das ist nicht die Anmeldung eines Fernsehers: die steht bei den Logins und bleibt unberührt.",
+      "TV-Kopplungscodes (10 Minuten gültig), Discord-Logins, Passwort-Reset-Tokens und nie bestätigte Registrierungen, die seit mehr als einem Tag abgelaufen sind. Das ist nicht die Anmeldung eines Fernsehers: die steht bei den Logins und bleibt unberührt.",
     param: null,
     paramLabel: null,
     defaultOn: true,
@@ -167,6 +167,8 @@ function batchedTasks(steps) {
       { key: "tvPairings", table: "tv_device_auth_sessions", condition: expiredPairingCondition, params: [] },
       { key: "discordLogins", table: "discord_auth_sessions", condition: expiredPairingCondition, params: [] },
       { key: "passwordResets", table: "password_reset_tokens", condition: expiredPairingCondition, params: [] },
+      // Sign-ups whose confirmation link nobody opened. The table exists from migration 025 on.
+      { key: "pendingSignups", table: "pending_signups", condition: expiredPairingCondition, params: [], optional: true },
     );
   }
   return tasks;
@@ -193,10 +195,15 @@ async function removeBatched(pool, steps, removed, { batchSize, maxBatches }) {
     if (!locked) return { skipped: true };
     for (const task of tasks) {
       removed[task.key] = 0;
-      for (let batch = 0; batch < maxBatches; batch += 1) {
-        const result = await client.query(batchSql(task), [...task.params, batchSize]);
-        removed[task.key] += result.rowCount;
-        if (result.rowCount < batchSize) break;
+      try {
+        for (let batch = 0; batch < maxBatches; batch += 1) {
+          const result = await client.query(batchSql(task), [...task.params, batchSize]);
+          removed[task.key] += result.rowCount;
+          if (result.rowCount < batchSize) break;
+        }
+      } catch (error) {
+        // A table of a newer migration that has not run yet: nothing to clean, the rest goes on.
+        if (!(task.optional && error?.code === "42P01")) throw error;
       }
     }
     return { skipped: false };

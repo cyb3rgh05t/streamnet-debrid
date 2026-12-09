@@ -5263,6 +5263,7 @@ const maintenanceAutomaticLabels = {
   tvPairings: "TV-Kopplungscodes",
   discordLogins: "Discord-Logins",
   passwordResets: "Passwort-Reset-Tokens",
+  pendingSignups: "unbestätigte Registrierungen",
   devices: "stille Geräte",
   supersededDevices: "ersetzte Geräte",
   events: "App-Start-Ereignisse",

@@ -31,6 +31,15 @@ import { readAppSettingDefaults } from "./app-setting-defaults.js";
 import { registerPresenceRoutes } from "./presence.js";
 import { buildAccountSyncEvent, normalizeSourceDeviceId, syncEventKinds } from "./sync-events.js";
 import { readMaintenanceSettings, startMaintenance } from "./maintenance.js";
+import { passwordResetMail, verificationMail } from "./mail-templates.js";
+import {
+  confirmationHours,
+  deletePendingSignup,
+  findPendingSignup,
+  registerConfirmationRoute,
+  renewPendingSignup,
+  savePendingSignup,
+} from "./pending-signups.js";
 
 const { Pool } = pg;
 const pool = new Pool({ connectionString: config.databaseUrl });
@@ -103,6 +112,7 @@ registerAdminRoutes(app, {
   tmdbLookup: () => runtimeSettings.tmdbLookup(),
 });
 registerPresenceRoutes(app, { pool, authenticatedAccount });
+registerConfirmationRoute(app, { pool, hashToken });
 
 function randomCode(length) {
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -172,71 +182,112 @@ async function issueSession(account, request, defaults = {}) {
   };
 }
 
-function escapeHtml(value) {
-  return String(value)
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
+async function sendResendMail(settings, { to, subject, text, html }, what) {
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${settings.resendApiKey.value}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ from: settings.emailFrom.value, to: [to], subject, text, html }),
+  });
+  if (!response.ok) {
+    const body = await response.text().catch(() => "");
+    const error = new Error(`Resend rejected ${what} mail (${response.status})`);
+    error.providerResponse = body.slice(0, 500);
+    error.statusCode = 502;
+    throw error;
+  }
 }
 
 async function sendPasswordResetEmail(account, token) {
   // The panel value wins over the .env variable.
-  const { resendApiKey, emailFrom, passwordResetTtlMinutes } = await runtimeSettings.get();
-  const resetMinutes = passwordResetTtlMinutes.value;
-  if (!resendApiKey.value) {
+  const settings = await runtimeSettings.get();
+  if (!settings.resendApiKey.value) {
     const error = new Error("Password reset mail delivery is not configured");
     error.statusCode = 503;
     throw error;
   }
   const resetUrl = `${config.publicBaseUrl}/?mode=recovery&token=${encodeURIComponent(token)}`;
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${resendApiKey.value}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      from: emailFrom.value,
-      to: [account.email],
-      subject: "StreamNet Cloud password reset",
-      text: `StreamNet Cloud password reset / Passwort zurücksetzen
+  const mail = passwordResetMail({ resetUrl, minutes: settings.passwordResetTtlMinutes.value });
+  await sendResendMail(settings, { to: account.email, ...mail }, "password reset");
+}
 
-English:
-Reset your StreamNet Cloud password:
-${resetUrl}
-This link is valid for ${resetMinutes} minutes and can be used once.
-If you did not request this, you can ignore this email.
+async function sendVerificationEmail(settings, email, token) {
+  const verifyUrl = `${config.publicBaseUrl}/verify-email?token=${encodeURIComponent(token)}`;
+  await sendResendMail(settings, { to: email, ...verificationMail({ verifyUrl, hours: confirmationHours }) }, "confirmation");
+}
 
-Deutsch:
-Setze dein StreamNet-Cloud-Passwort zurück:
-${resetUrl}
-Dieser Link ist ${resetMinutes} Minuten gültig und kann nur einmal verwendet werden.
-Wenn du dies nicht angefordert hast, kannst du diese E-Mail ignorieren.`,
-      html: `<!doctype html><html><body style="font-family:Arial,sans-serif;color:#222;line-height:1.5">
-        <h2>Reset your StreamNet Cloud password</h2>
-        <p>This link is valid for ${resetMinutes} minutes and can be used once.</p>
-        <p><a href="${resetUrl}" style="display:inline-block;background:#e5a209;color:#18120a;padding:12px 18px;text-decoration:none;border-radius:6px">Choose a new password</a></p>
-        <p>If you did not request this, you can ignore this email.</p>
-        <hr style="border:0;border-top:1px solid #ddd;margin:28px 0">
-        <h2>StreamNet-Cloud-Passwort zurücksetzen</h2>
-        <p>Dieser Link ist ${resetMinutes} Minuten gültig und kann nur einmal verwendet werden.</p>
-        <p><a href="${resetUrl}" style="display:inline-block;background:#e5a209;color:#18120a;padding:12px 18px;text-decoration:none;border-radius:6px">Neues Passwort wählen</a></p>
-        <p>Wenn du dies nicht angefordert hast, kannst du diese E-Mail ignorieren.</p>
-        <p style="color:#666;font-size:12px">${escapeHtml(resetUrl)}</p>
-      </body></html>`,
-    }),
-  });
-  if (!response.ok) {
-    const body = await response.text().catch(() => "");
-    const error = new Error(
-      `Resend rejected password reset mail (${response.status})`,
+// What the apps and the web player get when a sign-up (or a sign-in of an address that is still waiting for its
+// link) needs the confirmation first. Old apps show `error` as it is, newer ones react to `code`.
+const confirmationRequired = (emailSent, resent = false) => ({
+  code: resent ? "email_not_verified" : "email_verification_required",
+  email_sent: emailSent,
+  error: resent
+    ? emailSent
+      ? "Please confirm your email address first. We sent you a new link. / Bitte bestätige zuerst deine E-Mail-Adresse. Wir haben dir einen neuen Link geschickt."
+      : "Please confirm your email address first: use the link in the email we sent you (check the spam folder). / Bitte bestätige zuerst deine E-Mail-Adresse: Nutze den Link in der Mail, die wir dir geschickt haben (auch im Spam-Ordner nachsehen)."
+    : "Almost done! We sent a confirmation link to your email address. Open it, then sign in. / Fast geschafft! Wir haben dir einen Bestätigungslink per E-Mail geschickt. Öffne ihn und melde dich danach an.",
+});
+
+/**
+ * Creates an account from a sign-up. With mail delivery set up the account only comes into being when the link in the
+ * confirmation mail is opened ("pending"); without it (or before migration 025) it is created right away.
+ * Returns { kind: "exists" | "pending" | "created", account? }.
+ */
+async function signUpAccount(email, password) {
+  const passwordHash = await hashScryptPassword(password);
+  const settings = await runtimeSettings.get();
+  if (settings.resendApiKey.value) {
+    const existing = await pool.query("select 1 from accounts where email_normalized = $1", [email]);
+    if (existing.rowCount) return { kind: "exists" };
+    const token = newRefreshToken();
+    const tokenHash = hashToken(token);
+    if (await savePendingSignup(pool, { email, emailNormalized: email, passwordHash, tokenHash })) {
+      try {
+        await sendVerificationEmail(settings, email, token);
+      } catch (error) {
+        await deletePendingSignup(pool, tokenHash);
+        throw error;
+      }
+      return { kind: "pending" };
+    }
+  }
+  try {
+    const result = await pool.query(
+      `insert into accounts (email, email_normalized, password_hash, password_hash_scheme)
+       values ($1, $2, $3, 'scrypt_v1')
+       returning id, email, email_normalized`,
+      [email, email, passwordHash],
     );
-    error.providerResponse = body.slice(0, 500);
-    error.statusCode = 502;
+    return { kind: "created", account: result.rows[0] };
+  } catch (error) {
+    if (error?.code === "23505") return { kind: "exists" };
     throw error;
   }
+}
+
+/**
+ * A sign-in with an address that has no account yet but a pending sign-up: with the right password the user gets a
+ * new link (at most once a minute) and the answer says so. Null for everything else (then it is just a failed login).
+ */
+async function pendingSignInResponse(email, password) {
+  const pending = await findPendingSignup(pool, email);
+  if (!pending || !(await verifyScryptPassword(password, pending.password_hash))) return null;
+  const settings = await runtimeSettings.get();
+  let sent = false;
+  if (settings.resendApiKey.value) {
+    const token = newRefreshToken();
+    if (await renewPendingSignup(pool, pending.id, hashToken(token))) {
+      try {
+        await sendVerificationEmail(settings, pending.email, token);
+        sent = true;
+      } catch (error) {
+        app.log.warn({ err: error?.message }, "Confirmation mail could not be sent again");
+      }
+    }
+  }
+  return confirmationRequired(sent, true);
 }
 
 const sseClientsByAccount = new Map();
@@ -693,6 +744,10 @@ app.post("/auth-login", async (request, reply) => {
     [email],
   );
   const account = result.rows[0];
+  if (!account) {
+    const waiting = await pendingSignInResponse(email, password);
+    if (waiting) return reply.code(403).send(waiting);
+  }
   if (
     !account?.password_hash ||
     !account.password_hash.startsWith("scrypt:") ||
@@ -819,22 +874,16 @@ app.post("/cloud-auth-email", async (request, reply) => {
       .send({ error: "Please wait before creating this account again" });
   }
   signupAttemptsByEmail.set(email, now);
-  try {
-    const result = await pool.query(
-      `insert into accounts (email, email_normalized, password_hash, password_hash_scheme)
-       values ($1, $2, $3, 'scrypt_v1')
-       returning id, email, email_normalized`,
-      [email, email, await hashScryptPassword(password)],
-    );
-    return issueSession(result.rows[0], request, { clientType: "web" });
-  } catch (error) {
-    if (error?.code === "23505") {
-      return reply
-        .code(409)
-        .send({ error: "Account already exists. Sign in instead." });
-    }
-    throw error;
+  const signUp = await signUpAccount(email, password);
+  if (signUp.kind === "exists") {
+    return reply
+      .code(409)
+      .send({ error: "Account already exists. Sign in instead." });
   }
+  if (signUp.kind === "pending") {
+    return reply.code(403).send(confirmationRequired(true));
+  }
+  return issueSession(signUp.account, request, { clientType: "web" });
 });
 
 app.post("/auth-refresh", async (request, reply) => {
@@ -1109,26 +1158,25 @@ async function completeTvAuth(request, reply) {
       return reply
         .code(400)
         .send({ error: "Password must be at least 6 characters" });
-    try {
-      const created = await pool.query(
-        `insert into accounts (email, email_normalized, password_hash, password_hash_scheme)
-         values ($1, $2, $3, 'scrypt_v1') returning id, email, email_normalized`,
-        [email, email, await hashScryptPassword(password)],
-      );
-      account = created.rows[0];
-    } catch (error) {
-      if (error?.code === "23505")
-        return reply
-          .code(409)
-          .send({ error: "Account already exists. Sign in instead." });
-      throw error;
-    }
+    const signUp = await signUpAccount(email, password);
+    if (signUp.kind === "exists")
+      return reply
+        .code(409)
+        .send({ error: "Account already exists. Sign in instead." });
+    // The code stays open; once the link is confirmed the user signs in with it (it is valid for ten minutes).
+    if (signUp.kind === "pending")
+      return reply.code(403).send(confirmationRequired(true));
+    account = signUp.account;
   } else {
     const existing = await pool.query(
       "select id, email, email_normalized, password_hash, password_hash_scheme from accounts where email_normalized = $1",
       [email],
     );
     account = existing.rows[0];
+    if (!account) {
+      const waiting = await pendingSignInResponse(email, password);
+      if (waiting) return reply.code(403).send(waiting);
+    }
     if (
       !account?.password_hash ||
       !account.password_hash.startsWith("scrypt:") ||

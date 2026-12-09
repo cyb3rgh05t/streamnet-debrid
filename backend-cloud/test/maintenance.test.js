@@ -35,11 +35,11 @@ function mockPool({ lock = true, rowsPerStatement = [0], failOn = null } = {}) {
 
 const deletes = (statements) => statements.filter(({ sql }) => sql.trimStart().startsWith("delete from"));
 
-test("maintenance deletes from exactly four tables and repeats the guard on the delete itself", async () => {
+test("maintenance deletes from exactly five tables and repeats the guard on the delete itself", async () => {
   const { pool, statements } = mockPool();
   await runMaintenance(pool, null);
   const tables = deletes(statements).map(({ sql }) => /^delete from (\w+)/.exec(sql.trimStart())[1]);
-  assert.deepEqual(tables, ["account_sessions", "tv_device_auth_sessions", "discord_auth_sessions", "password_reset_tokens"]);
+  assert.deepEqual(tables, ["account_sessions", "tv_device_auth_sessions", "discord_auth_sessions", "password_reset_tokens", "pending_signups"]);
   for (const { sql } of deletes(statements)) {
     // The condition appears in the inner select and again on the delete, so a row that changed in between survives.
     assert.equal(sql.split(sql.includes("revoked_at") ? "expires_at <= now()" : "interval '1 day'").length, 3);
@@ -52,13 +52,13 @@ test("maintenance deletes from exactly four tables and repeats the guard on the 
 test("a table with many dead rows is emptied in batches, up to a cap per run", async (t) => {
   const batches = mockPool({ rowsPerStatement: [10, 10, 4] });
   const result = await runMaintenance(batches.pool, null, { batchSize: 10 });
-  assert.equal(deletes(batches.statements).length, 3 + 3);
+  assert.equal(deletes(batches.statements).length, 3 + 4);
   assert.equal(result.removed.logins, 24);
 
   const capped = mockPool({ rowsPerStatement: [10] });
   const cappedResult = await runMaintenance(capped.pool, null, { batchSize: 10, maxBatches: 3 });
   assert.equal(cappedResult.removed.logins, 30);
-  assert.equal(deletes(capped.statements).length, 3 * 4);
+  assert.equal(deletes(capped.statements).length, 3 * 5);
   t.diagnostic("the cap keeps one run short; the next scheduled run carries on");
 });
 
@@ -99,7 +99,7 @@ test("scheduling: switched off does nothing, otherwise a first run and a repeat,
   t.mock.timers.tick(1);
   await new Promise((resolve) => setImmediate(resolve));
   const afterFirst = deletes(on.statements).length;
-  assert.equal(afterFirst, 4);
+  assert.equal(afterFirst, 5);
   stop();
   t.mock.timers.tick(20_000);
   await new Promise((resolve) => setImmediate(resolve));
@@ -120,12 +120,12 @@ test("the switch can be turned on and off while the timers keep running", async 
   assert.ok(getMaintenanceStatus().nextRunAt);
   t.mock.timers.tick(5000);
   await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(deletes(mock.statements).length, 4);
+  assert.equal(deletes(mock.statements).length, 5);
 
   setMaintenanceEnabled(false);
   t.mock.timers.tick(5000);
   await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(deletes(mock.statements).length, 4);
+  assert.equal(deletes(mock.statements).length, 5);
   stop();
 });
 
@@ -164,7 +164,7 @@ test("the automatic run only does the kinds that are switched on", async () => {
   const withPairing = mockPool();
   setAutomaticSteps({ pairing: { on: true } });
   await runMaintenance(withPairing.pool, null);
-  assert.equal(deletes(withPairing.statements).length, 4);
+  assert.equal(deletes(withPairing.statements).length, 5);
   setAutomaticSteps({ sessions: { on: true, days: 7 } });
 });
 
@@ -200,6 +200,7 @@ test("against a real database only dead rows go and everything else stays", { sk
   )).rows[0].id;
   t.after(async () => {
     await pool.query("delete from accounts where id = $1", [accountId]);
+    await pool.query("delete from pending_signups where token_hash like $1", [`mt-${tag}-%`]);
     await pool.query("delete from tv_device_auth_sessions where device_code like $1", [`mt-${tag}-%`]);
     await pool.query("delete from discord_auth_sessions where device_code like $1", [`mt-${tag}-%`]);
     await pool.end();
@@ -252,6 +253,15 @@ test("against a real database only dead rows go and everything else stays", { sk
   await addReset("resetExpiredUsed", true, -2);
   await addReset("resetOpenUnused", false, 0.5);
   await addReset("resetOpenUsed", true, 0.5);
+  const addSignup = (name, expiresDays) =>
+    pool.query(
+      `insert into pending_signups (email, email_normalized, password_hash, token_hash, expires_at)
+       values ($1, $1, 'scrypt:x', $2, ${day(expiresDays)})`,
+      [`mt-${tag}-${name}@example.com`, `mt-${tag}-${name}`],
+    );
+  await addSignup("signupExpiredTwoDaysAgo", -2);
+  await addSignup("signupExpiredHalfADayAgo", -0.5);
+  await addSignup("signupOpen", 0.5);
   // Things the maintenance must never touch, however old they are.
   await pool.query(
     `insert into device_presence (account_id, install_id, platform, device_type, last_seen)
@@ -282,6 +292,8 @@ test("against a real database only dead rows go and everything else stays", { sk
     const left = await remaining(table, "device_code");
     assert.deepEqual([...left].sort(), ["expiredHalfADayAgo", "stillOpen"], table);
   }
+  const signupsLeft = await remaining("pending_signups", "token_hash");
+  assert.deepEqual([...signupsLeft].sort(), ["signupExpiredHalfADayAgo", "signupOpen"]);
   const resetsLeft = await remaining("password_reset_tokens", "token_hash");
   assert.deepEqual([...resetsLeft].sort(), ["resetOpenUnused", "resetOpenUsed"]);
 
@@ -295,5 +307,5 @@ test("against a real database only dead rows go and everything else stays", { sk
   assert.deepEqual(untouched.rows[0], { presence: 1, events: 1, revision: 3, accounts: 1 });
 
   const again = await runMaintenance(pool, null);
-  assert.deepEqual(again.removed, { logins: 0, tvPairings: 0, discordLogins: 0, passwordResets: 0 });
+  assert.deepEqual(again.removed, { logins: 0, tvPairings: 0, discordLogins: 0, passwordResets: 0, pendingSignups: 0 });
 });

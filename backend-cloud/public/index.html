@@ -1047,7 +1047,9 @@
                       stroke-linejoin="round"
                     >
                       <polyline points="3 6 5 6 21 6"></polyline>
-                      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                      <path
+                        d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"
+                      ></path>
                       <path d="M10 11v6"></path>
                       <path d="M14 11v6"></path>
                       <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
@@ -1057,7 +1059,9 @@
                     <b data-i18n="auth.deleteAccount"></b>
                     <small data-i18n="auth.deleteHint"></small>
                   </span>
-                  <span class="delete-chevron" aria-hidden="true">&rsaquo;</span>
+                  <span class="delete-chevron" aria-hidden="true"
+                    >&rsaquo;</span
+                  >
                 </a>
               </div>
             </section>
@@ -1108,7 +1112,7 @@
                   alt="StreamNet Live TV"
                 />
                 <img
-                  src="https://raw.githubusercontent.com/cyb3rgh05t/streamnet-debrid/main/screenshots/mobile/mobile-profiles.png"
+                  src="https://raw.githubusercontent.com/cyb3rgh05t/streamnet-debrid/main/screenshots/mobile/mobile-profiles.jpg"
                   alt="StreamNet Profile"
                 />
               </div>
@@ -1286,6 +1290,8 @@
             createdRedirecting: "Account created. Redirecting...",
             createdCheckEmail:
               "Account created. Check your email, then sign in.",
+            confirmEmail:
+              "Check your email and confirm your address, then sign in.",
             sendingReset: "Sending new password email...",
             resetSent:
               "New password email sent to {email}. Check your inbox and spam folder.",
@@ -1302,6 +1308,11 @@
             tvPairedTitle: "TV paired successfully",
             tvPairedMessage: "The TV will connect in a few seconds.",
             tvPairingErrorTitle: "TV pairing failed",
+            confirmEmailTitle: "Confirm your email address",
+            confirmEmailMessage:
+              "We sent you a confirmation link. Open it, then come back here and sign in.",
+            confirmEmailPairingMessage:
+              "We sent you a confirmation link. Open it, then sign in here with the same code to pair your TV.",
             webPlayerLink: "Open web player",
             androidAppLink: "Download Android app",
             redirectingIn: "Opening web player in {seconds}s...",
@@ -1337,6 +1348,10 @@
               "This password link is no longer valid. Request a new reset email.",
             invalidCredentials: "Invalid email or password.",
             accountExists: "Account already exists. Sign in instead.",
+            emailNotVerified:
+              "Please confirm your email address first. We sent you a new link.",
+            emailNotVerifiedWaiting:
+              "Please confirm your email address first: use the link in the email we sent you (check your spam folder).",
             accountCooldown: "Please wait before creating this account again.",
             invalidOrExpiredCode: "The code is invalid or has expired.",
             invalidOrExpiredPairing:
@@ -1436,6 +1451,8 @@
             createdRedirecting: "Konto erstellt. Weiterleitung...",
             createdCheckEmail:
               "Konto erstellt. Pruefe deine E-Mail und melde dich dann an.",
+            confirmEmail:
+              "Pruefe deine E-Mail und bestaetige deine Adresse, melde dich dann an.",
             sendingReset: "E-Mail fuer neues Passwort wird gesendet...",
             resetSent:
               "E-Mail fuer neues Passwort an {email} gesendet. Bitte pruefe Posteingang und Spam.",
@@ -1456,6 +1473,11 @@
             tvPairedMessage:
               "Das TV-Geraet verbindet sich in wenigen Sekunden.",
             tvPairingErrorTitle: "TV-Kopplung fehlgeschlagen",
+            confirmEmailTitle: "E-Mail-Adresse bestaetigen",
+            confirmEmailMessage:
+              "Wir haben dir einen Bestaetigungslink geschickt. Oeffne ihn und melde dich danach hier an.",
+            confirmEmailPairingMessage:
+              "Wir haben dir einen Bestaetigungslink geschickt. Oeffne ihn und melde dich danach hier mit demselben Code an, um deinen TV zu koppeln.",
             webPlayerLink: "Webplayer öffnen",
             androidAppLink: "Android-App herunterladen",
             redirectingIn: "Webplayer öffnet in {seconds}s...",
@@ -1492,6 +1514,10 @@
             invalidCredentials: "E-Mail-Adresse oder Passwort ist falsch.",
             accountExists:
               "Das Konto existiert bereits. Melde dich stattdessen an.",
+            emailNotVerified:
+              "Bitte bestaetige zuerst deine E-Mail-Adresse. Wir haben dir einen neuen Link geschickt.",
+            emailNotVerifiedWaiting:
+              "Bitte bestaetige zuerst deine E-Mail-Adresse: Nutze den Link in der Mail, die wir dir geschickt haben (auch im Spam-Ordner nachsehen).",
             accountCooldown:
               "Bitte warte, bevor du dieses Konto erneut erstellst.",
             invalidOrExpiredCode: "Der Code ist ungueltig oder abgelaufen.",
@@ -1810,6 +1836,23 @@
       renderStaticI18n();
       renderModeCopy();
 
+      // The server asks for the confirmation of the address before an account exists (or before the first sign-in).
+      function confirmationNeeded() {
+        const error = new Error("");
+        error.confirm = true;
+        return error;
+      }
+
+      function notVerifiedError(json) {
+        return new Error(
+          t(
+            json.email_sent
+              ? "errors.emailNotVerified"
+              : "errors.emailNotVerifiedWaiting",
+          ),
+        );
+      }
+
       async function approveTvViaServer(email, password) {
         if (!pairCode) return;
         const normalizedEmail = requireValidEmail(email, false);
@@ -1826,6 +1869,7 @@
           }),
         });
         const json = await resp.json().catch(() => ({}));
+        if (json.code === "email_not_verified") throw notVerifiedError(json);
         if (!resp.ok)
           throw new Error(
             localizeApiError(json.error, "errors.tvPairingFailed"),
@@ -1849,6 +1893,10 @@
           }),
         });
         const json = await resp.json().catch(() => ({}));
+        if (json.code === "email_verification_required") {
+          markEmailSent("signup", normalizedEmail);
+          throw confirmationNeeded();
+        }
         if (!resp.ok)
           throw new Error(
             localizeApiError(json.error, "errors.accountCreationPairingFailed"),
@@ -1871,6 +1919,10 @@
           }),
         });
         const json = await resp.json().catch(() => ({}));
+        if (json.code === "email_verification_required") {
+          markEmailSent("signup", normalizedEmail);
+          throw confirmationNeeded();
+        }
         if (!resp.ok)
           throw new Error(
             localizeApiError(json.error, "errors.accountCreationFailed"),
@@ -1898,6 +1950,7 @@
           }),
         });
         const json = await resp.json().catch(() => ({}));
+        if (json.code === "email_not_verified") throw notVerifiedError(json);
         if (!resp.ok) {
           let setupHint = "";
           if (json.code === "password_setup_required") {
@@ -2067,6 +2120,19 @@
             startRedirectCountdown(5, redirectUri);
           }
         } catch (err) {
+          if (err.confirm) {
+            showFeedback(
+              t("feedback.confirmEmailTitle"),
+              t(
+                pairCode
+                  ? "feedback.confirmEmailPairingMessage"
+                  : "feedback.confirmEmailMessage",
+              ),
+              "success",
+            );
+            setStatus(t("status.confirmEmail"), "ok");
+            return;
+          }
           const msg = err.message || String(err);
           if (
             msg.toLowerCase().includes("email") &&

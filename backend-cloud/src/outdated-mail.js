@@ -1,7 +1,8 @@
 // "Mail an Accounts mit alter App": the old apps (2.6.029/030) cannot update themselves and have no place to show a
 // message from the server, so the admin writes to those accounts instead. Recipients are the accounts with an Android
-// device below a chosen version that reported in the last 30 days (replaced devices do not count). The mail is plain
-// text, goes out through Resend, one message per account (nobody sees another address).
+// device below a chosen version that reported in the last 30 days (replaced devices do not count). The admin writes
+// plain text; mail-templates.js puts it in the common layout. Goes out through Resend, one message per account
+// (nobody sees another address).
 import { supersededDefaultDays, supersededDeviceCondition } from "./cleanup-conditions.js";
 import { compareVersions, parseVersion } from "./app-policy.js";
 
@@ -24,8 +25,9 @@ deine StreamNet-App ist veraltet und kann sich nicht mehr selbst aktualisieren. 
 
 Danach aktualisiert sich die App wieder von selbst. Deine Daten bleiben erhalten.`;
 
-export const mailFooter = (version) =>
-  `\n\n--\nDiese Nachricht kommt von StreamNet Cloud, weil zu deinem Account eine App-Version unter ${version} angemeldet war.`;
+export const mailReason = (version) =>
+  `Diese Nachricht kommt von StreamNet Cloud, weil zu deinem Account eine App-Version unter ${version} angemeldet war.`;
+export const mailFooter = (version) => `\n\n--\n${mailReason(version)}`;
 
 /** The cleaned input, or { error }. `version` is the first version that is fine; everything below it is written to. */
 export function validateMailInput(input, { requireText = true } = {}) {
@@ -95,7 +97,9 @@ export async function sendMessages({ fetchImpl = fetch, apiKey, from, messages, 
   let sent = 0;
   let failed = 0;
   for (let start = 0; start < messages.length; start += batchSize) {
-    const chunk = messages.slice(start, start + batchSize).map((message) => ({ from, to: [message.to], subject: message.subject, text: message.text }));
+    const chunk = messages.slice(start, start + batchSize).map((message) => ({
+      from, to: [message.to], subject: message.subject, text: message.text, ...(message.html ? { html: message.html } : {}),
+    }));
     try {
       const response = await fetchImpl("https://api.resend.com/emails/batch", {
         method: "POST",
