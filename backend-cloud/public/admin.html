@@ -6,8 +6,8 @@
     <meta name="robots" content="noindex,nofollow,noarchive" />
     <title>StreamNet Admin</title>
     <link rel="icon" href="/assets/streamnet-icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/admin/admin.css?v=1.0.099" />
-    <script src="/admin/admin.js?v=1.0.099" defer></script>
+    <link rel="stylesheet" href="/admin/admin.css?v=1.0.101" />
+    <script src="/admin/admin.js?v=1.0.101" defer></script>
   </head>
   <body>
     <div id="page-loading"></div>
@@ -1096,7 +1096,7 @@
                 <h3 class="rc-heading">Zusätzliche Home-Kataloge für alle</h3>
                 <p class="rc-hint">
                   Eine MDBList- oder Trakt-Liste, die als Reihe auf der Startseite aller Geräte erscheint (auch bei
-                  Neuinstallationen). Trakt-Reihen zeigen erst Android ab 2.6.035 und der Web-Player ab 1.0.099; ältere
+                  Neuinstallationen). Trakt-Reihen zeigen erst Android ab 2.6.035 und der Web-Player ab 1.0.101; ältere
                   Versionen ignorieren sie.
                 </p>
                 <div id="rc-newrows" class="rc-source-rows"></div>
@@ -1216,7 +1216,7 @@
 
                 <h3 class="rc-heading">Bei bestehenden Accounts: was die Aktionen tun</h3>
                 <ul>
-                  <li><strong>Neue Home-Kataloge</strong> – legst du oben unter „Zusätzliche Home-Kataloge für alle“ an (MDBList- oder Trakt-Liste, gilt auch für Neuinstallationen). Trakt-Reihen zeigen nur Apps ab Android 2.6.035 und der Web-Player ab 1.0.099; ältere Versionen ignorieren sie.</li>
+                  <li><strong>Neue Home-Kataloge</strong> – legst du oben unter „Zusätzliche Home-Kataloge für alle“ an (MDBList- oder Trakt-Liste, gilt auch für Neuinstallationen). Trakt-Reihen zeigen nur Apps ab Android 2.6.035 und der Web-Player ab 1.0.101; ältere Versionen ignorieren sie.</li>
                   <li><strong>Katalog umbenennen</strong> – wirkt auf die App-Kataloge in den gespeicherten Accounts. Ein- und Ausblenden einer Reihe geht oben mit dem Schalter und gilt für alle Geräte.</li>
                   <li><strong>Alte Austausche zurücksetzen</strong> – entfernt Listen-Austausche, die früher pro Account gespeichert wurden, damit wieder die zentralen Werte gelten.</li>
                   <li><strong>Veraltetes bereinigen</strong> – entfernt Netzwerk-, Studio- und Featured-Collections, die die aktuelle App nicht mehr ausliefert.</li>
@@ -2330,6 +2330,7 @@
               <p class="dashboard-panel-description">Verbindungen im Panel: Live, Filme und Serien, und wie viele davon über die StreamNet-App laufen. Adresse und Schlüssel stehen unter Einstellungen.</p>
             </div>
             <div class="dashboard-header-actions">
+              <span id="iptv-stand" class="dashboard-updated" hidden></span>
               <button id="iptv-refresh" class="button secondary" type="button">
                 <svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M20 7v5h-5" />
@@ -2350,7 +2351,13 @@
             <button id="iptv-setup" class="button primary hidden" type="button" data-goto-view="settings">Zugang einrichten</button>
           </div>
 
-          <section class="version-panel iptv-panel" aria-labelledby="iptv-live-title">
+          <nav class="settings-tabs" aria-label="IPTV-Panel">
+            <button class="settings-tab" type="button" data-iptv-tab-button="now" aria-pressed="true">Übersicht</button>
+            <button class="settings-tab" type="button" data-iptv-tab-button="watching" aria-pressed="false">Wer schaut was</button>
+            <button class="settings-tab" type="button" data-iptv-tab-button="history" aria-pressed="false">Verlauf</button>
+          </nav>
+
+          <section class="version-panel iptv-panel" data-iptv-tab="now" aria-labelledby="iptv-live-title">
             <div class="section-heading">
               <div>
                 <p class="eyebrow">JETZT</p>
@@ -2360,7 +2367,7 @@
             <div id="iptv-tiles" class="stat-tiles"></div>
           </section>
 
-          <section class="version-panel iptv-panel" aria-labelledby="iptv-record-title">
+          <section class="version-panel iptv-panel" data-iptv-tab="now" aria-labelledby="iptv-record-title">
             <div class="section-heading">
               <div>
                 <p class="eyebrow">REKORDE</p>
@@ -2370,7 +2377,7 @@
             <div id="iptv-records" class="stat-tiles"></div>
           </section>
 
-          <section class="version-panel iptv-panel" aria-labelledby="iptv-watching-title">
+          <section class="version-panel iptv-panel" data-iptv-tab="watching" aria-labelledby="iptv-watching-title">
             <div class="section-heading">
               <div>
                 <p class="eyebrow">WER SCHAUT WAS</p>
@@ -2380,7 +2387,7 @@
             <div id="iptv-watching" class="iptv-cards"></div>
           </section>
 
-          <section class="version-panel iptv-panel" aria-labelledby="iptv-clients-title">
+          <section class="version-panel iptv-panel" data-iptv-tab="watching" aria-labelledby="iptv-clients-title">
             <div class="section-heading">
               <div>
                 <p class="eyebrow">PROGRAMME</p>
@@ -2390,7 +2397,7 @@
             <div id="iptv-clients" class="iptv-cards"></div>
           </section>
 
-          <section class="version-panel iptv-panel" aria-labelledby="iptv-history-title">
+          <section class="version-panel iptv-panel" data-iptv-tab="history" aria-labelledby="iptv-history-title">
             <div class="section-heading">
               <div>
                 <p class="eyebrow">24 STUNDEN</p>

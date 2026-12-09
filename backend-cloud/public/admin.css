@@ -4780,12 +4780,20 @@ body.is-sorting-active * {
   font-size: 12px;
   line-height: 1.5;
 }
-/* Stacked panels need air between them (the base style has no margin). */
-#iptv-view .version-panel + .version-panel {
-  margin-top: 18px;
+.dashboard-updated[hidden] {
+  display: none;
 }
-/* The settings page uses the accent colour of the panel for every card and tab. */
-#settings-view {
+/* Six record tiles: three per row instead of four plus an orphaned pair. */
+#iptv-records {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 900px) {
+  #iptv-records {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* The settings and IPTV pages use the accent colour of the panel for every card and tab. */
+:is(#settings-view, #iptv-view) {
   --tone: var(--accent);
 }
 .settings-tabs {
@@ -4827,7 +4835,7 @@ body.is-sorting-active * {
 .settings-tab[aria-pressed="true"]::before {
   opacity: 1;
 }
-#settings-view .settings-panel {
+:is(#settings-view .settings-panel, #iptv-view .iptv-panel) {
   margin-bottom: 18px;
   border-color: color-mix(in srgb, var(--tone) 28%, transparent);
   border-left-color: var(--tone);
@@ -4835,10 +4843,10 @@ body.is-sorting-active * {
     linear-gradient(90deg, color-mix(in srgb, var(--tone) 12%, transparent), transparent 40%),
     var(--surface);
 }
-#settings-view .settings-panel.is-tab-hidden {
+.version-panel.is-tab-hidden {
   display: none;
 }
-#settings-view .settings-panel .eyebrow {
+:is(#settings-view .settings-panel, #iptv-view .iptv-panel) .eyebrow {
   color: var(--tone);
 }
 #settings-view .settings-panel .section-heading {

@@ -5846,9 +5846,13 @@ function iptvCard(title, rows, { hint = "", empty = "Gerade nichts" } = {}) {
 }
 
 function showIptvNotice({ kind, title, text, setup = false }) {
-  byId("iptv-status").className = `banner is-${kind}`;
+  // The quiet "Stand HH:MM:SS" line goes into the pill next to the refresh button; real notices keep the banner.
+  const plain = kind === "plain";
+  byId("iptv-status").className = plain ? "banner hidden" : `banner is-${kind}`;
+  byId("iptv-stand").textContent = plain ? text : "";
+  byId("iptv-stand").hidden = !plain || !text;
   byId("iptv-status-title").textContent = title;
-  byId("iptv-status-text").textContent = text;
+  byId("iptv-status-text").textContent = plain ? "" : text;
   byId("iptv-setup").classList.toggle("hidden", !setup);
 }
 
@@ -5864,7 +5868,7 @@ function renderIptvLive(live, error, settings, devicesOnline) {
       ? { kind: "error", title: "Das Panel antwortet nicht wie erwartet", text: error }
       : !settings.enabled
         ? { kind: "warn", title: "Die Abfrage ist ausgeschaltet", text: "Der Server fragt das Panel gerade nicht ab. Der Schalter steht unter Einstellungen.", setup: true }
-        : { kind: "plain", title: "", text: live ? `Stand ${stamp} Uhr · wird jede Minute aktualisiert` : "Warte auf die erste Abfrage …" };
+        : { kind: "plain", title: "", text: live ? `Stand ${stamp} · aktualisiert jede Minute` : "Warte auf die erste Abfrage …" };
   showIptvNotice(notice);
   if (!live) return;
   const total = live.total.all;
@@ -6213,8 +6217,6 @@ byId("values-clear").addEventListener("click", async (event) => {
 const loadSettings = () => Promise.all([loadIptv(), loadServerSettings(), loadAppPolicy(), loadOutdatedMail()]);
 
 // The cards are grouped in tabs so the page is not one long scroll. Only the choice of tab is remembered.
-const settingsTabKey = "streamnet.admin.settingsTab.v1";
-
 function setSettingsStatus(id, text, tone) {
   const badge = byId(id);
   badge.textContent = text;
@@ -6222,22 +6224,31 @@ function setSettingsStatus(id, text, tone) {
   badge.hidden = !text;
 }
 
-function selectSettingsTab(tab) {
-  const buttons = [...document.querySelectorAll("[data-settings-tab-button]")];
-  if (!buttons.some((button) => button.dataset.settingsTabButton === tab)) tab = buttons[0].dataset.settingsTabButton;
-  buttons.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.settingsTabButton === tab)));
-  document.querySelectorAll("[data-settings-tab]").forEach((panel) => panel.classList.toggle("is-tab-hidden", panel.dataset.settingsTab !== tab));
+function setupTabs(name, storageKey) {
+  const buttons = [...document.querySelectorAll(`[data-${name}-tab-button]`)];
+  const panels = [...document.querySelectorAll(`[data-${name}-tab]`)];
+  const select = (tab) => {
+    if (!buttons.some((button) => button.getAttribute(`data-${name}-tab-button`) === tab)) tab = buttons[0].getAttribute(`data-${name}-tab-button`);
+    buttons.forEach((button) => button.setAttribute("aria-pressed", String(button.getAttribute(`data-${name}-tab-button`) === tab)));
+    panels.forEach((panel) => panel.classList.toggle("is-tab-hidden", panel.getAttribute(`data-${name}-tab`) !== tab));
+    try {
+      localStorage.setItem(storageKey, tab);
+    } catch {
+      // Storage can be blocked; the tab then is not remembered.
+    }
+  };
+  buttons.forEach((button) => button.addEventListener("click", () => select(button.getAttribute(`data-${name}-tab-button`))));
+  let saved = null;
   try {
-    localStorage.setItem(settingsTabKey, tab);
+    saved = localStorage.getItem(storageKey);
   } catch {
-    // Storage can be blocked; the tab then is not remembered.
+    // See above.
   }
+  select(saved);
 }
 
-document.querySelectorAll("[data-settings-tab-button]").forEach((button) => {
-  button.addEventListener("click", () => selectSettingsTab(button.dataset.settingsTabButton));
-});
-selectSettingsTab(localStorage.getItem(settingsTabKey) ?? "connections");
+setupTabs("settings", "streamnet.admin.settingsTab.v1");
+setupTabs("iptv", "streamnet.admin.iptvTab.v1");
 
 // Minimum Android version: an app below it can no longer sign in or refresh its session and sees the text below.
 // Only apps that identify themselves (from 2.6.052 on) can be recognised; older ones are reached by the mail below.
