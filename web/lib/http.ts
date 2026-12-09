@@ -26,10 +26,25 @@ function cleanErrorMessage(status: number, raw: string): string {
 export class HttpError extends Error {
   status: number;
   retryAfter: string | null;
-  constructor(status: number, message: string, retryAfter: string | null = null) {
+  // The machine-readable `code` of the backend's JSON answer, e.g. "email_verification_required", and whether the
+  // backend says it sent a mail with that answer.
+  code: string | null;
+  emailSent: boolean;
+  constructor(status: number, message: string, retryAfter: string | null = null, code: string | null = null, emailSent = false) {
     super(message);
     this.status = status;
     this.retryAfter = retryAfter;
+    this.code = code;
+    this.emailSent = emailSent;
+  }
+}
+
+function errorExtras(raw: string): { code: string | null; emailSent: boolean } {
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    return { code: typeof parsed.code === "string" ? parsed.code : null, emailSent: parsed.email_sent === true };
+  } catch {
+    return { code: null, emailSent: false };
   }
 }
 
@@ -54,7 +69,8 @@ export async function jsonRequest<T>(url: string, init: RequestInit = {}): Promi
   }, async (response) => {
   if (!response.ok) {
     const message = await response.text().catch(() => "");
-    throw new HttpError(response.status, cleanErrorMessage(response.status, message), response.headers.get("retry-after"));
+    const { code, emailSent } = errorExtras(message);
+    throw new HttpError(response.status, cleanErrorMessage(response.status, message), response.headers.get("retry-after"), code, emailSent);
   }
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;

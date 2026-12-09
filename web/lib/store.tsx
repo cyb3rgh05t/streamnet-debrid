@@ -3594,9 +3594,11 @@ export function AppProvider({
         setAuth(session);
         if (navigateToProfiles) setView("profiles");
       } catch (error) {
+        // "Confirm your email" is an answer, not a failure: the login screen explains it.
+        const needsConfirmation = (error as { code?: string | null }).code?.startsWith("email_");
         const message =
           error instanceof Error ? error.message : "Authentication failed.";
-        setToast(message);
+        if (!needsConfirmation) setToast(message);
         throw error;
       } finally {
         setBusy("");

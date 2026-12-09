@@ -6,7 +6,7 @@ import { AlertCircle, CheckCircle, KeyRound, Tv, X } from "lucide-react";
 import { hasCloudBackendConfig } from "@/lib/config";
 import { useApp } from "@/lib/store";
 import { localize } from "@/lib/i18n";
-import { jsonRequest } from "@/lib/http";
+import { jsonRequest, HttpError } from "@/lib/http";
 
 type LoginMode =
   | "sign-in"
@@ -121,6 +121,58 @@ export function LoginScreen() {
         setTimeout(() => setMode("sign-in"), 3000);
       }
     } catch (cause) {
+      const code = cause instanceof HttpError ? cause.code : null;
+      if (code === "email_verification_required") {
+        // The account is created once the link in the mail is opened; until then there is nothing to sign in to.
+        const pairing = mode === "tv-pair";
+        setSuccessTitle(
+          localize(
+            settings.uiLanguage,
+            "E-Mail-Adresse bestätigen",
+            "Confirm your email address",
+          ),
+        );
+        setSuccess(
+          pairing
+            ? localize(
+                settings.uiLanguage,
+                "Wir haben dir einen Bestätigungslink geschickt. Öffne ihn und koppele den TV danach hier mit demselben Code und deinem Konto.",
+                "We sent you a confirmation link. Open it, then pair your TV here with the same code and your account.",
+              )
+            : localize(
+                settings.uiLanguage,
+                "Wir haben dir einen Bestätigungslink geschickt. Öffne ihn und melde dich danach hier an.",
+                "We sent you a confirmation link. Open it, then come back here and sign in.",
+              ),
+        );
+        if (pairing) setTvIntent("signin");
+        else setMode("sign-in");
+        return;
+      }
+      if (code === "email_not_verified") {
+        const sent = cause instanceof HttpError && cause.emailSent;
+        setErrorTitle(
+          localize(
+            settings.uiLanguage,
+            "E-Mail-Adresse noch nicht bestätigt",
+            "Email address not confirmed yet",
+          ),
+        );
+        setError(
+          sent
+            ? localize(
+                settings.uiLanguage,
+                "Bitte bestätige zuerst deine E-Mail-Adresse. Wir haben dir einen neuen Link geschickt.",
+                "Please confirm your email address first. We sent you a new link.",
+              )
+            : localize(
+                settings.uiLanguage,
+                "Bitte bestätige zuerst deine E-Mail-Adresse: Nutze den Link in der Mail, die wir dir geschickt haben (auch im Spam-Ordner nachsehen).",
+                "Please confirm your email address first: use the link in the email we sent you (check your spam folder).",
+              ),
+        );
+        return;
+      }
       setErrorTitle(
         localize(
           settings.uiLanguage,
