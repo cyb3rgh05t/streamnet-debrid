@@ -6,8 +6,8 @@
     <meta name="robots" content="noindex,nofollow,noarchive" />
     <title>StreamNet Admin</title>
     <link rel="icon" href="/assets/streamnet-icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/admin/admin.css?v=1.0.107" />
-    <script src="/admin/admin.js?v=1.0.107" defer></script>
+    <link rel="stylesheet" href="/admin/admin.css?v=1.0.108" />
+    <script src="/admin/admin.js?v=1.0.108" defer></script>
   </head>
   <body>
     <div id="page-loading"></div>
@@ -159,6 +159,13 @@
                 <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
               </svg>
               Wartung
+            </button>
+            <button class="nav-item" data-view="mail">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="14" rx="2" />
+                <path d="m3 7 9 6 9-6" />
+              </svg>
+              E-Mails
             </button>
             <button class="nav-item" data-view="settings">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -2422,81 +2429,37 @@
           </section>
         </section>
 
-        <section id="settings-view" class="hidden">
+        <section id="mail-view" class="hidden">
           <header class="dashboard-panel-header">
             <div>
               <h2 class="dashboard-panel-title">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <circle cx="12" cy="12" r="3" />
-                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                  <rect x="3" y="5" width="18" height="14" rx="2" />
+                  <path d="m3 7 9 6 9-6" />
                 </svg>
-                Einstellungen
+                E-Mails
               </h2>
-              <p class="dashboard-panel-description">Alles, was sich im Admin-Panel einstellen lässt, an einem Ort: Verbindungen zu anderen Diensten, Server-Werte, App-Version und die Wartung.</p>
+              <p class="dashboard-panel-description">Alles rund um die Mails des Servers: was aus ihnen wurde (Zustellung), der Resend-Zugang mit Absender und die Mail an Nutzer alter App-Versionen.</p>
+            </div>
+            <div class="dashboard-header-actions">
+              <button id="mail-refresh" class="button secondary" type="button">
+                <svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M20 7v5h-5" />
+                  <path d="M4 17v-5h5" />
+                  <path d="M5.6 9a7 7 0 0 1 11.6-2L20 12" />
+                  <path d="M18.4 15a7 7 0 0 1-11.6 2L4 12" />
+                </svg>
+                <span>Aktualisieren</span>
+              </button>
             </div>
           </header>
 
-          <nav class="settings-tabs" aria-label="Einstellungen">
-            <button class="settings-tab" type="button" data-settings-tab-button="connections" aria-pressed="true">Verbindungen</button>
-            <button class="settings-tab" type="button" data-settings-tab-button="mail" aria-pressed="false">E-Mail</button>
-            <button class="settings-tab" type="button" data-settings-tab-button="server" aria-pressed="false">Server &amp; App</button>
-            <button class="settings-tab" type="button" data-settings-tab-button="more" aria-pressed="false">Weitere Seiten</button>
+          <nav class="settings-tabs" aria-label="E-Mails">
+            <button class="settings-tab" type="button" data-mail-tab-button="webhook" aria-pressed="true">Zustellung</button>
+            <button class="settings-tab" type="button" data-mail-tab-button="resend" aria-pressed="false">Absender &amp; Schlüssel</button>
+            <button class="settings-tab" type="button" data-mail-tab-button="oldapps" aria-pressed="false">Mail an alte Apps</button>
           </nav>
-
-          <section class="version-panel settings-panel" data-settings-tab="connections" aria-labelledby="iptv-settings-title">
-            <div class="section-heading">
-              <div>
-                <p class="eyebrow">VERBINDUNG</p>
-                <h2 id="iptv-settings-title">IPTV-Panel</h2>
-              </div>
-              <span id="iptv-settings-status" class="count-badge settings-status" hidden></span>
-            </div>
-            <form id="iptv-form" class="iptv-form" autocomplete="off">
-              <label>Panel-Adresse
-                <input id="iptv-url" type="text" placeholder="panel.example.com" autocomplete="off" spellcheck="false" />
-              </label>
-              <label>Zugangscode
-                <input id="iptv-access-code" type="password" autocomplete="new-password" spellcheck="false" />
-              </label>
-              <label>API-Schlüssel
-                <input id="iptv-api-key" type="password" autocomplete="new-password" spellcheck="false" />
-              </label>
-              <div id="iptv-enabled-row"></div>
-              <div class="maint-actions">
-                <button id="iptv-save" class="button primary" type="submit">Speichern</button>
-                <button id="iptv-test" class="button secondary" type="button">Verbindung testen</button>
-                <button id="iptv-clear" class="button secondary danger" type="button">Zugang entfernen</button>
-              </div>
-              <p id="iptv-form-note" class="dashboard-note" data-keep role="status"></p>
-            </form>
-          </section>
-
-          <section class="version-panel settings-panel" data-settings-tab="mail" aria-labelledby="mail-settings-title">
-            <div class="section-heading">
-              <div>
-                <p class="eyebrow">E-MAIL</p>
-                <h2 id="mail-settings-title">Passwort-Mails (Resend)</h2>
-              </div>
-              <span id="mail-status" class="count-badge settings-status" hidden></span>
-            </div>
-            <form id="mail-form" class="iptv-form settings-form" autocomplete="off">
-              <label>Resend-Schlüssel
-                <input id="mail-resend-key" type="password" autocomplete="new-password" spellcheck="false" />
-              </label>
-              <label>Absender
-                <input id="mail-from" type="text" autocomplete="off" spellcheck="false" />
-              </label>
-              <p id="mail-source" class="settings-source" role="status"></p>
-              <div class="maint-actions">
-                <button id="mail-save" class="button primary" type="submit">Speichern</button>
-                <button id="mail-test" class="button secondary" type="button">Schlüssel testen</button>
-                <button id="mail-clear" class="button secondary danger" type="button">Panel-Werte entfernen</button>
-              </div>
-              <p id="mail-form-note" class="dashboard-note" data-keep role="status"></p>
-            </form>
-          </section>
-
-          <section class="version-panel settings-panel" data-settings-tab="mail" aria-labelledby="webhook-settings-title">
+          <section class="version-panel settings-panel" data-mail-tab="webhook" aria-labelledby="webhook-settings-title">
             <div class="section-heading">
               <div>
                 <p class="eyebrow">E-MAIL</p>
@@ -2529,6 +2492,109 @@
               </div>
               <p id="webhook-note" class="dashboard-note" data-keep role="status"></p>
             </div>
+          </section>
+
+          <section class="version-panel settings-panel" data-mail-tab="resend" aria-labelledby="mail-settings-title">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">E-MAIL</p>
+                <h2 id="mail-settings-title">Resend: Schlüssel &amp; Absender</h2>
+              </div>
+              <span id="mail-status" class="count-badge settings-status" hidden></span>
+            </div>
+            <form id="mail-form" class="iptv-form settings-form" autocomplete="off">
+              <label>Resend-Schlüssel
+                <input id="mail-resend-key" type="password" autocomplete="new-password" spellcheck="false" />
+              </label>
+              <label>Absender
+                <input id="mail-from" type="text" autocomplete="off" spellcheck="false" />
+              </label>
+              <p id="mail-source" class="settings-source" role="status"></p>
+              <div class="maint-actions">
+                <button id="mail-save" class="button primary" type="submit">Speichern</button>
+                <button id="mail-test" class="button secondary" type="button">Schlüssel testen</button>
+                <button id="mail-clear" class="button secondary danger" type="button">Panel-Werte entfernen</button>
+              </div>
+              <p id="mail-form-note" class="dashboard-note" data-keep role="status"></p>
+            </form>
+          </section>
+
+          <section class="version-panel settings-panel" data-mail-tab="oldapps" aria-labelledby="oldmail-settings-title">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">E-MAIL</p>
+                <h2 id="oldmail-settings-title">Mail an Accounts mit alter App</h2>
+              </div>
+            </div>
+            <form id="oldmail-form" class="iptv-form settings-form" autocomplete="off">
+              <p class="dashboard-note" data-keep>Schreibt allen Accounts, bei denen ein Android-Gerät mit einer kleineren Version gemeldet war (letzte 30 Tage). Jeder bekommt eine eigene Mail, niemand sieht fremde Adressen.</p>
+              <label>Versionen unter
+                <input id="oldmail-version" type="text" value="2.6.031" autocomplete="off" spellcheck="false" />
+              </label>
+              <label>Betreff
+                <input id="oldmail-subject" type="text" maxlength="150" autocomplete="off" />
+              </label>
+              <label>Text
+                <textarea id="oldmail-text" rows="9" maxlength="2000" spellcheck="false"></textarea>
+              </label>
+              <p id="oldmail-recipients" class="settings-source" role="status"></p>
+              <label>Testmail an
+                <input id="oldmail-test-to" type="text" placeholder="deine@adresse.de" autocomplete="off" spellcheck="false" />
+              </label>
+              <div class="maint-actions">
+                <button id="oldmail-test" class="button secondary" type="button">Testmail senden</button>
+                <button id="oldmail-send" class="button primary" type="submit">An alle senden</button>
+              </div>
+              <p id="oldmail-note" class="dashboard-note" data-keep role="status"></p>
+            </form>
+          </section>
+        </section>
+        <section id="settings-view" class="hidden">
+          <header class="dashboard-panel-header">
+            <div>
+              <h2 class="dashboard-panel-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="3" />
+                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                </svg>
+                Einstellungen
+              </h2>
+              <p class="dashboard-panel-description">Alles, was sich im Admin-Panel einstellen lässt, an einem Ort: Verbindungen zu anderen Diensten, Server-Werte, App-Version und die Wartung.</p>
+            </div>
+          </header>
+
+          <nav class="settings-tabs" aria-label="Einstellungen">
+            <button class="settings-tab" type="button" data-settings-tab-button="connections" aria-pressed="true">Verbindungen</button>
+            <button class="settings-tab" type="button" data-settings-tab-button="server" aria-pressed="false">Server &amp; App</button>
+            <button class="settings-tab" type="button" data-settings-tab-button="more" aria-pressed="false">Weitere Seiten</button>
+          </nav>
+
+          <section class="version-panel settings-panel" data-settings-tab="connections" aria-labelledby="iptv-settings-title">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">VERBINDUNG</p>
+                <h2 id="iptv-settings-title">IPTV-Panel</h2>
+              </div>
+              <span id="iptv-settings-status" class="count-badge settings-status" hidden></span>
+            </div>
+            <form id="iptv-form" class="iptv-form" autocomplete="off">
+              <label>Panel-Adresse
+                <input id="iptv-url" type="text" placeholder="panel.example.com" autocomplete="off" spellcheck="false" />
+              </label>
+              <label>Zugangscode
+                <input id="iptv-access-code" type="password" autocomplete="new-password" spellcheck="false" />
+              </label>
+              <label>API-Schlüssel
+                <input id="iptv-api-key" type="password" autocomplete="new-password" spellcheck="false" />
+              </label>
+              <div id="iptv-enabled-row"></div>
+              <div class="maint-actions">
+                <button id="iptv-save" class="button primary" type="submit">Speichern</button>
+                <button id="iptv-test" class="button secondary" type="button">Verbindung testen</button>
+                <button id="iptv-clear" class="button secondary danger" type="button">Zugang entfernen</button>
+              </div>
+              <p id="iptv-form-note" class="dashboard-note" data-keep role="status"></p>
+            </form>
           </section>
 
           <section class="version-panel settings-panel" data-settings-tab="connections" aria-labelledby="tmdb-settings-title">
@@ -2610,36 +2676,6 @@
             </form>
           </section>
 
-          <section class="version-panel settings-panel" data-settings-tab="mail" aria-labelledby="oldmail-settings-title">
-            <div class="section-heading">
-              <div>
-                <p class="eyebrow">E-MAIL</p>
-                <h2 id="oldmail-settings-title">Mail an Accounts mit alter App</h2>
-              </div>
-            </div>
-            <form id="oldmail-form" class="iptv-form settings-form" autocomplete="off">
-              <p class="dashboard-note" data-keep>Schreibt allen Accounts, bei denen ein Android-Gerät mit einer kleineren Version gemeldet war (letzte 30 Tage). Jeder bekommt eine eigene Mail, niemand sieht fremde Adressen.</p>
-              <label>Versionen unter
-                <input id="oldmail-version" type="text" value="2.6.031" autocomplete="off" spellcheck="false" />
-              </label>
-              <label>Betreff
-                <input id="oldmail-subject" type="text" maxlength="150" autocomplete="off" />
-              </label>
-              <label>Text
-                <textarea id="oldmail-text" rows="9" maxlength="2000" spellcheck="false"></textarea>
-              </label>
-              <p id="oldmail-recipients" class="settings-source" role="status"></p>
-              <label>Testmail an
-                <input id="oldmail-test-to" type="text" placeholder="deine@adresse.de" autocomplete="off" spellcheck="false" />
-              </label>
-              <div class="maint-actions">
-                <button id="oldmail-test" class="button secondary" type="button">Testmail senden</button>
-                <button id="oldmail-send" class="button primary" type="submit">An alle senden</button>
-              </div>
-              <p id="oldmail-note" class="dashboard-note" data-keep role="status"></p>
-            </form>
-          </section>
-
           <section class="version-panel settings-panel" data-settings-tab="more" aria-labelledby="settings-links-title">
             <div class="section-heading">
               <div>
@@ -2648,6 +2684,10 @@
               </div>
             </div>
             <div class="settings-links">
+              <button class="settings-link" type="button" data-goto-view="mail">
+                <strong>E-Mails</strong>
+                <span>Resend-Schlüssel und Absender, Zustellberichte und die Mail an alte Apps.</span>
+              </button>
               <button class="settings-link" type="button" data-goto-view="maintenance">
                 <strong>Automatische Wartung</strong>
                 <span>Welche Aufräum-Schritte nachts laufen und nach wie vielen Tagen.</span>

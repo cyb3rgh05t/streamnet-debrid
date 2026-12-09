@@ -6215,7 +6215,8 @@ byId("values-clear").addEventListener("click", async (event) => {
   });
   if (confirmed) saveServerSettings(event.currentTarget, { clear: serverValueFields.map((field) => field.name) }, "Panel-Werte entfernt.");
 });
-const loadSettings = () => Promise.all([loadIptv(), loadServerSettings(), loadAppPolicy(), loadOutdatedMail(), loadWebhook()]);
+const loadSettings = () => Promise.all([loadIptv(), loadServerSettings(), loadAppPolicy()]);
+const loadMail = () => Promise.all([loadServerSettings(), loadOutdatedMail(), loadWebhook()]);
 
 // Resend webhook: what became of the mails (delivered, bounced ...), created and removed at Resend with one click.
 const webhookEventLabels = {
@@ -6255,7 +6256,7 @@ function renderWebhook(view) {
   const note = view.missing
     ? "Die Migration 026_resend_webhook.sql ist noch nicht gelaufen (npm run migrate)."
     : !view.resendConfigured
-      ? "Zuerst den Resend-Schlüssel eintragen (oben unter „Passwort-Mails“). Er braucht volle Rechte, nicht nur „Senden“."
+      ? "Zuerst den Resend-Schlüssel eintragen (Reiter „Absender & Schlüssel“). Er braucht volle Rechte, nicht nur „Senden“."
       : !view.configured
         ? view.endpointUsable ? "Noch kein Webhook: „Webhook anlegen“ richtet ihn bei Resend ein." : `Resend ruft nur https-Adressen auf, PUBLIC_BASE_URL ist aber „${view.endpoint.replace(/\/webhooks\/resend$/, "")}“.`
         : view.lastEventAt ? `Letzte Meldung: ${formatDate(view.lastEventAt)}.` : "Noch keine Meldung eingetroffen. Sie kommen, sobald eine Mail gesendet wurde.";
@@ -6289,6 +6290,11 @@ async function webhookAction(button, busyLabel, request, done) {
   }
 }
 
+byId("mail-refresh").addEventListener("click", (event) => {
+  const button = event.currentTarget;
+  setButtonBusy(button, true, "Lade …");
+  loadMail().catch((error) => showToast(error.message, "error")).finally(() => setButtonBusy(button, false));
+});
 byId("webhook-refresh").addEventListener("click", (event) => webhookAction(event.currentTarget, "Lade …", () => api("/admin-api/mail/webhook")));
 byId("webhook-create").addEventListener("click", (event) =>
   webhookAction(event.currentTarget, "Lege an …", () => api("/admin-api/mail/webhook/create", { method: "POST", body: "{}" }), "Webhook angelegt."));
@@ -6342,6 +6348,7 @@ function setupTabs(name, storageKey) {
 }
 
 setupTabs("settings", "streamnet.admin.settingsTab.v1");
+setupTabs("mail", "streamnet.admin.mailTab.v1");
 setupTabs("iptv", "streamnet.admin.iptvTab.v1");
 setupTabs("maintenance", "streamnet.admin.maintenanceTab.v1");
 setupTabs("versions", "streamnet.admin.versionsTab.v1");
@@ -6505,7 +6512,7 @@ async function loadOutdatedMail() {
     if (token !== state.token) return;
     if (!byId("oldmail-subject").value) byId("oldmail-subject").value = defaults.subject;
     if (!byId("oldmail-text").value) byId("oldmail-text").value = defaults.text;
-    byId("oldmail-note").textContent = defaults.configured ? "" : "Der Mailversand ist nicht eingerichtet: Resend-Schlüssel und Absender stehen weiter oben unter „Passwort-Mails“.";
+    byId("oldmail-note").textContent = defaults.configured ? "" : "Der Mailversand ist nicht eingerichtet: Resend-Schlüssel und Absender stehen im Reiter „Absender & Schlüssel“.";
     await refreshOldMailRecipients();
   } catch (error) {
     if (token !== state.token) return;
@@ -6812,6 +6819,7 @@ function selectView(view) {
   byId("version-stats-view").classList.toggle("hidden", view !== "versions");
   byId("maintenance-view").classList.toggle("hidden", view !== "maintenance");
   byId("iptv-view").classList.toggle("hidden", view !== "iptv");
+  byId("mail-view").classList.toggle("hidden", view !== "mail");
   byId("settings-view").classList.toggle("hidden", view !== "settings");
   const viewTitles = {
     dashboard: "Dashboard",
@@ -6820,6 +6828,7 @@ function selectView(view) {
     versions: "Version Stats",
     maintenance: "Wartung",
     iptv: "IPTV-Panel",
+    mail: "E-Mails",
     settings: "Einstellungen",
     global: "Remote Config",
     audits: "Audit-Protokoll",
@@ -6831,6 +6840,7 @@ function selectView(view) {
     versions: loadVersionStatus,
     maintenance: loadMaintenance,
     iptv: loadIptv,
+    mail: loadMail,
     settings: loadSettings,
     global: loadGlobal,
     audits: loadAudits,
@@ -7166,7 +7176,7 @@ document.querySelectorAll("select").forEach(enhanceSelect);
 if (state.token) {
   showDashboard();
   const nav = readNav();
-  selectView(["dashboard", "accounts", "sync", "versions", "maintenance", "iptv", "settings", "global", "audits"].includes(nav.view) ? nav.view : "dashboard");
+  selectView(["dashboard", "accounts", "sync", "versions", "maintenance", "iptv", "mail", "settings", "global", "audits"].includes(nav.view) ? nav.view : "dashboard");
   if (nav.view === "global" && document.querySelector(`[data-rc-tab="${nav.rcTab}"]`)) selectRcTab(nav.rcTab);
   if (nav.view === "accounts" && nav.accountId) {
     openAccount(nav.accountId)

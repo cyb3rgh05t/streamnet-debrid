@@ -4,7 +4,9 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
-## [Web 2.6.048] - 2026-12-09
+## [Backend 2.6.094] - 2026-12-09
+
+- Backend, Admin-Panel: **Neue Seite „E-Mails“** in der Seitenleiste, zwischen „Wartung“ und „Einstellungen“. Alles rund um Mails ist dort an einem Ort, in drei Reitern: „Zustellung“ (Resend-Webhook, Zahlen der letzten 7 Tage, letzte Probleme), „Absender & Schlüssel“ (Resend-Schlüssel und Absender, vorher „Passwort-Mails“) und „Mail an alte Apps“. Die drei Karten sind aus den Einstellungen hierher umgezogen und funktionieren unverändert; die Einstellungen haben dafür den Reiter „E-Mail“ verloren und verlinken unter „Weitere Seiten“ auf die neue Seite. Die Seite hat oben einen „Aktualisieren“-Knopf und merkt sich den gewählten Reiter. Keine Migration nötig.## [Web 2.6.048] - 2026-12-09
 
 - Web-Player: **Das Cloud-Schloss ist da** (wie in der Android-App, 2.6.053). Es sitzt neben dem Profilbild, am Handy im Kopf der Seite. Geschlossen und grün: angemeldet, die Live-Verbindung (Server-Sent Events) steht. Geschlossen und gelb: angemeldet, die Verbindung wird (neu) aufgebaut. Offen und rot: angemeldet, aber die Verbindung ist dreimal hintereinander gescheitert. Offen und grau: kein Cloud-Konto in Gebrauch. Ein Klick (Tipp) zeigt den Text dazu, auch als Tooltip. Ein einzelner Verbindungsabbruch färbt es nur gelb, nicht rot. Typprüfung sauber, die Zuordnung ist per Test geprüft; im Browser nicht angesehen.
 ## [Backend 2.6.093] - 2026-12-09
