@@ -8,9 +8,14 @@ export interface AccountSyncRevisionEvent {
   occurredAt?: string;
 }
 
+// "failed" only after a few reconnects in a row, so one dropped connection does not look like an outage.
+export type CloudLiveStatus = "connecting" | "connected" | "failed";
+const failedAfterAttempts = 3;
+
 export function subscribeCloudSyncEvents(
   auth: AuthClient,
   onRevision: (event: AccountSyncRevisionEvent) => void,
+  onStatus?: (status: CloudLiveStatus) => void,
 ): () => void {
   let eventSource: EventSource | null = null;
   let isClosed = false;
@@ -27,6 +32,7 @@ export function subscribeCloudSyncEvents(
 
       eventSource.onopen = () => {
         attempt = 0;
+        onStatus?.("connected");
       };
 
       eventSource.onmessage = (event) => {
@@ -52,12 +58,14 @@ export function subscribeCloudSyncEvents(
         }
         if (isClosed) return;
         attempt++;
+        onStatus?.(attempt >= failedAfterAttempts ? "failed" : "connecting");
         const backoff = Math.min(1000 * Math.pow(2, attempt), 30_000);
         reconnectTimer = setTimeout(connect, backoff);
       };
     } catch {
       if (isClosed) return;
       attempt++;
+      onStatus?.(attempt >= failedAfterAttempts ? "failed" : "connecting");
       const backoff = Math.min(1000 * Math.pow(2, attempt), 30_000);
       reconnectTimer = setTimeout(connect, backoff);
     }

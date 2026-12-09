@@ -4,6 +4,7 @@ import { Bookmark, Home, Search, Settings, Tv } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useApp } from "@/lib/store";
 import { ProfileAvatarVisual } from "@/components/profile/ProfileAvatar";
+import { CloudLock } from "@/components/shell/CloudLock";
 import type { NavSection } from "@/lib/types";
 import { localize, t } from "@/lib/i18n";
 
@@ -72,6 +73,7 @@ export function TopNav({ onNavigateHome }: { onNavigateHome: () => void }) {
             )}
           </button>
           <span className="profile-name-text">{activeProfile?.name ?? ""}</span>
+          <CloudLock />
         </div>
         <nav>
           {nav.map((item) => {
@@ -118,6 +120,7 @@ export function TopNav({ onNavigateHome }: { onNavigateHome: () => void }) {
           />
         </div>
         <div className="mobile-header-actions">
+          <CloudLock />
           <button
             type="button"
             className={`mobile-profile-btn ${!selected && view === "profiles" ? "is-active" : ""}`}

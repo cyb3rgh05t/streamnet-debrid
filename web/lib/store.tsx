@@ -50,7 +50,10 @@ import {
   getRawPayloadRevision,
   fetchRemoteRevision,
 } from "./cloud";
-import { subscribeCloudSyncEvents } from "./cloudSyncEvents";
+import {
+  subscribeCloudSyncEvents,
+  type CloudLiveStatus,
+} from "./cloudSyncEvents";
 import {
   completionTimes,
   dedupeContinueWatchingShows,
@@ -789,6 +792,7 @@ export interface AppStore {
   setSettings: (next: AppSettings) => void;
   updateSettings: (patch: Partial<AppSettings>) => void;
   auth: AuthSession | null;
+  cloudLive: CloudLiveStatus;
   traktConnected: boolean;
   mdblistConnected: boolean;
   simklConnected: boolean;
@@ -1008,6 +1012,7 @@ export function AppProvider({
     };
   });
   const [auth, setAuth] = useState(() => authClient.session);
+  const [cloudLive, setCloudLive] = useState<CloudLiveStatus>("connecting");
   const [traktConnected, setTraktConnected] = useState(
     () => traktClient.isConnected,
   );
@@ -1025,6 +1030,7 @@ export function AppProvider({
   useEffect(() => {
     return authClient.onSessionChange((session) => {
       setAuth(session);
+      setCloudLive("connecting");
       if (!session) {
         setCloudProfilesHydrated(true);
         setContinueWatching([]);
@@ -2437,7 +2443,7 @@ export function AppProvider({
           void refreshData(undefined, true);
         }, 300);
       }
-    });
+    }, setCloudLive);
     return () => {
       if (debounceTimer) clearTimeout(debounceTimer);
       unsubscribe();
@@ -4454,6 +4460,7 @@ export function AppProvider({
       setSettings,
       updateSettings,
       auth,
+      cloudLive,
       traktConnected,
       mdblistConnected,
       simklConnected,
@@ -4544,6 +4551,7 @@ export function AppProvider({
       settingsSyncState,
       settings,
       auth,
+      cloudLive,
       traktConnected,
       mdblistConnected,
       simklConnected,

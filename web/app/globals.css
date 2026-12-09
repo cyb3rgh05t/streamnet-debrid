@@ -1070,6 +1070,44 @@ input:focus {
   gap: 8px;
 }
 
+/* The cloud lock beside the profile avatar: closed green = live, closed yellow = connecting, open red = down, open grey = no cloud account. */
+.cloud-lock {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.5);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition:
+    color 160ms ease,
+    background 160ms ease;
+}
+
+.cloud-lock.is-connected {
+  color: var(--green);
+  background: color-mix(in srgb, var(--green) 16%, transparent);
+}
+
+.cloud-lock.is-connecting {
+  color: var(--warning-orange);
+  background: color-mix(in srgb, var(--warning-orange) 16%, transparent);
+}
+
+.cloud-lock.is-offline {
+  color: var(--red);
+  background: color-mix(in srgb, var(--red) 16%, transparent);
+}
+
+.cloud-lock:focus-visible {
+  outline: 2px solid var(--accent, var(--orange));
+  outline-offset: 2px;
+}
+
 .vlc-setup-hint {
   display: flex;
   align-items: center;
