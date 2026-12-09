@@ -871,6 +871,19 @@ const server = createServer(async (request, reply) => {
         ],
       });
     }
+    if (url.pathname === "/admin-api/account-stats") {
+      return json(reply, 200, {
+        total: accounts.length,
+        new24h: 2,
+        new7d: 9,
+        neverSynced: 1,
+        online: accounts.filter((account) => account.online_device_count > 0).length,
+        active24h: Math.round(accounts.length * 0.42),
+        active7d: Math.round(accounts.length * 0.71),
+        pendingSignups: 3,
+        passwordResets7d: 5,
+      });
+    }
     if (url.pathname === "/admin-api/accounts") {
       const query = (url.searchParams.get("q") || "").toLowerCase();
       const onlineOnly = url.searchParams.get("online_only") === "1";

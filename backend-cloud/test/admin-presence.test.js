@@ -155,3 +155,22 @@ test("every device removal of the account page is written to the audit log", asy
   const operations = queries.filter(({ sql }) => sql.includes("insert into admin_audit_logs")).map(({ params }) => params[3]);
   assert.deepEqual(operations, ["remove_offline_devices", "remove_devices", "cleanup_device_events"]);
 });
+
+test("the account stats count every account with the same 90-second cutoff and leave out tables of later migrations", async t => {
+  const missing = Object.assign(new Error("no table"), { code: "42P01" });
+  const { app, headers, queries } = await fixture(t, (sql) => {
+    if (sql.includes("never_synced")) return { rows: [{ total: 141, new24h: 1, new7d: 4, never_synced: 6, online: 3, active24h: 40, active7d: 90 }] };
+    if (sql.includes("from pending_signups")) return { rows: [{ count: 2 }] };
+    if (sql.includes("from password_reset_log")) throw missing;
+    return null;
+  });
+  assert.equal((await app.inject({ url: "/admin-api/account-stats" })).statusCode, 401);
+  const response = await app.inject({ url: "/admin-api/account-stats", headers });
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(response.json(), {
+    total: 141, new24h: 1, new7d: 4, neverSynced: 6, online: 3, active24h: 40, active7d: 90, pendingSignups: 2, passwordResets7d: null,
+  });
+  const totals = queries.find(({ sql }) => sql.includes("never_synced")).sql;
+  assert.match(totals, /last_seen >= now\(\) - interval '90 seconds'/);
+  assert.match(queries.find(({ sql }) => sql.includes("from pending_signups")).sql, /expires_at > now\(\)/);
+});

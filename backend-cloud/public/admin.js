@@ -1743,6 +1743,31 @@ async function loadLiveVersions() {
 }
 
 let accountsRequestId = 0;
+
+// The tiles above the account list. They count all accounts, whatever is typed in the search.
+async function loadAccountStats() {
+  const token = state.token;
+  const stats = await api("/admin-api/account-stats");
+  if (token !== state.token) return;
+  const number = (value) => value.toLocaleString("de-DE");
+  const share = (part) => (stats.total ? `${Math.round((part / stats.total) * 100)} %` : "");
+  const tiles = [
+    statTile("Accounts", number(stats.total), { tone: "accent", hint: "Alle Cloud-Konten." }),
+    statTile("Neu", number(stats.new7d), { sub: `${number(stats.new24h)} in 24 Std.`, tone: "teal", hint: "Konten, die in den letzten 7 Tagen angelegt wurden (kleine Zahl: davon in den letzten 24 Stunden)." }),
+    statTile("Online jetzt", number(stats.online), { tone: stats.online ? "ok" : "", hint: "Accounts mit mindestens einem Gerät, das sich in den letzten 90 Sekunden gemeldet hat. Nur neuere App-Versionen melden das." }),
+    statTile("Aktiv 24 Std.", number(stats.active24h), { sub: share(stats.active24h), tone: "info", hint: "Accounts, die in den letzten 24 Stunden synchronisiert haben oder deren Gerät sich gemeldet hat." }),
+    statTile("Aktiv 7 Tage", number(stats.active7d), { sub: share(stats.active7d), tone: "violet", hint: "Wie oben, für die letzten 7 Tage." }),
+    statTile("Nie synchronisiert", number(stats.neverSynced), { sub: share(stats.neverSynced), tone: stats.neverSynced ? "warn" : "ok", hint: "Konten ohne Cloud-Stand: angelegt, aber nie ein Gerät synchronisiert." }),
+  ];
+  if (stats.pendingSignups !== null) {
+    tiles.push(statTile("Unbestätigt", number(stats.pendingSignups), { tone: stats.pendingSignups ? "pink" : "", hint: "Registrierungen, deren Bestätigungslink noch gilt. Das sind noch keine Konten und zählen oben nicht mit." }));
+  }
+  if (stats.passwordResets7d !== null) {
+    tiles.push(statTile("Passwort-Resets", number(stats.passwordResets7d), { sub: "7 Tage", hint: "Angefragte Passwort-Resets der letzten 7 Tage. Einzelheiten unter E-Mails." }));
+  }
+  byId("accounts-stats").replaceChildren(...tiles);
+}
+const loadAccountsPage = () => Promise.all([loadAccounts(), loadAccountStats()]);
 async function loadAccounts() {
   const requestId = ++accountsRequestId;
   const token = state.token;
@@ -2145,7 +2170,7 @@ async function refreshVisiblePresence() {
         byId("metrics").querySelector('[data-action="online-filter"] .metric-value').textContent = result.online_devices;
       }
     } else if (accountsVisible) {
-      await loadAccounts();
+      await loadAccountsPage();
     }
     presenceRefreshFailed = false;
   } catch (error) {
@@ -6932,7 +6957,7 @@ function selectView(view) {
   };
   const viewLoaders = {
     dashboard: loadDashboard,
-    accounts: loadAccounts,
+    accounts: loadAccountsPage,
     sync: loadSyncHealth,
     versions: loadVersionStatus,
     maintenance: loadMaintenance,
@@ -6995,7 +7020,7 @@ byId("rc-app-reset").addEventListener("click", () => {
 for (const [id, load] of [
   ["global-refresh", loadGlobal],
   ["dashboard-refresh", loadDashboard],
-  ["refresh-button", loadAccounts],
+  ["refresh-button", loadAccountsPage],
   ["sync-stats-refresh", loadSyncHealth],
   ["version-stats-refresh", loadVersionStatus],
   ["maintenance-refresh", loadMaintenance],

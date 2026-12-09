@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.097] - 2026-12-09
+
+- Backend, Admin-Panel: **Die Seite „Accounts“ hat Statistik-Karten** über der Liste (im Stil der anderen Seiten, mit Info-Hinweisen): Accounts gesamt, Neu (7 Tage, klein dahinter die letzten 24 Stunden), Online jetzt (Accounts mit einem Gerät, das sich in den letzten 90 Sekunden gemeldet hat), Aktiv 24 Std. und Aktiv 7 Tage (Cloud-Stand aktualisiert oder Gerät gemeldet, mit Anteil an allen Accounts), Nie synchronisiert, Unbestätigt (Registrierungen mit noch gültigem Link, noch keine Konten) und Passwort-Resets der letzten 7 Tage. Die Zahlen zählen immer alle Accounts, unabhängig von Suche und Online-Filter; sie laden mit der Liste, mit „Aktualisieren“ und bei jeder Auffrischung der Online-Anzeige. Neue Route `GET /admin-api/account-stats`. Die Karten „Unbestätigt“ und „Passwort-Resets“ erscheinen erst, wenn die Migrationen 025 und 027 gelaufen sind. Es werden keine Daten gelöscht oder verändert, keine Migration nötig.
+
 ## [Backend 2.6.096] - 2026-12-09
 
 - Backend, Admin-Panel: **Neuer Reiter „Passwort-Resets“ auf der Seite „E-Mails“.** Jede Anfrage „Passwort vergessen“ wird gespeichert: wann, für welche Adresse und was daraus wurde (Passwort gesetzt, Link noch offen, Link abgelaufen, Unbekannte Adresse = oft ein Tippfehler, Mail nicht gesendet). Oben stehen die Zahlen (24 Stunden, 7 Tage, offen, gesetzt ...), darunter die letzten 50 Anfragen. Der Verlauf enthält keine Links oder Tokens. Er wird **nie automatisch gelöscht** (die Wartung fasst ihn nicht an), nur mit „Verlauf löschen“ im Panel (mit Rückfrage und Eintrag im Audit-Protokoll). Löscht jemand sein Konto, verschwinden dessen Einträge (und seine Zustellmeldungen) mit, damit die Zusage „Konto und Daten werden gelöscht“ stimmt. Die Anfragen der letzten Stunden vor dem Update übernimmt die Migration aus den vorhandenen Reset-Links. Fehler beim Protokollieren stoppen nie einen Passwort-Reset.

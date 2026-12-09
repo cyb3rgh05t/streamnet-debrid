@@ -1051,6 +1051,49 @@ export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLo
     return { ...(await readVersionStatus(pool, latest)), lookupErrors };
   });
 
+  // The numbers above the account list (independent of the search and the online filter). The two optional tables
+  // belong to later migrations; without them their tiles simply show nothing.
+  app.get("/admin-api/account-stats", async (request, reply) => {
+    reply.header("Cache-Control", "no-store");
+    await authenticatedAdmin(request, pool, jwtKey);
+    const optional = async (sql) => {
+      try {
+        return Number((await pool.query(sql)).rows[0].count);
+      } catch (error) {
+        if (error?.code === "42P01") return null;
+        throw error;
+      }
+    };
+    const [totals, pendingSignups, resets7d] = await Promise.all([
+      pool.query(
+        `select count(*)::int as total,
+                count(*) filter (where a.created_at > now() - interval '24 hours')::int as new24h,
+                count(*) filter (where a.created_at > now() - interval '7 days')::int as new7d,
+                count(*) filter (where s.account_id is null)::int as never_synced,
+                count(*) filter (where p.last_seen >= now() - interval '${presenceTimeoutSeconds} seconds')::int as online,
+                count(*) filter (where greatest(s.updated_at, p.last_seen) > now() - interval '24 hours')::int as active24h,
+                count(*) filter (where greatest(s.updated_at, p.last_seen) > now() - interval '7 days')::int as active7d
+           from accounts a
+           left join account_sync_snapshots s on s.account_id = a.id
+           left join (select account_id, max(last_seen) as last_seen from device_presence group by account_id) p on p.account_id = a.id`,
+      ),
+      optional("select count(*)::int as count from pending_signups where expires_at > now()"),
+      optional("select count(*)::int as count from password_reset_log where requested_at > now() - interval '7 days'"),
+    ]);
+    const row = totals.rows[0];
+    return {
+      total: row.total,
+      new24h: row.new24h,
+      new7d: row.new7d,
+      neverSynced: row.never_synced,
+      online: row.online,
+      active24h: row.active24h,
+      active7d: row.active7d,
+      pendingSignups,
+      passwordResets7d: resets7d,
+    };
+  });
+
   app.get("/admin-api/accounts", async (request, reply) => {
     reply.header("Cache-Control", "no-store");
     await authenticatedAdmin(request, pool, jwtKey);
