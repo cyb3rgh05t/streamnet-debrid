@@ -4776,7 +4776,7 @@ body.is-sorting-active * {
   }
 }
 /* The settings, IPTV and maintenance pages use the accent colour of the panel for every card and tab. */
-:is(#settings-view, #mail-view, #iptv-view, #maintenance-view, #version-stats-view) {
+:is(#settings-view, #mail-view, #iptv-view, #maintenance-view, #version-stats-view, #accounts-view) {
   --tone: var(--accent);
 }
 .settings-tabs {
@@ -4818,7 +4818,7 @@ body.is-sorting-active * {
 .settings-tab[aria-pressed="true"]::before {
   opacity: 1;
 }
-:is(#settings-view .settings-panel, #mail-view .settings-panel, #iptv-view .iptv-panel, #maintenance-view .maintenance-panel, #version-stats-view .version-status-panel) {
+:is(#settings-view .settings-panel, #mail-view .settings-panel, #accounts-view .stats-panel, #iptv-view .iptv-panel, #maintenance-view .maintenance-panel, #version-stats-view .version-status-panel) {
   margin: 0 0 18px;
   border-color: color-mix(in srgb, var(--tone) 28%, transparent);
   border-left-color: var(--tone);
@@ -4829,7 +4829,7 @@ body.is-sorting-active * {
 .version-panel.is-tab-hidden {
   display: none;
 }
-:is(#settings-view .settings-panel, #mail-view .settings-panel, #iptv-view .iptv-panel, #maintenance-view .maintenance-panel, #version-stats-view .version-status-panel) .eyebrow {
+:is(#settings-view .settings-panel, #mail-view .settings-panel, #accounts-view .stats-panel, #iptv-view .iptv-panel, #maintenance-view .maintenance-panel, #version-stats-view .version-status-panel) .eyebrow {
   color: var(--tone);
 }
 :is(#settings-view, #mail-view) .settings-panel .section-heading {

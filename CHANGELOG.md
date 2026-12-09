@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.100] - 2026-12-09
+
+- Backend, Admin-Panel: **Die Statistik-Karten auf der Seite „Accounts“ sitzen jetzt in einer Box** („Übersicht · Accounts im Überblick“) mit dem Akzentrand wie auf den anderen Seiten; vorher standen sie lose über der Liste. Keine Migration nötig, es werden keine Daten verändert.
+
 ## [Backend 2.6.099] - 2026-12-09
 
 - Backend, Admin-Panel: **Alle Seiten haben denselben Kopf mit „Stand“-Plakette.** Neben „Aktualisieren“ steht auf Dashboard, Accounts, Remote Config, Sync Stats, Version Stats, IPTV-Panel, Wartung, E-Mails, Einstellungen und Audit-Protokoll jetzt dieselbe Plakette „Stand HH:MM:SS“: wann die Daten der Seite zuletzt geladen wurden (beim Öffnen, bei „Aktualisieren“ und bei der automatischen Auffrischung der Accounts). Das Dashboard hatte „Aktualisiert HH:MM“, jetzt gilt für alle dasselbe Format; beim IPTV-Panel steht „aktualisiert jede Minute“ als Tooltip an der Plakette. Die Einstellungen haben dafür einen „Aktualisieren“-Knopf bekommen.

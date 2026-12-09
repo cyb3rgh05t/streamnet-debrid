@@ -6,8 +6,8 @@
     <meta name="robots" content="noindex,nofollow,noarchive" />
     <title>StreamNet Admin</title>
     <link rel="icon" href="/assets/streamnet-icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/admin/admin.css?v=1.0.114" />
-    <script src="/admin/admin.js?v=1.0.114" defer></script>
+    <link rel="stylesheet" href="/admin/admin.css?v=1.0.115" />
+    <script src="/admin/admin.js?v=1.0.115" defer></script>
   </head>
   <body>
     <div id="page-loading"></div>
@@ -831,7 +831,15 @@
               </button>
             </div>
           </header>
-          <div id="accounts-stats" class="stat-tiles"></div>
+          <section class="version-panel stats-panel" aria-labelledby="accounts-stats-title">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">ÜBERSICHT</p>
+                <h2 id="accounts-stats-title">Accounts im Überblick</h2>
+              </div>
+            </div>
+            <div id="accounts-stats" class="stat-tiles"></div>
+          </section>
           <div class="list-card">
           <div class="toolbar">
             <label class="search-field">
