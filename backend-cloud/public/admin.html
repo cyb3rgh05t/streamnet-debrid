@@ -6,16 +6,16 @@
     <meta name="robots" content="noindex,nofollow,noarchive" />
     <title>StreamNet Admin</title>
     <link rel="icon" href="/assets/streamnet-icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/admin/admin.css?v=1.0.112" />
-    <script src="/admin/admin.js?v=1.0.112" defer></script>
+    <link rel="stylesheet" href="/admin/admin.css?v=1.0.114" />
+    <script src="/admin/admin.js?v=1.0.114" defer></script>
   </head>
   <body>
     <div id="page-loading"></div>
     <main id="login-view" class="login-shell">
       <section class="login-panel" aria-labelledby="login-title">
         <img
-          src="/assets/streamnetapp-logo.svg"
-          alt="StreamNet"
+          src="/assets/streamnetcloud-logo.svg"
+          alt="StreamNet Cloud"
           class="login-logo"
         />
         <p class="eyebrow">CONTROL ROOM</p>
@@ -50,8 +50,8 @@
       <aside class="sidebar">
         <div class="sidebar-brand">
           <img
-            src="/assets/streamnetapp-logo.svg"
-            alt="StreamNet"
+            src="/assets/streamnetcloud-logo.svg"
+            alt="StreamNet Cloud"
             class="brand-logo"
           />
           <button
@@ -253,9 +253,7 @@
               </p>
             </div>
             <div id="dashboard-header-actions" class="dashboard-header-actions">
-              <span class="dashboard-updated"
-                >Aktualisiert <time id="dashboard-updated">—</time></span
-              >
+              <span class="dashboard-updated" data-stand hidden></span>
               <button
                 id="dashboard-refresh"
                 class="button secondary"
@@ -513,6 +511,7 @@
               <p class="dashboard-panel-description">Cloud-Sync der letzten 24 Stunden: wer pusht wie oft, wie groß die Uploads sind und von welchen Geräten.</p>
             </div>
             <div class="dashboard-header-actions">
+              <span class="dashboard-updated" data-stand hidden></span>
               <button id="sync-stats-refresh" class="button secondary" type="button">
                 <svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M20 7v5h-5" />
@@ -571,6 +570,7 @@
               <p class="dashboard-panel-description">Welche Geräte und Accounts laufen nicht auf der aktuellen App- oder Web-Version.</p>
             </div>
             <div class="dashboard-header-actions">
+              <span class="dashboard-updated" data-stand hidden></span>
               <button id="version-stats-refresh" class="button secondary" type="button">
                 <svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M20 7v5h-5" />
@@ -657,6 +657,7 @@
               <p class="dashboard-panel-description">Datenbank aufräumen, verkleinern und sichern. Dieselben Schritte wie das Skript <code>db-cleanup.js</code>, mit Probelauf vor jeder Änderung.</p>
             </div>
             <div class="dashboard-header-actions">
+              <span class="dashboard-updated" data-stand hidden></span>
               <button id="maintenance-refresh" class="button secondary" type="button">
                 <svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M20 7v5h-5" />
@@ -818,6 +819,7 @@
               <p class="dashboard-panel-description">Alle Cloud-Konten mit Zahlen oben und der Liste darunter. Ein Klick auf eine Zeile öffnet den Account.</p>
             </div>
             <div class="dashboard-header-actions">
+              <span class="dashboard-updated" data-stand hidden></span>
               <button id="refresh-button" class="button secondary" type="button">
                 <svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M20 7v5h-5" />
@@ -897,6 +899,7 @@
               <p class="dashboard-panel-description">Zentrale Konfiguration: Collections und Home-Kataloge für alle Geräte, dazu Playlists und Add-ons für bestehende Accounts.</p>
             </div>
             <div class="dashboard-header-actions">
+              <span class="dashboard-updated" data-stand hidden></span>
               <button id="global-refresh" class="button secondary" type="button">
                 <svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M20 7v5h-5" />
@@ -2444,6 +2447,7 @@
               <p class="dashboard-panel-description">Alles rund um die Mails des Servers: was aus ihnen wurde (Zustellung) und die Mail an Nutzer alter App-Versionen. Resend-Schlüssel und Absender stehen unter Einstellungen.</p>
             </div>
             <div class="dashboard-header-actions">
+              <span class="dashboard-updated" data-stand hidden></span>
               <button id="mail-refresh" class="button secondary" type="button">
                 <svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M20 7v5h-5" />
@@ -2570,6 +2574,18 @@
                 Einstellungen
               </h2>
               <p class="dashboard-panel-description">Alles, was sich im Admin-Panel einstellen lässt, an einem Ort: Verbindungen zu anderen Diensten, Server-Werte, App-Version und die Wartung.</p>
+            </div>
+            <div class="dashboard-header-actions">
+              <span class="dashboard-updated" data-stand hidden></span>
+              <button id="settings-refresh" class="button secondary" type="button">
+                <svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M20 7v5h-5" />
+                  <path d="M4 17v-5h5" />
+                  <path d="M5.6 9a7 7 0 0 1 11.6-2L20 12" />
+                  <path d="M18.4 15a7 7 0 0 1-11.6 2L4 12" />
+                </svg>
+                <span>Aktualisieren</span>
+              </button>
             </div>
           </header>
 
@@ -2752,6 +2768,7 @@
               <p class="dashboard-panel-description">Was im Admin-Panel geändert wurde. Eine Aktion für alle Accounts (Kategorie „Global“) steht hier als ein Eintrag mit der Zahl der betroffenen Accounts, nicht einmal je Account. Ein Klick auf eine Zeile zeigt die Einzelheiten. Die Revision steht nur bei Änderungen an Cloud-Daten eines Accounts.</p>
             </div>
             <div class="dashboard-header-actions">
+              <span class="dashboard-updated" data-stand hidden></span>
               <button id="audits-refresh" class="button secondary" type="button">
                 <svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M20 7v5h-5" />

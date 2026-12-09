@@ -4,6 +4,11 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.099] - 2026-12-09
+
+- Backend, Admin-Panel: **Alle Seiten haben denselben Kopf mit „Stand“-Plakette.** Neben „Aktualisieren“ steht auf Dashboard, Accounts, Remote Config, Sync Stats, Version Stats, IPTV-Panel, Wartung, E-Mails, Einstellungen und Audit-Protokoll jetzt dieselbe Plakette „Stand HH:MM:SS“: wann die Daten der Seite zuletzt geladen wurden (beim Öffnen, bei „Aktualisieren“ und bei der automatischen Auffrischung der Accounts). Das Dashboard hatte „Aktualisiert HH:MM“, jetzt gilt für alle dasselbe Format; beim IPTV-Panel steht „aktualisiert jede Minute“ als Tooltip an der Plakette. Die Einstellungen haben dafür einen „Aktualisieren“-Knopf bekommen.
+- Backend, Admin-Panel: **Das neue Cloud-Logo in der Seitenleiste** (und auf der Anmeldeseite des Panels) statt des alten App-Logos, etwas größer. Keine Migration nötig, es werden keine Daten verändert.
+
 ## [Backend 2.6.098] - 2026-12-09
 
 - Backend, Admin-Panel: **Einheitliche Kopfzeile auf „Accounts“, „Remote Config“ und „Audit-Protokoll“.** Wie bei Sync Stats, Version Stats, IPTV-Panel und den übrigen Seiten stehen oben jetzt das Symbol, der Seitentitel mit Info-Hinweis (die Beschreibung ist ein Tooltip) und rechts „Aktualisieren“; beim Audit-Protokoll daneben „Protokoll leeren“. Die Texte, die vorher als Überschrift („ZENTRALE KONFIGURATION“, „Letzte Änderungen“), Einleitung und Hinweiszeile standen, sind in den Tooltip gewandert. Die Liste mit Suche und Tabelle (Accounts, Audit) sitzt darunter in einer eigenen Karte, die Statistik-Karten der Accounts-Seite stehen direkt unter der Kopfzeile.

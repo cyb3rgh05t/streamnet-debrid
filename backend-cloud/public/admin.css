@@ -196,8 +196,8 @@ h2 {
   border-right: 1px solid var(--line);
 }
 .brand-logo {
-  width: 165px;
-  margin: 0 8px 38px;
+  width: 190px;
+  margin: 0 4px 34px;
 }
 .sidebar-brand {
   display: flex;
@@ -2610,7 +2610,7 @@ pre {
     border-bottom: 1px solid var(--line);
   }
   .brand-logo {
-    width: 150px;
+    width: 175px;
     margin: 0;
   }
   .button.mobile-menu-toggle {

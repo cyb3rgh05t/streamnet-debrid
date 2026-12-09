@@ -256,6 +256,14 @@ function formatDate(value) {
   }).format(new Date(value));
 }
 
+// The "Stand HH:MM:SS" pill in the header of a page (next to "Aktualisieren"): when its data was loaded last.
+function markStand(viewId) {
+  const pill = document.querySelector(`#${viewId} [data-stand]`);
+  if (!pill) return;
+  pill.textContent = `Stand ${new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(new Date())}`;
+  pill.hidden = false;
+}
+
 function formatBytes(value) {
   const bytes = Number(value || 0);
   const units = ["B", "KB", "MB", "GB", "TB"];
@@ -956,10 +964,7 @@ async function loadDashboard() {
     title: formatAuditOperation(audit.operation),
     detail: `${auditAccountLabel(audit, "Account entfernt")} · ${formatDate(audit.created_at)}${audit.reason ? ` · ${audit.reason}` : ""}`,
   })), "Noch keine Änderungen protokolliert.");
-  byId("dashboard-updated").textContent = new Intl.DateTimeFormat("de-DE", {
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date());
+  markStand("dashboard-home-view");
   await Promise.all([loadLiveVersions(), loadDeviceActivity(), loadSyncAlerts(), loadVersionSummary()]);
 }
 
@@ -1762,7 +1767,7 @@ async function loadAccountStats() {
   }
   byId("accounts-stats").replaceChildren(...tiles);
 }
-const loadAccountsPage = () => Promise.all([loadAccounts(), loadAccountStats()]);
+const loadAccountsPage = () => Promise.all([loadAccounts(), loadAccountStats()]).then(() => markStand("accounts-view"));
 async function loadAccounts() {
   const requestId = ++accountsRequestId;
   const token = state.token;
@@ -5872,6 +5877,7 @@ function showIptvNotice({ kind, title, text, setup = false }) {
   byId("iptv-status").className = plain ? "banner hidden" : `banner is-${kind}`;
   byId("iptv-stand").textContent = plain ? text : "";
   byId("iptv-stand").hidden = !plain || !text;
+  byId("iptv-stand").title = "Der Server fragt das Panel jede Minute ab.";
   byId("iptv-status-title").textContent = title;
   byId("iptv-status-text").textContent = plain ? "" : text;
   byId("iptv-setup").classList.toggle("hidden", !setup);
@@ -5889,7 +5895,7 @@ function renderIptvLive(live, error, settings, devicesOnline) {
       ? { kind: "error", title: "Das Panel antwortet nicht wie erwartet", text: error }
       : !settings.enabled
         ? { kind: "warn", title: "Die Abfrage ist ausgeschaltet", text: "Der Server fragt das Panel gerade nicht ab. Der Schalter steht unter Einstellungen.", setup: true }
-        : { kind: "plain", title: "", text: live ? `Stand ${stamp} · aktualisiert jede Minute` : "Warte auf die erste Abfrage …" };
+        : { kind: "plain", title: "", text: live ? `Stand ${stamp}` : "Warte auf die erste Abfrage …" };
   showIptvNotice(notice);
   if (!live) return;
   const total = live.total.all;
@@ -6410,7 +6416,7 @@ byId("webhook-clear-events").addEventListener("click", async (event) => {
 byId("mail-refresh").addEventListener("click", (event) => {
   const button = event.currentTarget;
   setButtonBusy(button, true, "Lade …");
-  loadMail().catch((error) => showToast(error.message, "error")).finally(() => setButtonBusy(button, false));
+  loadMail().then(() => markStand("mail-view")).catch((error) => showToast(error.message, "error")).finally(() => setButtonBusy(button, false));
 });
 byId("webhook-refresh").addEventListener("click", (event) => webhookAction(event.currentTarget, "Lade …", () => api("/admin-api/mail/webhook")));
 byId("webhook-create").addEventListener("click", (event) =>
@@ -6964,7 +6970,11 @@ function selectView(view) {
   };
   byId("page-title").textContent = viewTitles[view] ?? viewTitles.audits;
   const load = viewLoaders[view] ?? loadAudits;
-  load().catch((error) => showToast(error.message, "error"));
+  const standViews = {
+    dashboard: "dashboard-home-view", accounts: "accounts-view", sync: "sync-stats-view", versions: "version-stats-view",
+    maintenance: "maintenance-view", mail: "mail-view", settings: "settings-view", global: "global-view", audits: "audits-view",
+  };
+  load().then(() => markStand(standViews[view])).catch((error) => showToast(error.message, "error"));
 }
 
 byId("login-form").addEventListener("submit", async (event) => {
@@ -7018,6 +7028,7 @@ for (const [id, load] of [
   ["refresh-button", loadAccountsPage],
   ["sync-stats-refresh", loadSyncHealth],
   ["audits-refresh", loadAudits],
+  ["settings-refresh", loadSettings],
   ["version-stats-refresh", loadVersionStatus],
   ["maintenance-refresh", loadMaintenance],
   ["account-refresh-button", () => openAccount(state.selectedAccount.account.id)],
@@ -7032,6 +7043,7 @@ for (const [id, load] of [
     if (id === "refresh-button") state.accounts.offset = 0;
     try {
       await load();
+      markStand(button.closest("[id$=\"-view\"]").id);
     } catch (error) {
       showToast(error.message, "error");
     } finally {
