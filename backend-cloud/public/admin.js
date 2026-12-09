@@ -6232,7 +6232,7 @@ function setupTabs(name, storageKey) {
     buttons.forEach((button) => button.setAttribute("aria-pressed", String(button.getAttribute(`data-${name}-tab-button`) === tab)));
     panels.forEach((panel) => panel.classList.toggle("is-tab-hidden", panel.getAttribute(`data-${name}-tab`) !== tab));
     try {
-      localStorage.setItem(storageKey, tab);
+      sessionStorage.setItem(storageKey, tab);
     } catch {
       // Storage can be blocked; the tab then is not remembered.
     }
@@ -6240,7 +6240,7 @@ function setupTabs(name, storageKey) {
   buttons.forEach((button) => button.addEventListener("click", () => select(button.getAttribute(`data-${name}-tab-button`))));
   let saved = null;
   try {
-    saved = localStorage.getItem(storageKey);
+    saved = sessionStorage.getItem(storageKey);
   } catch {
     // See above.
   }

@@ -19,6 +19,9 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 ## [2.6.049] - 2026-12-08
 
 - Android, Cloud: **Die Änderung aus 2.6.048 griff nicht, jetzt greift sie.** Der Dump vom 08.12. zeigt, dass Geräte mit 2.6.048 (z. B. ein Handy) nach jedem Wiedergabe-Push eine Sekunde später einen zweiten Upload derselben Größe schicken, den der Server mit „unverändert“ beantwortet. Grund: Der Server speichert den Snapshot normalisiert (er wirft z. B. die doppelte `catalogs`-Liste weg, gespeichert ca. 118 KB, hochgeladen ca. 220 KB), der Vergleich „Cloud-Stand = unser Stand“ konnte deshalb nie zutreffen. Jetzt überspringt die App den Upload auch dann, wenn die Cloud noch genau auf der Revision steht, die unser letzter Upload erzeugt hat, und der Inhalt derselbe ist. Hat ein anderes Gerät etwas geändert (neue Revision), oder ist der letzte Upload fehlgeschlagen, wird weiter hochgeladen; „Cloud-Sync erzwingen“ lädt immer hoch. Gebaut und per Unit-Test geprüft; auf einem Gerät nicht ausprobiert.
+## [Backend 2.6.090] - 2026-12-09
+
+- Backend, Admin-Panel: **Behebt den fehlgeschlagenen Testlauf von 2.6.089.** Der gewählte Reiter (Einstellungen, IPTV-Panel, Wartung, Version Stats) wurde im `localStorage` gemerkt, der Test `public-localization` erlaubt dort aber nur die Reihenfolge der Dashboard-Karten. Der Reiter steht jetzt im `sessionStorage`: Er bleibt beim Neuladen der Seite erhalten, beim nächsten Öffnen des Panels startet wieder der erste Reiter. Sonst keine Änderung, keine Migration nötig.
 ## [Backend 2.6.089] - 2026-12-09
 
 - Backend, Admin-Panel: **Version Stats hat Reiter und die Karten der Einstellungen-Seite (Akzentrand).** Die Reiter: „Apps“ und „Web-Player“. Der zuletzt gewählte Reiter wird gemerkt. Sync Stats behält sein bisheriges Layout (eine Karte mit Kennzahlen und Tabelle).
