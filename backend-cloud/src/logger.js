@@ -6,6 +6,7 @@ const routeActions = new Map([
   ["POST /auth-login", "Account sign-in"],
   ["POST /cloud-auth-email", "Account created"],
   ["GET /verify-email", "Email confirmation opened"],
+  ["POST /webhooks/resend", "Resend mail event received"],
   ["POST /auth-refresh", "Session refreshed"],
   ["POST /app-usage-event", "App usage recorded"],
   ["POST /account-sync-pull", "Cloud snapshot loaded"],

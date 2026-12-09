@@ -25,9 +25,17 @@ export function escapeHtml(value) {
 // Line breaks inside a paragraph survive as <br> (Outlook ignores white-space: pre-line).
 const paragraphHtml = (text) => escapeHtml(text).replace(/\r?\n/g, "<br>");
 
-function wordmark() {
+function wordmark(baseUrl) {
+  if (baseUrl) {
+    return `<img src="${escapeHtml(baseUrl)}/assets/streamnetcloud-logo.png" width="280" alt="StreamNet Cloud" style="display:block;width:280px;max-width:100%;height:auto;border:0;font-family:${font};font-size:22px;font-weight:800;color:${colors.text}">`;
+  }
   return `<span style="font-family:${font};font-size:26px;font-weight:800;letter-spacing:0.08em;color:${colors.text}">STREAM<span style="color:${colors.accent}">NET</span></span>
         <div style="font-family:${font};font-size:11px;font-weight:700;letter-spacing:0.32em;color:${colors.muted};margin-top:4px">CLOUD</div>`;
+}
+
+function clubLogo(baseUrl) {
+  if (!baseUrl) return "";
+  return `<img src="${escapeHtml(baseUrl)}/assets/streamnet-club-logo.png" width="150" alt="StreamNet Club" style="display:block;margin:0 auto 12px;width:150px;max-width:100%;height:auto;border:0;font-family:${font};font-size:13px;color:${colors.muted}">`;
 }
 
 function button({ label, url }, fallback = "") {
@@ -71,7 +79,8 @@ function blockText(entry) {
  * footer: a short line below the card (why the mail was sent). preheader: the preview text of the mail list.
  * Returns { html, text }.
  */
-export function renderMail({ blocks, preheader = "", footer = "", lang = "en" }) {
+export function renderMail({ blocks, preheader = "", footer = "", lang = "en", baseUrl = "" }) {
+  const base = String(baseUrl || "").replace(/\/+$/, "");
   const body = blocks.map(blockHtml).join("\n        ");
   const footerHtml = footer
     ? `<p style="margin:0 0 6px;font-family:${font};font-size:12px;line-height:1.6;color:${colors.muted}">${paragraphHtml(footer)}</p>`
@@ -91,13 +100,13 @@ export function renderMail({ blocks, preheader = "", footer = "", lang = "en" })
     <tr><td align="center" style="padding:32px 12px">
       <table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:560px">
         <tr><td align="center" style="padding:0 0 22px">
-          ${wordmark()}
+          ${wordmark(base)}
         </td></tr>
         <tr><td bgcolor="${colors.card}" style="background:${colors.card};border:1px solid ${colors.line};border-top:3px solid ${colors.accent};border-radius:12px;padding:32px 32px 30px">
         ${body}
         </td></tr>
         <tr><td align="center" style="padding:20px 12px 0">
-          ${footerHtml}<p style="margin:0;font-family:${font};font-size:12px;line-height:1.6;color:${colors.muted}">StreamNet Cloud</p>
+          ${clubLogo(base)}${footerHtml}<p style="margin:0;font-family:${font};font-size:12px;line-height:1.6;color:${colors.muted}">StreamNet Cloud</p>
         </td></tr>
       </table>
     </td></tr>

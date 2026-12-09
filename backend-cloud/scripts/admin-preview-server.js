@@ -421,6 +421,28 @@ const server = createServer(async (request, reply) => {
         unreadable: false,
       });
     }
+    if (url.pathname.startsWith("/admin-api/mail/webhook")) {
+      const ago = (hours) => new Date(Date.now() - hours * 3_600_000).toISOString();
+      const events = ["email.sent", "email.delivered", "email.delivery_delayed", "email.bounced", "email.complained", "email.failed", "email.suppressed"];
+      const view = {
+        endpoint: "https://cloud.example.com/webhooks/resend",
+        endpointUsable: true,
+        resendConfigured: true,
+        configured: true,
+        webhookId: "4dd369bc-aa82-4ff3-97de-514ae3000ee0",
+        events,
+        createdAt: ago(48),
+        counts: { "email.sent": 42, "email.delivered": 39, "email.delivery_delayed": 1, "email.bounced": 2, "email.complained": 0 },
+        problems: [
+          { type: "email.bounced", recipient: "tippfehler@gmial.com", subject: "StreamNet Cloud: Confirm your email / E-Mail bestätigen", detail: "Permanent/General: The recipient's email address does not exist", at: ago(3) },
+          { type: "email.delivery_delayed", recipient: "voll@example.org", subject: "StreamNet Cloud: Reset your password", detail: "Mailbox full", at: ago(20) },
+        ],
+        lastEventAt: ago(0.2),
+        missing: false,
+      };
+      if (url.pathname.endsWith("/check")) return json(reply, 200, { ok: true, message: "Der Webhook ist bei Resend eingeschaltet und zeigt auf diesen Server." });
+      return json(reply, 200, view);
+    }
     if (url.pathname.startsWith("/admin-api/mail/outdated")) {
       if (url.pathname.endsWith("/defaults")) {
         return json(reply, 200, {

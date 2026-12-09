@@ -13,6 +13,8 @@ This is the self-hosted StreamNet backend. The production Android build uses it 
 
 Password reset uses the Resend HTTP API. Configure `RESEND_API_KEY`, a verified `EMAIL_FROM` identity, and optionally `PASSWORD_RESET_TTL_MINUTES` in the server `.env`. Reset tokens are stored only as hashes, expire automatically, are single-use, and revoke existing account sessions after a successful password change.
 
+Delivery reports: the admin panel (Einstellungen > E-Mail > "Zustellung") creates a Resend webhook with one click (`POST /admin-api/mail/webhook/create`; needs `PUBLIC_BASE_URL` on https and a Resend key with full access, migration `026_resend_webhook.sql`). Resend then calls `POST /webhooks/resend` with delivered, delayed, bounced, complained, failed and suppressed events. Every call is verified against the signing secret (Svix scheme, HMAC-SHA256 over `id.timestamp.body`, five minutes of tolerance), which is stored encrypted and never returned. Events are stored once per delivery id, kept for 30 days and summarised in the panel (counts of the last 7 days and the latest problems). Mails use the PNG logos from `public/assets` (`/assets/streamnetcloud-logo.png`, `/assets/streamnet-club-logo.png`), because mail programs do not show SVG.
+
 ## Local or Server Setup
 
 1. Copy `.env.example` to `.env` and set your real domain, passwords, JWT secret, and Google Web Client ID if Google sign-in is required.

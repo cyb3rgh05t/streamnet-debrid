@@ -32,6 +32,7 @@ import { registerPresenceRoutes } from "./presence.js";
 import { buildAccountSyncEvent, normalizeSourceDeviceId, syncEventKinds } from "./sync-events.js";
 import { readMaintenanceSettings, startMaintenance } from "./maintenance.js";
 import { passwordResetMail, verificationMail } from "./mail-templates.js";
+import { registerResendWebhookReceiver } from "./resend-webhook.js";
 import {
   confirmationHours,
   deletePendingSignup,
@@ -109,10 +110,12 @@ registerAdminRoutes(app, {
   appPolicy,
   publicDirectory,
   databaseUrl: config.databaseUrl,
+  publicBaseUrl: config.publicBaseUrl,
   tmdbLookup: () => runtimeSettings.tmdbLookup(),
 });
 registerPresenceRoutes(app, { pool, authenticatedAccount });
 registerConfirmationRoute(app, { pool, hashToken });
+registerResendWebhookReceiver(app, { pool, jwtKey });
 
 function randomCode(length) {
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -667,22 +670,27 @@ app.post("/app-usage-event", async (request, reply) => {
   return reply.send({ ok: true });
 });
 
+const publicAssets = new Map([
+  ["streamnet-logo.svg", "image/svg+xml"],
+  ["streamnet-club-logo.svg", "image/svg+xml"],
+  ["streamnetapp-logo.svg", "image/svg+xml"],
+  ["streamnet-icon.svg", "image/svg+xml"],
+  ["streamnetcloud-logo.svg", "image/svg+xml"],
+  ["streamnetcloud-icon.svg", "image/svg+xml"],
+  // Mail programs do not show SVG, so the mails use these PNG copies.
+  ["streamnetcloud-logo.png", "image/png"],
+  ["streamnet-club-logo.png", "image/png"],
+]);
+
 app.get("/assets/:asset", async (request, reply) => {
   const asset = String(request.params.asset || "");
-  if (
-    !new Set([
-      "streamnet-logo.svg",
-      "streamnet-club-logo.svg",
-      "streamnetapp-logo.svg",
-      "streamnet-icon.svg",
-    ]).has(asset)
-  ) {
+  if (!publicAssets.has(asset)) {
     return reply.code(404).send({ error: "Asset not found" });
   }
   const servedAsset =
     asset === "streamnet-logo.svg" ? "streamnet-club-logo.svg" : asset;
   return reply
-    .type("image/svg+xml")
+    .type(publicAssets.get(asset))
     .send(await readFile(path.join(publicDirectory, "assets", servedAsset)));
 });
 

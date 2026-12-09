@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>StreamNet Cloud</title>
-    <link rel="icon" href="/assets/streamnet-icon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/assets/streamnetcloud-icon.svg" type="image/svg+xml" />
     <style>
       :root {
         --bg-1: #0f0d0b;
@@ -72,7 +72,16 @@
 
       .topbar {
         display: flex;
-        justify-content: flex-end;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+      }
+
+      .club-logo {
+        height: 26px;
+        width: auto;
+        max-width: 100%;
+        display: block;
       }
 
       .lang-switch {
@@ -159,7 +168,7 @@
         gap: 12px;
       }
       .brand-logo {
-        width: min(290px, 100%);
+        width: min(340px, 100%);
         height: auto;
         display: block;
       }
@@ -775,7 +784,14 @@
           border-radius: 18px;
         }
         .topbar {
-          justify-content: stretch;
+          flex-direction: column;
+          align-items: stretch;
+          gap: 10px;
+        }
+        .club-logo {
+          height: auto;
+          width: min(240px, 80%);
+          margin: 0 auto;
         }
         .lang-switch {
           width: 100%;
@@ -863,6 +879,11 @@
   <body>
     <div class="page">
       <div class="topbar">
+        <img
+          class="club-logo"
+          src="/assets/streamnet-club-logo.svg"
+          alt="StreamNet Club"
+        />
         <div class="lang-switch" role="group" aria-label="Language switch">
           <button
             class="lang-btn"
@@ -888,8 +909,8 @@
           <div class="brand">
             <img
               class="brand-logo"
-              src="/assets/streamnet-club-logo.svg"
-              alt="StreamNet Club"
+              src="/assets/streamnetcloud-logo.svg"
+              alt="StreamNet Cloud"
             />
           </div>
 
@@ -1104,15 +1125,15 @@
               </div>
               <div class="feedback-gallery" id="feedbackGallery" hidden>
                 <img
-                  src="https://raw.githubusercontent.com/cyb3rgh05t/streamnet-debrid/main/screenshots/mobile/mobile-home.png"
+                  src="https://raw.githubusercontent.com/cyb3rgh05t/streamnet-debrid/main/screenshots/mobile/mobile-home.webp"
                   alt="StreamNet Home"
                 />
                 <img
-                  src="https://raw.githubusercontent.com/cyb3rgh05t/streamnet-debrid/main/screenshots/mobile/mobile-live.png"
+                  src="https://raw.githubusercontent.com/cyb3rgh05t/streamnet-debrid/main/screenshots/mobile/mobile-live.webp"
                   alt="StreamNet Live TV"
                 />
                 <img
-                  src="https://raw.githubusercontent.com/cyb3rgh05t/streamnet-debrid/main/screenshots/mobile/mobile-profiles.jpg"
+                  src="https://raw.githubusercontent.com/cyb3rgh05t/streamnet-debrid/main/screenshots/mobile/mobile-profile.webp"
                   alt="StreamNet Profile"
                 />
               </div>

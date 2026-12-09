@@ -6,8 +6,8 @@
     <meta name="robots" content="noindex,nofollow,noarchive" />
     <title>StreamNet Admin</title>
     <link rel="icon" href="/assets/streamnet-icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/admin/admin.css?v=1.0.106" />
-    <script src="/admin/admin.js?v=1.0.106" defer></script>
+    <link rel="stylesheet" href="/admin/admin.css?v=1.0.107" />
+    <script src="/admin/admin.js?v=1.0.107" defer></script>
   </head>
   <body>
     <div id="page-loading"></div>
@@ -2494,6 +2494,41 @@
               </div>
               <p id="mail-form-note" class="dashboard-note" data-keep role="status"></p>
             </form>
+          </section>
+
+          <section class="version-panel settings-panel" data-settings-tab="mail" aria-labelledby="webhook-settings-title">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">E-MAIL</p>
+                <h2 id="webhook-settings-title">Zustellung (Resend-Webhook)</h2>
+              </div>
+              <span id="webhook-status" class="count-badge settings-status" hidden></span>
+            </div>
+            <div class="iptv-form settings-form">
+              <p class="dashboard-note" data-keep>Resend meldet dem Server, was aus jeder Mail wurde: zugestellt, abgelehnt, als Spam markiert. Hier legst du den Webhook bei Resend mit einem Klick an; der Server prüft jede Meldung an ihrer Signatur und zeigt dir unten, was nicht ankam. Die Meldungen werden 30 Tage aufbewahrt.</p>
+              <p id="webhook-endpoint" class="settings-source" role="status"></p>
+              <div id="webhook-tiles" class="stat-tiles"></div>
+              <div id="webhook-problems" class="table-wrap hidden">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Wann</th>
+                      <th>Was</th>
+                      <th>Empfänger</th>
+                      <th>Grund</th>
+                    </tr>
+                  </thead>
+                  <tbody id="webhook-problems-body"></tbody>
+                </table>
+              </div>
+              <div class="maint-actions">
+                <button id="webhook-create" class="button primary" type="button">Webhook anlegen</button>
+                <button id="webhook-check" class="button secondary" type="button">Bei Resend prüfen</button>
+                <button id="webhook-refresh" class="button secondary" type="button">Aktualisieren</button>
+                <button id="webhook-delete" class="button secondary danger" type="button">Webhook entfernen</button>
+              </div>
+              <p id="webhook-note" class="dashboard-note" data-keep role="status"></p>
+            </div>
           </section>
 
           <section class="version-panel settings-panel" data-settings-tab="connections" aria-labelledby="tmdb-settings-title">

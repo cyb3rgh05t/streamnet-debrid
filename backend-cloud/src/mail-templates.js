@@ -2,8 +2,18 @@
 // always was. The words live here, the look in mail-layout.js.
 import { renderMail } from "./mail-layout.js";
 
+// The mail's pictures come from the server's own /assets (baseUrl); without one the wordmark is plain text.
+const originOf = (url) => {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return "";
+  }
+};
+
 export function passwordResetMail({ resetUrl, minutes }) {
   const { html, text } = renderMail({
+    baseUrl: originOf(resetUrl),
     preheader: `Reset your StreamNet Cloud password / Passwort zurücksetzen. ${minutes} min.`,
     blocks: [
       {
@@ -37,6 +47,7 @@ export function verificationMail({ verifyUrl, hours }) {
   const english = days ? `${days} day${days === 1 ? "" : "s"}` : `${hours} hours`;
   const german = days ? (days === 1 ? "1 Tag" : `${days} Tage`) : `${hours} Stunden`;
   const { html, text } = renderMail({
+    baseUrl: originOf(verifyUrl),
     preheader: "Confirm your email address to finish creating your StreamNet Cloud account. / Bestätige deine E-Mail-Adresse.",
     blocks: [
       {
@@ -66,9 +77,10 @@ export function verificationMail({ verifyUrl, hours }) {
 }
 
 /** The mail to accounts with an old app: the admin's text in the common layout, split into paragraphs at blank lines. */
-export function outdatedAppMail({ subject, body, reason }) {
+export function outdatedAppMail({ subject, body, reason, baseUrl = "" }) {
   const paragraphs = String(body).split(/\n{2,}/).map((part) => part.trim()).filter(Boolean);
   const { html, text } = renderMail({
+    baseUrl,
     preheader: String(paragraphs[0] ?? "").replace(/\s+/g, " ").slice(0, 110),
     blocks: [{ heading: subject.replace(/^\[Test\]\s*/i, ""), paragraphs }],
     footer: reason,

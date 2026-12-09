@@ -6215,7 +6215,100 @@ byId("values-clear").addEventListener("click", async (event) => {
   });
   if (confirmed) saveServerSettings(event.currentTarget, { clear: serverValueFields.map((field) => field.name) }, "Panel-Werte entfernt.");
 });
-const loadSettings = () => Promise.all([loadIptv(), loadServerSettings(), loadAppPolicy(), loadOutdatedMail()]);
+const loadSettings = () => Promise.all([loadIptv(), loadServerSettings(), loadAppPolicy(), loadOutdatedMail(), loadWebhook()]);
+
+// Resend webhook: what became of the mails (delivered, bounced ...), created and removed at Resend with one click.
+const webhookEventLabels = {
+  "email.sent": "Gesendet",
+  "email.delivered": "Zugestellt",
+  "email.delivery_delayed": "Verzögert",
+  "email.bounced": "Abgelehnt",
+  "email.complained": "Als Spam markiert",
+  "email.failed": "Fehlgeschlagen",
+  "email.suppressed": "Unterdrückt",
+};
+
+function renderWebhook(view) {
+  byId("webhook-endpoint").textContent = `Adresse: ${view.endpoint}${view.webhookId ? ` · Webhook ${view.webhookId}` : ""}`;
+  const tone = view.missing || !view.resendConfigured ? "warn" : view.configured ? "ok" : "";
+  const label = view.missing ? "Migration fehlt" : !view.resendConfigured ? "Kein Schlüssel" : view.configured ? "Eingerichtet" : "Nicht eingerichtet";
+  setSettingsStatus("webhook-status", label, tone);
+  byId("webhook-create").disabled = view.configured || view.missing;
+  byId("webhook-check").disabled = !view.configured;
+  byId("webhook-delete").disabled = !view.configured;
+  const tiles = byId("webhook-tiles");
+  tiles.replaceChildren();
+  if (view.configured || Object.keys(view.counts).length) {
+    const eventTone = { "email.delivered": "ok", "email.delivery_delayed": "warn", "email.bounced": "danger", "email.complained": "danger", "email.failed": "danger", "email.suppressed": "warn" };
+    for (const type of view.events) {
+      const count = view.counts[type] ?? 0;
+      tiles.append(statTile(webhookEventLabels[type] ?? type, count.toLocaleString("de-DE"), { tone: count && eventTone[type] ? eventTone[type] : "", sub: "letzte 7 Tage" }));
+    }
+  }
+  const rows = view.problems.map((entry) => {
+    const row = document.createElement("tr");
+    row.append(textCell(formatDate(entry.at)), textCell(webhookEventLabels[entry.type] ?? entry.type), textCell(entry.recipient), textCell(entry.detail || entry.subject));
+    return row;
+  });
+  byId("webhook-problems-body").replaceChildren(...rows);
+  byId("webhook-problems").classList.toggle("hidden", !rows.length);
+  const note = view.missing
+    ? "Die Migration 026_resend_webhook.sql ist noch nicht gelaufen (npm run migrate)."
+    : !view.resendConfigured
+      ? "Zuerst den Resend-Schlüssel eintragen (oben unter „Passwort-Mails“). Er braucht volle Rechte, nicht nur „Senden“."
+      : !view.configured
+        ? view.endpointUsable ? "Noch kein Webhook: „Webhook anlegen“ richtet ihn bei Resend ein." : `Resend ruft nur https-Adressen auf, PUBLIC_BASE_URL ist aber „${view.endpoint.replace(/\/webhooks\/resend$/, "")}“.`
+        : view.lastEventAt ? `Letzte Meldung: ${formatDate(view.lastEventAt)}.` : "Noch keine Meldung eingetroffen. Sie kommen, sobald eine Mail gesendet wurde.";
+  byId("webhook-note").textContent = note;
+}
+
+async function loadWebhook() {
+  const token = state.token;
+  try {
+    const view = await api("/admin-api/mail/webhook");
+    if (token !== state.token) return;
+    renderWebhook(view);
+  } catch (error) {
+    if (token !== state.token) return;
+    byId("webhook-note").textContent = `Konnte nicht geladen werden: ${error.message}`;
+  }
+}
+
+async function webhookAction(button, busyLabel, request, done) {
+  setButtonBusy(button, true, busyLabel);
+  try {
+    const result = await request();
+    if (result.configured !== undefined) renderWebhook(result);
+    if (done) showToast(done);
+    return result;
+  } catch (error) {
+    showApiError(error);
+    return null;
+  } finally {
+    setButtonBusy(button, false);
+  }
+}
+
+byId("webhook-refresh").addEventListener("click", (event) => webhookAction(event.currentTarget, "Lade …", () => api("/admin-api/mail/webhook")));
+byId("webhook-create").addEventListener("click", (event) =>
+  webhookAction(event.currentTarget, "Lege an …", () => api("/admin-api/mail/webhook/create", { method: "POST", body: "{}" }), "Webhook angelegt."));
+byId("webhook-check").addEventListener("click", async (event) => {
+  const result = await webhookAction(event.currentTarget, "Prüfe …", () => api("/admin-api/mail/webhook/check", { method: "POST", body: "{}" }));
+  if (result) {
+    byId("webhook-note").textContent = result.message;
+    showToast(result.message, result.ok ? "success" : "warning");
+  }
+});
+byId("webhook-delete").addEventListener("click", async (event) => {
+  const confirmed = await confirmAction({
+    title: "Webhook entfernen?",
+    eyebrow: "RESEND",
+    message: "Der Webhook wird bei Resend gelöscht. Danach melden sich keine Zustellungen mehr; die bisher gespeicherten Meldungen bleiben bis zum Ablauf der 30 Tage sichtbar.",
+    confirmLabel: "Entfernen",
+    danger: true,
+  });
+  if (confirmed) webhookAction(event.currentTarget, "Entferne …", () => api("/admin-api/mail/webhook", { method: "DELETE" }), "Webhook entfernt.");
+});
 
 // The cards are grouped in tabs so the page is not one long scroll. Only the choice of tab is remembered.
 function setSettingsStatus(id, text, tone) {

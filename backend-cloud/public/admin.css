@@ -4867,7 +4867,7 @@ body.is-sorting-active * {
   gap: 16px 22px;
   max-width: none;
 }
-#settings-view .iptv-form > :is(p, .maint-actions, #iptv-enabled-row, label:has(textarea)) {
+#settings-view .iptv-form > :is(p, .maint-actions, #iptv-enabled-row, label:has(textarea), .stat-tiles, .table-wrap) {
   grid-column: 1 / -1;
 }
 #settings-view .iptv-form .maint-actions {

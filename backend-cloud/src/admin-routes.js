@@ -18,6 +18,7 @@ import { registerServerSettingsRoutes } from "./admin-server-settings-routes.js"
 import { createRuntimeSettings } from "./runtime-settings.js";
 import { registerAppPolicyRoutes } from "./admin-app-policy-routes.js";
 import { registerOutdatedMailRoutes } from "./admin-outdated-mail-routes.js";
+import { registerResendWebhookAdminRoutes } from "./resend-webhook.js";
 import { profileSettingGroups, normalizeAppSettings } from "./profile-settings-catalog.js";
 import { appSettingDefaultsId, readAppSettingDefaults } from "./app-setting-defaults.js";
 import { readSyncHealth } from "./sync-health.js";
@@ -401,7 +402,7 @@ async function mdblistListTitle(slug) {
   return title;
 }
 
-export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLookup = null, databaseUrl = "", maintenanceOptions = {}, iptvPanel = null, iptvFetch = fetch, runtimeSettings = null, appPolicy = null }) {
+export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLookup = null, databaseUrl = "", publicBaseUrl = "", maintenanceOptions = {}, iptvPanel = null, iptvFetch = fetch, runtimeSettings = null, appPolicy = null }) {
   const runtime = runtimeSettings ?? createRuntimeSettings({ pool, jwtKey });
   const globalAccountsQuery = `select a.id as account_id, a.email, a.created_at, s.payload, s.revision, s.updated_at,
       (select max(d.last_seen) from device_presence d where d.account_id = a.id) as last_device_seen_at
@@ -696,7 +697,8 @@ export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLo
 
   registerServerSettingsRoutes(app, { pool, jwtKey, runtime, authenticateAdmin: (request) => authenticatedAdmin(request, pool, jwtKey), fetchImpl: iptvFetch });
   registerAppPolicyRoutes(app, { pool, appPolicy, authenticateAdmin: (request) => authenticatedAdmin(request, pool, jwtKey) });
-  registerOutdatedMailRoutes(app, { pool, runtime, fetchImpl: iptvFetch, authenticateAdmin: (request) => authenticatedAdmin(request, pool, jwtKey) });
+  registerOutdatedMailRoutes(app, { pool, runtime, fetchImpl: iptvFetch, baseUrl: publicBaseUrl, authenticateAdmin: (request) => authenticatedAdmin(request, pool, jwtKey) });
+  registerResendWebhookAdminRoutes(app, { pool, jwtKey, runtime, fetchImpl: iptvFetch, baseUrl: publicBaseUrl, authenticateAdmin: (request) => authenticatedAdmin(request, pool, jwtKey) });
   registerIptvPanelRoutes(app, {
     pool,
     jwtKey,
