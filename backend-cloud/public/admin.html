@@ -6,8 +6,8 @@
     <meta name="robots" content="noindex,nofollow,noarchive" />
     <title>StreamNet Admin</title>
     <link rel="icon" href="/assets/streamnet-icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/admin/admin.css?v=1.0.111" />
-    <script src="/admin/admin.js?v=1.0.111" defer></script>
+    <link rel="stylesheet" href="/admin/admin.css?v=1.0.112" />
+    <script src="/admin/admin.js?v=1.0.112" defer></script>
   </head>
   <body>
     <div id="page-loading"></div>
@@ -804,7 +804,33 @@
         </section>
 
         <section id="accounts-view">
+          <header class="dashboard-panel-header">
+            <div>
+              <h2 class="dashboard-panel-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                  <circle cx="9" cy="7" r="4" />
+                  <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+                Accounts
+              </h2>
+              <p class="dashboard-panel-description">Alle Cloud-Konten mit Zahlen oben und der Liste darunter. Ein Klick auf eine Zeile öffnet den Account.</p>
+            </div>
+            <div class="dashboard-header-actions">
+              <button id="refresh-button" class="button secondary" type="button">
+                <svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M20 7v5h-5" />
+                  <path d="M4 17v-5h5" />
+                  <path d="M5.6 9a7 7 0 0 1 11.6-2L20 12" />
+                  <path d="M18.4 15a7 7 0 0 1-11.6 2L4 12" />
+                </svg>
+                <span>Aktualisieren</span>
+              </button>
+            </div>
+          </header>
           <div id="accounts-stats" class="stat-tiles"></div>
+          <div class="list-card">
           <div class="toolbar">
             <label class="search-field">
               <span>Account suchen</span>
@@ -829,25 +855,6 @@
                 />
               </span>
             </label>
-            <button id="refresh-button" class="button secondary" type="button">
-              <svg
-                class="refresh-icon"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M20 7v5h-5" />
-                <path d="M4 17v-5h5" />
-                <path
-                  d="M5.6 9a7 7 0 0 1 11.6-2L20 12M4 12l2.8 5a7 7 0 0 0 11.6-2"
-                />
-              </svg>
-              <span>Aktualisieren</span>
-            </button>
           </div>
           <p id="accounts-filter-note" class="filter-note hidden">
             Zeigt nur Accounts mit aktuell online gesehenen Geräten.
@@ -873,33 +880,25 @@
             Keine Accounts gefunden.
           </p>
           <div id="accounts-pagination" class="pagination-bar"></div>
+          </div>
         </section>
 
         <section id="global-view" class="hidden">
-          <section class="editor-panel" aria-labelledby="global-title">
-            <div class="section-heading">
-              <div>
-                <p class="eyebrow">ZENTRALE KONFIGURATION</p>
-                <h2 id="global-title">Remote Config</h2>
-                <p class="global-intro">
-                  Collections und Home-Kataloge für alle Geräte, dazu Playlists und Add-ons für bestehende Accounts.
-                </p>
-              </div>
-              <button
-                id="global-refresh"
-                class="button secondary"
-                type="button"
-              >
-                <svg
-                  class="refresh-icon"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
+          <header class="dashboard-panel-header">
+            <div>
+              <h2 id="global-title" class="dashboard-panel-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 7h16M4 17h16" />
+                  <circle cx="9" cy="7" r="3" />
+                  <circle cx="15" cy="17" r="3" />
+                </svg>
+                Remote Config
+              </h2>
+              <p class="dashboard-panel-description">Zentrale Konfiguration: Collections und Home-Kataloge für alle Geräte, dazu Playlists und Add-ons für bestehende Accounts.</p>
+            </div>
+            <div class="dashboard-header-actions">
+              <button id="global-refresh" class="button secondary" type="button">
+                <svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M20 7v5h-5" />
                   <path d="M4 17v-5h5" />
                   <path d="M5.6 9a7 7 0 0 1 11.6-2L20 12" />
@@ -908,6 +907,8 @@
                 <span>Aktualisieren</span>
               </button>
             </div>
+          </header>
+          <section class="editor-panel" aria-labelledby="global-title">
             <p id="global-summary" class="filter-note" role="status"></p>
             <nav class="rc-tabs" aria-label="Remote-Config-Bereiche">
               <button type="button" class="global-category" data-rc-tab="overview" aria-pressed="true">
@@ -2738,18 +2739,38 @@
           </section>
         </section>
         <section id="audits-view" class="hidden">
-          <div class="section-heading">
+          <header class="dashboard-panel-header">
             <div>
-              <h2>Letzte Änderungen</h2>
+              <h2 class="dashboard-panel-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                  <path d="M14 2v6h6" />
+                  <path d="M9 15l2 2 4-4" />
+                </svg>
+                Audit-Protokoll
+              </h2>
+              <p class="dashboard-panel-description">Was im Admin-Panel geändert wurde. Eine Aktion für alle Accounts (Kategorie „Global“) steht hier als ein Eintrag mit der Zahl der betroffenen Accounts, nicht einmal je Account. Ein Klick auf eine Zeile zeigt die Einzelheiten. Die Revision steht nur bei Änderungen an Cloud-Daten eines Accounts.</p>
             </div>
-            <button
-              id="clear-audits-button"
-              class="button danger"
-              type="button"
-            >
-              Protokoll leeren
-            </button>
-          </div>
+            <div class="dashboard-header-actions">
+              <button id="audits-refresh" class="button secondary" type="button">
+                <svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M20 7v5h-5" />
+                  <path d="M4 17v-5h5" />
+                  <path d="M5.6 9a7 7 0 0 1 11.6-2L20 12" />
+                  <path d="M18.4 15a7 7 0 0 1-11.6 2L4 12" />
+                </svg>
+                <span>Aktualisieren</span>
+              </button>
+              <button
+                id="clear-audits-button"
+                class="button danger"
+                type="button"
+              >
+                Protokoll leeren
+              </button>
+            </div>
+          </header>
+          <div class="list-card">
           <div class="audit-toolbar">
             <div id="audits-categories" class="audit-categories" role="group" aria-label="Art der Einträge">
               <button type="button" class="button secondary" data-audit-category="" aria-pressed="true">Alle</button>
@@ -2760,7 +2781,6 @@
             </div>
             <input id="audits-search" class="audit-search" type="search" placeholder="Suchen: Account, Admin, Aktion, Grund" aria-label="Protokoll durchsuchen" maxlength="100" />
           </div>
-          <p id="audits-note" class="dashboard-note">Eine Aktion für alle Accounts (Kategorie „Global“) steht hier als ein Eintrag mit der Zahl der betroffenen Accounts, nicht einmal je Account. Ein Klick auf eine Zeile zeigt die Einzelheiten. Die Revision steht nur bei Änderungen an Cloud-Daten eines Accounts.</p>
           <div class="table-wrap">
             <table class="audit-table">
               <thead>
@@ -2779,6 +2799,7 @@
             Noch keine Änderungen protokolliert.
           </p>
           <div id="audits-pagination" class="pagination-bar"></div>
+          </div>
         </section>
 
         <div

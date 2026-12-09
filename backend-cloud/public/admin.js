@@ -1276,19 +1276,19 @@ function renderVersionOverview(data, ids) {
       tone: "accent",
       lines: ["android", "web"].map((name) => `${versionPlatformNames[name]} ${latest[name] ?? "—"}`),
     },
-    { label: "Accounts gesamt", tone: "info", hint: "alle registrierten Konten", value: number(accountsTotal) },
-    { label: "Version bekannt", tone: "teal", hint: `Accounts mit App-Gerätemeldung in ${data.windowDays} Tagen`, value: number(totals.accounts), sub: accountsTotal ? `${Math.round(totals.accounts / accountsTotal * 100)} %` : "" },
+    { label: "Accounts gesamt", tone: "info", hint: "Alle registrierten Konten.", value: number(accountsTotal) },
+    { label: "Version bekannt", tone: "teal", hint: `Accounts, von denen sich in den letzten ${data.windowDays} Tagen ein Gerät mit der App-Version gemeldet hat.`, value: number(totals.accounts), sub: accountsTotal ? `${Math.round(totals.accounts / accountsTotal * 100)} %` : "" },
     {
       label: "Version unbekannt",
       tone: "violet",
-      hint: "Accounts ohne Gerätemeldung: sehr alte App oder Gerät entfernt, meldet sich beim nächsten App-Start wieder",
+      hint: "Accounts ohne Gerätemeldung: Dort läuft eine sehr alte App, oder das Gerät wurde entfernt und meldet sich beim nächsten App-Start wieder.",
       value: number(totals.accountsWithoutDevice),
       sub: accountsTotal ? `${Math.round(totals.accountsWithoutDevice / accountsTotal * 100)} %` : "",
     },
-    { label: "Geräte mit bekannter Version", tone: "pink", hint: `in der Geräteliste, gemeldet in ${data.windowDays} Tagen`, value: number(totals.devices) },
+    { label: "Geräte mit bekannter Version", tone: "pink", hint: `Geräte in der Geräteliste, die sich in den letzten ${data.windowDays} Tagen gemeldet haben.`, value: number(totals.devices) },
     { label: "Davon auf aktueller Version", value: number(totals.current), sub: share(totals.current), tone: "ok" },
     { label: "Davon veraltet", value: number(totals.outdated), sub: share(totals.outdated), tone: totals.outdated ? "warn" : "ok" },
-    { label: "Accounts mit veralteten Geräten", hint: "von den Accounts mit bekannter Version", value: number(totals.accountsOutdated), sub: `von ${number(totals.accounts)}`, tone: totals.accountsOutdated ? "warn" : "ok" },
+    { label: "Accounts mit veralteten Geräten", hint: "Gezählt unter den Accounts mit bekannter Version.", value: number(totals.accountsOutdated), sub: `von ${number(totals.accounts)}`, tone: totals.accountsOutdated ? "warn" : "ok" },
   ];
   const extras = [
     totals.unknown ? `${number(totals.unknown)} Geräte mit unbekannter Version` : "",
@@ -1303,12 +1303,7 @@ function renderVersionOverview(data, ids) {
     const label = document.createElement("span");
     label.className = "stat-tile-label";
     label.textContent = tile.label;
-    if (tile.hint) {
-      const hint = document.createElement("small");
-      hint.className = "stat-tile-hint";
-      hint.textContent = tile.hint;
-      label.append(hint);
-    }
+    if (tile.hint) label.append(infoTip(tile.hint));
     node.append(label);
     if (tile.lines) {
       const lines = document.createElement("div");
@@ -7022,6 +7017,7 @@ for (const [id, load] of [
   ["dashboard-refresh", loadDashboard],
   ["refresh-button", loadAccountsPage],
   ["sync-stats-refresh", loadSyncHealth],
+  ["audits-refresh", loadAudits],
   ["version-stats-refresh", loadVersionStatus],
   ["maintenance-refresh", loadMaintenance],
   ["account-refresh-button", () => openAccount(state.selectedAccount.account.id)],

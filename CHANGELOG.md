@@ -4,6 +4,11 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.098] - 2026-12-09
+
+- Backend, Admin-Panel: **Einheitliche Kopfzeile auf „Accounts“, „Remote Config“ und „Audit-Protokoll“.** Wie bei Sync Stats, Version Stats, IPTV-Panel und den übrigen Seiten stehen oben jetzt das Symbol, der Seitentitel mit Info-Hinweis (die Beschreibung ist ein Tooltip) und rechts „Aktualisieren“; beim Audit-Protokoll daneben „Protokoll leeren“. Die Texte, die vorher als Überschrift („ZENTRALE KONFIGURATION“, „Letzte Änderungen“), Einleitung und Hinweiszeile standen, sind in den Tooltip gewandert. Die Liste mit Suche und Tabelle (Accounts, Audit) sitzt darunter in einer eigenen Karte, die Statistik-Karten der Accounts-Seite stehen direkt unter der Kopfzeile.
+- Backend, Admin-Panel: **Version Stats: Erklärungen als Tooltips statt Fließtext.** Die Karten „Accounts gesamt“, „Version bekannt“, „Version unbekannt“, „Geräte mit bekannter Version“ und „Accounts mit veralteten Geräten“ zeigen die Erklärung jetzt wie die übrigen Karten hinter einem „i“ an der Beschriftung. Keine Migration nötig, es werden keine Daten verändert.
+
 ## [Backend 2.6.097] - 2026-12-09
 
 - Backend, Admin-Panel: **Die Seite „Accounts“ hat Statistik-Karten** über der Liste (im Stil der anderen Seiten, mit Info-Hinweisen): Accounts gesamt, Neu (7 Tage, klein dahinter die letzten 24 Stunden), Online jetzt (Accounts mit einem Gerät, das sich in den letzten 90 Sekunden gemeldet hat), Aktiv 24 Std. und Aktiv 7 Tage (Cloud-Stand aktualisiert oder Gerät gemeldet, mit Anteil an allen Accounts), Nie synchronisiert, Unbestätigt (Registrierungen mit noch gültigem Link, noch keine Konten) und Passwort-Resets der letzten 7 Tage. Die Zahlen zählen immer alle Accounts, unabhängig von Suche und Online-Filter; sie laden mit der Liste, mit „Aktualisieren“ und bei jeder Auffrischung der Online-Anzeige. Neue Route `GET /admin-api/account-stats`. Die Karten „Unbestätigt“ und „Passwort-Resets“ erscheinen erst, wenn die Migrationen 025 und 027 gelaufen sind. Es werden keine Daten gelöscht oder verändert, keine Migration nötig.

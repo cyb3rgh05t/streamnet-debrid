@@ -722,15 +722,6 @@ button.metric {
   font-size: 13px;
   font-weight: 600;
 }
-.stat-tile-hint {
-  display: block;
-  margin-top: 3px;
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 1.35;
-  opacity: 0.85;
-}
 .stat-tile-lines {
   display: grid;
   gap: 8px;
@@ -2839,9 +2830,8 @@ pre {
   }
 }
 
-#accounts-view,
-#audits-view,
-#account-view {
+#account-view,
+.list-card {
   padding: 18px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -2855,9 +2845,6 @@ pre {
 }
 #accounts-view .toolbar {
   margin-bottom: 18px;
-}
-#audits-view > .section-heading {
-  margin-top: 0;
 }
 #account-view .section-heading {
   color: var(--text);
@@ -3084,8 +3071,7 @@ pre {
 }
 
 @media (max-width: 720px) {
-  #accounts-view,
-  #audits-view,
+  .list-card,
   #account-view,
   #dashboard-home-view {
     padding: 12px;
