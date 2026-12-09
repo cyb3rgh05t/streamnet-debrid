@@ -6002,6 +6002,10 @@ function renderIptvSettings(settings) {
   }
   row.querySelector("input").checked = settings.enabled;
   byId("iptv-clear").disabled = !settings.hasAccessCode && !settings.hasApiKey && !settings.url;
+  const iptvComplete = Boolean(settings.url && settings.hasAccessCode && settings.hasApiKey);
+  if (settings.unreadable) setSettingsStatus("iptv-settings-status", "Neu eintragen", "danger");
+  else if (!iptvComplete) setSettingsStatus("iptv-settings-status", "Nicht eingerichtet", "warn");
+  else setSettingsStatus("iptv-settings-status", settings.enabled ? "Aktiv" : "Pausiert", settings.enabled ? "ok" : "");
   byId("iptv-form-note").textContent = settings.unreadable
     ? "Die gespeicherten Zugangsdaten lassen sich nicht mehr entschlüsseln (JWT_SECRET geändert). Bitte Zugangscode und API-Schlüssel neu eintragen."
     : "";
@@ -6031,6 +6035,8 @@ function renderServerSettings(view) {
   byId("tmdb-key").placeholder = keyPlaceholder(view.tmdb);
   byId("tmdb-source").textContent = `Schlüssel: ${serverSourceText[view.tmdb.source]}`;
   byId("tmdb-clear").disabled = view.tmdb.source !== "panel";
+  setSettingsStatus("mail-status", view.resend.source === "none" ? "Kein Schlüssel" : view.emailFrom.value ? "Eingerichtet" : "Absender fehlt", view.resend.source === "none" ? "warn" : view.emailFrom.value ? "ok" : "warn");
+  setSettingsStatus("tmdb-status", view.tmdb.source === "none" ? "Kein Schlüssel" : "Eingerichtet", view.tmdb.source === "none" ? "warn" : "ok");
   const unreadable = view.unreadable ? "Der gespeicherte Schlüssel lässt sich nicht mehr entschlüsseln (JWT_SECRET geändert). Bitte neu eintragen." : "";
   byId("mail-form-note").textContent = unreadable;
   byId("tmdb-form-note").textContent = unreadable;
@@ -6089,6 +6095,8 @@ function renderServerValues(view) {
   }
   byId("values-source").textContent = parts.join(" · ");
   byId("values-clear").disabled = !serverValueFields.some((field) => serverValuesInitial[field.name].source === "panel");
+  const panelValues = serverValueFields.filter((field) => serverValuesInitial[field.name].source === "panel").length;
+  setSettingsStatus("values-status", panelValues ? `${panelValues} im Panel` : "Standard / .env", panelValues ? "accent" : "");
   if (!byId("values-form").dataset.tipped) {
     byId("values-form").dataset.tipped = "1";
     const limits = view.limits;
@@ -6204,6 +6212,33 @@ byId("values-clear").addEventListener("click", async (event) => {
 });
 const loadSettings = () => Promise.all([loadIptv(), loadServerSettings(), loadAppPolicy(), loadOutdatedMail()]);
 
+// The cards are grouped in tabs so the page is not one long scroll. Only the choice of tab is remembered.
+const settingsTabKey = "streamnet.admin.settingsTab.v1";
+
+function setSettingsStatus(id, text, tone) {
+  const badge = byId(id);
+  badge.textContent = text;
+  badge.className = `count-badge settings-status${tone ? ` is-${tone}` : ""}`;
+  badge.hidden = !text;
+}
+
+function selectSettingsTab(tab) {
+  const buttons = [...document.querySelectorAll("[data-settings-tab-button]")];
+  if (!buttons.some((button) => button.dataset.settingsTabButton === tab)) tab = buttons[0].dataset.settingsTabButton;
+  buttons.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.settingsTabButton === tab)));
+  document.querySelectorAll("[data-settings-tab]").forEach((panel) => panel.classList.toggle("is-tab-hidden", panel.dataset.settingsTab !== tab));
+  try {
+    localStorage.setItem(settingsTabKey, tab);
+  } catch {
+    // Storage can be blocked; the tab then is not remembered.
+  }
+}
+
+document.querySelectorAll("[data-settings-tab-button]").forEach((button) => {
+  button.addEventListener("click", () => selectSettingsTab(button.dataset.settingsTabButton));
+});
+selectSettingsTab(localStorage.getItem(settingsTabKey) ?? "connections");
+
 // Minimum Android version: an app below it can no longer sign in or refresh its session and sees the text below.
 // Only apps that identify themselves (from 2.6.052 on) can be recognised; older ones are reached by the mail below.
 let policyIdentifiesFrom = "2.6.052";
@@ -6222,6 +6257,7 @@ function renderAppPolicy(policy) {
   if (document.activeElement !== min) min.value = policy.minVersion ?? "";
   if (document.activeElement !== message) message.value = policy.message ?? "";
   byId("policy-clear").disabled = !policy.minVersion;
+  setSettingsStatus("policy-status", policy.minVersion ? `Sperre unter ${policy.minVersion}` : "Keine Sperre", policy.minVersion ? "warn" : "");
   byId("policy-form-note").textContent = policy.missing ? "Die Migration 023_app_policy.sql ist noch nicht gelaufen (npm run migrate)." : "";
   showPolicyAffected(policy.minVersion, policy.affected);
   if (!byId("policy-form").dataset.tipped) {

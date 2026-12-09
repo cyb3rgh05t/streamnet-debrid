@@ -4781,9 +4781,99 @@ body.is-sorting-active * {
   line-height: 1.5;
 }
 /* Stacked panels need air between them (the base style has no margin). */
-#iptv-view .version-panel + .version-panel,
-#settings-view .version-panel + .version-panel {
+#iptv-view .version-panel + .version-panel {
   margin-top: 18px;
+}
+/* The settings page uses the accent colour of the panel for every card and tab. */
+#settings-view {
+  --tone: var(--accent);
+}
+.settings-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 18px;
+  padding: 0 6px;
+}
+.settings-tab {
+  gap: 7px;
+  min-height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-raised);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  transition: border-color 0.15s var(--ease), background 0.15s var(--ease), color 0.15s var(--ease);
+}
+.settings-tab::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--tone);
+  opacity: 0.55;
+}
+.settings-tab:hover {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--tone) 50%, transparent);
+}
+.settings-tab[aria-pressed="true"] {
+  color: var(--tone);
+  border-color: color-mix(in srgb, var(--tone) 55%, transparent);
+  background: color-mix(in srgb, var(--tone) 14%, transparent);
+}
+.settings-tab[aria-pressed="true"]::before {
+  opacity: 1;
+}
+#settings-view .settings-panel {
+  margin-bottom: 18px;
+  border-color: color-mix(in srgb, var(--tone) 28%, transparent);
+  border-left-color: var(--tone);
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--tone) 12%, transparent), transparent 40%),
+    var(--surface);
+}
+#settings-view .settings-panel.is-tab-hidden {
+  display: none;
+}
+#settings-view .settings-panel .eyebrow {
+  color: var(--tone);
+}
+#settings-view .settings-panel .section-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+.settings-status[hidden] {
+  display: none;
+}
+.settings-status {
+  align-self: center;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 700;
+}
+/* Fields sit side by side; notes, switches, text areas and the buttons take the full width. */
+#settings-view .iptv-form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 22px;
+  max-width: none;
+}
+#settings-view .iptv-form > :is(p, .maint-actions, #iptv-enabled-row, label:has(textarea)) {
+  grid-column: 1 / -1;
+}
+#settings-view .iptv-form .maint-actions {
+  margin-top: 2px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 900px) {
+  #settings-view .iptv-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .settings-source {
   margin: 0;

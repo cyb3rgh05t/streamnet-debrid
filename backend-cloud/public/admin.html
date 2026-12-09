@@ -6,8 +6,8 @@
     <meta name="robots" content="noindex,nofollow,noarchive" />
     <title>StreamNet Admin</title>
     <link rel="icon" href="/assets/streamnet-icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/admin/admin.css?v=1.0.095" />
-    <script src="/admin/admin.js?v=1.0.095" defer></script>
+    <link rel="stylesheet" href="/admin/admin.css?v=1.0.099" />
+    <script src="/admin/admin.js?v=1.0.099" defer></script>
   </head>
   <body>
     <div id="page-loading"></div>
@@ -1096,7 +1096,7 @@
                 <h3 class="rc-heading">Zusätzliche Home-Kataloge für alle</h3>
                 <p class="rc-hint">
                   Eine MDBList- oder Trakt-Liste, die als Reihe auf der Startseite aller Geräte erscheint (auch bei
-                  Neuinstallationen). Trakt-Reihen zeigen erst Android ab 2.6.035 und der Web-Player ab 1.0.095; ältere
+                  Neuinstallationen). Trakt-Reihen zeigen erst Android ab 2.6.035 und der Web-Player ab 1.0.099; ältere
                   Versionen ignorieren sie.
                 </p>
                 <div id="rc-newrows" class="rc-source-rows"></div>
@@ -1216,7 +1216,7 @@
 
                 <h3 class="rc-heading">Bei bestehenden Accounts: was die Aktionen tun</h3>
                 <ul>
-                  <li><strong>Neue Home-Kataloge</strong> – legst du oben unter „Zusätzliche Home-Kataloge für alle“ an (MDBList- oder Trakt-Liste, gilt auch für Neuinstallationen). Trakt-Reihen zeigen nur Apps ab Android 2.6.035 und der Web-Player ab 1.0.095; ältere Versionen ignorieren sie.</li>
+                  <li><strong>Neue Home-Kataloge</strong> – legst du oben unter „Zusätzliche Home-Kataloge für alle“ an (MDBList- oder Trakt-Liste, gilt auch für Neuinstallationen). Trakt-Reihen zeigen nur Apps ab Android 2.6.035 und der Web-Player ab 1.0.099; ältere Versionen ignorieren sie.</li>
                   <li><strong>Katalog umbenennen</strong> – wirkt auf die App-Kataloge in den gespeicherten Accounts. Ein- und Ausblenden einer Reihe geht oben mit dem Schalter und gilt für alle Geräte.</li>
                   <li><strong>Alte Austausche zurücksetzen</strong> – entfernt Listen-Austausche, die früher pro Account gespeichert wurden, damit wieder die zentralen Werte gelten.</li>
                   <li><strong>Veraltetes bereinigen</strong> – entfernt Netzwerk-, Studio- und Featured-Collections, die die aktuelle App nicht mehr ausliefert.</li>
@@ -2415,12 +2415,20 @@
             </div>
           </header>
 
-          <section class="version-panel settings-panel" aria-labelledby="iptv-settings-title">
+          <nav class="settings-tabs" aria-label="Einstellungen">
+            <button class="settings-tab" type="button" data-settings-tab-button="connections" aria-pressed="true">Verbindungen</button>
+            <button class="settings-tab" type="button" data-settings-tab-button="mail" aria-pressed="false">E-Mail</button>
+            <button class="settings-tab" type="button" data-settings-tab-button="server" aria-pressed="false">Server &amp; App</button>
+            <button class="settings-tab" type="button" data-settings-tab-button="more" aria-pressed="false">Weitere Seiten</button>
+          </nav>
+
+          <section class="version-panel settings-panel" data-settings-tab="connections" aria-labelledby="iptv-settings-title">
             <div class="section-heading">
               <div>
                 <p class="eyebrow">VERBINDUNG</p>
                 <h2 id="iptv-settings-title">IPTV-Panel</h2>
               </div>
+              <span id="iptv-settings-status" class="count-badge settings-status" hidden></span>
             </div>
             <form id="iptv-form" class="iptv-form" autocomplete="off">
               <label>Panel-Adresse
@@ -2442,12 +2450,13 @@
             </form>
           </section>
 
-          <section class="version-panel settings-panel" aria-labelledby="mail-settings-title">
+          <section class="version-panel settings-panel" data-settings-tab="mail" aria-labelledby="mail-settings-title">
             <div class="section-heading">
               <div>
                 <p class="eyebrow">E-MAIL</p>
                 <h2 id="mail-settings-title">Passwort-Mails (Resend)</h2>
               </div>
+              <span id="mail-status" class="count-badge settings-status" hidden></span>
             </div>
             <form id="mail-form" class="iptv-form settings-form" autocomplete="off">
               <label>Resend-Schlüssel
@@ -2466,12 +2475,13 @@
             </form>
           </section>
 
-          <section class="version-panel settings-panel" aria-labelledby="tmdb-settings-title">
+          <section class="version-panel settings-panel" data-settings-tab="connections" aria-labelledby="tmdb-settings-title">
             <div class="section-heading">
               <div>
                 <p class="eyebrow">TITEL UND POSTER</p>
                 <h2 id="tmdb-settings-title">TMDB</h2>
               </div>
+              <span id="tmdb-status" class="count-badge settings-status" hidden></span>
             </div>
             <form id="tmdb-form" class="iptv-form settings-form" autocomplete="off">
               <label>TMDB-Schlüssel
@@ -2486,12 +2496,13 @@
               <p id="tmdb-form-note" class="dashboard-note" data-keep role="status"></p>
             </form>
           </section>
-          <section class="version-panel settings-panel" aria-labelledby="values-settings-title">
+          <section class="version-panel settings-panel" data-settings-tab="server" aria-labelledby="values-settings-title">
             <div class="section-heading">
               <div>
                 <p class="eyebrow">SERVER</p>
                 <h2 id="values-settings-title">Server-Werte</h2>
               </div>
+              <span id="values-status" class="count-badge settings-status" hidden></span>
             </div>
             <form id="values-form" class="iptv-form settings-form" autocomplete="off">
               <label>Erlaubte Web-Adressen (CORS)
@@ -2518,12 +2529,13 @@
             </form>
           </section>
 
-          <section class="version-panel settings-panel" aria-labelledby="policy-settings-title">
+          <section class="version-panel settings-panel" data-settings-tab="server" aria-labelledby="policy-settings-title">
             <div class="section-heading">
               <div>
                 <p class="eyebrow">APP-VERSION</p>
                 <h2 id="policy-settings-title">Mindestversion (Android)</h2>
               </div>
+              <span id="policy-status" class="count-badge settings-status" hidden></span>
             </div>
             <form id="policy-form" class="iptv-form settings-form" autocomplete="off">
               <p id="policy-scope" class="dashboard-note" data-keep>Wirkt nur auf Apps ab 2.6.052: Ältere Versionen (auch 2.6.029 und 2.6.030) melden ihre Version beim Anmelden nicht und lassen sich hier nicht sperren. Für sie gibt es die Mail darunter.</p>
@@ -2542,7 +2554,7 @@
             </form>
           </section>
 
-          <section class="version-panel settings-panel" aria-labelledby="oldmail-settings-title">
+          <section class="version-panel settings-panel" data-settings-tab="mail" aria-labelledby="oldmail-settings-title">
             <div class="section-heading">
               <div>
                 <p class="eyebrow">E-MAIL</p>
@@ -2572,7 +2584,7 @@
             </form>
           </section>
 
-          <section class="version-panel settings-panel" aria-labelledby="settings-links-title">
+          <section class="version-panel settings-panel" data-settings-tab="more" aria-labelledby="settings-links-title">
             <div class="section-heading">
               <div>
                 <p class="eyebrow">WEITERE SEITEN</p>
