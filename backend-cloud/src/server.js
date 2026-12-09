@@ -33,6 +33,7 @@ import { buildAccountSyncEvent, normalizeSourceDeviceId, syncEventKinds } from "
 import { readMaintenanceSettings, startMaintenance } from "./maintenance.js";
 import { passwordResetMail, verificationMail } from "./mail-templates.js";
 import { registerResendWebhookReceiver } from "./resend-webhook.js";
+import { markResetCompleted, recordReset } from "./password-reset-log.js";
 import {
   confirmationHours,
   deletePendingSignup,
@@ -784,23 +785,31 @@ app.post("/cloud-auth-reset", async (request, reply) => {
     [email],
   );
   const account = result.rows[0];
-  if (!account) return { account_exists: false, email_sent: false };
+  if (!account) {
+    await recordReset(pool, { email, outcome: "unknown_account", log: app.log });
+    return { account_exists: false, email_sent: false };
+  }
 
   const token = newRefreshToken();
   const { passwordResetTtlMinutes } = await runtimeSettings.get();
-  await pool.query(
-    `insert into password_reset_tokens (account_id, token_hash, expires_at)
-     values ($1, $2, now() + ($3 * interval '1 minute'))`,
-    [account.id, hashToken(token), passwordResetTtlMinutes.value],
-  );
+  const issued = (
+    await pool.query(
+      `insert into password_reset_tokens (account_id, token_hash, expires_at)
+       values ($1, $2, now() + ($3 * interval '1 minute'))
+       returning id, expires_at`,
+      [account.id, hashToken(token), passwordResetTtlMinutes.value],
+    )
+  ).rows[0];
   try {
     await sendPasswordResetEmail(account, token);
+    await recordReset(pool, { accountId: account.id, email, outcome: "sent", tokenId: issued.id, expiresAt: issued.expires_at, log: app.log });
     return { account_exists: true, email_sent: true };
   } catch (error) {
     await pool.query(
       "delete from password_reset_tokens where token_hash = $1",
       [hashToken(token)],
     );
+    await recordReset(pool, { accountId: account.id, email, outcome: "mail_failed", log: app.log });
     throw error;
   }
 });
@@ -855,6 +864,7 @@ app.post("/auth-password-complete", async (request, reply) => {
       [reset.account_id],
     );
     await client.query("commit");
+    await markResetCompleted(pool, reset.token_id, app.log);
     return { ok: true };
   } catch (error) {
     await client.query("rollback");

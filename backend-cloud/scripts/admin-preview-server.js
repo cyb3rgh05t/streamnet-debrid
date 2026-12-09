@@ -421,6 +421,19 @@ const server = createServer(async (request, reply) => {
         unreadable: false,
       });
     }
+    if (url.pathname.startsWith("/admin-api/mail/password-resets")) {
+      const ago = (hours) => new Date(Date.now() - hours * 3_600_000).toISOString();
+      return json(reply, 200, {
+        missing: false,
+        counts: { total: 41, last24h: 3, last7d: 9, completed: 5, open: 1, expired: 1, unknown: 2, mailFailed: 0 },
+        rows: [
+          { id: "1", email: "anna@example.org", status: "open", requestedAt: ago(0.2), completedAt: null },
+          { id: "2", email: "tippfehler@gmial.com", status: "unknown", requestedAt: ago(2), completedAt: null },
+          { id: "3", email: "ben@example.org", status: "completed", requestedAt: ago(5), completedAt: ago(4.9) },
+          { id: "4", email: "chris@example.org", status: "expired", requestedAt: ago(30), completedAt: null },
+        ],
+      });
+    }
     if (url.pathname.startsWith("/admin-api/mail/webhook")) {
       const ago = (hours) => new Date(Date.now() - hours * 3_600_000).toISOString();
       const events = ["email.sent", "email.delivered", "email.delivery_delayed", "email.bounced", "email.complained", "email.failed", "email.suppressed"];

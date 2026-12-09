@@ -1,7 +1,7 @@
 -- The Resend webhook (admin panel, Einstellungen > E-Mail): Resend reports what became of every mail (delivered,
 -- bounced, marked as spam ...). One row for the webhook that was created at Resend, with its signing secret encrypted
 -- (src/secret-box.js), and the received events. An event is stored once per delivery id, so Resend's retries do not
--- count twice; old events are removed after 30 days.
+-- count twice. Nothing is removed automatically: an admin clears the events in the panel when wanted.
 create table if not exists resend_webhook (
   id smallint primary key default 1 check (id = 1),
   webhook_id text not null,

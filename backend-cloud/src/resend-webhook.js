@@ -1,7 +1,8 @@
 // The Resend webhook: Resend tells the server what became of each mail (delivered, bounced, marked as spam ...).
 // The admin panel creates and removes the webhook at Resend; POST /webhooks/resend receives the events. Every request
 // is checked against the signing secret (Svix scheme: HMAC-SHA256 over "id.timestamp.body"), so nobody else can feed
-// events in. The secret is stored encrypted and is never returned to the browser.
+// events in. The secret is stored encrypted and is never returned to the browser. Received events are kept until an admin
+// clears them in the panel; nothing is removed automatically.
 import crypto from "node:crypto";
 import { decryptSecret, encryptSecret } from "./secret-box.js";
 
@@ -19,7 +20,6 @@ export const subscribedEvents = [
 export const problemEvents = ["email.bounced", "email.complained", "email.failed", "email.suppressed", "email.delivery_delayed"];
 
 const toleranceSeconds = 300;
-const keepDays = 30;
 const requestTimeoutMs = 10_000;
 const resendApi = "https://api.resend.com";
 
@@ -97,7 +97,6 @@ export function registerResendWebhookReceiver(app, { pool, jwtKey, now = Date.no
     }
     return cachedSecret.value;
   };
-  let lastCleanup = 0;
 
   app.register(async (scope) => {
     // The signature covers the exact bytes, so this route needs the body as text instead of parsed JSON.
@@ -120,10 +119,6 @@ export function registerResendWebhookReceiver(app, { pool, jwtKey, now = Date.no
          values ($1, $2, $3, $4, $5, $6, $7) on conflict (id) do nothing`,
         [String(request.headers["svix-id"]).slice(0, 100), event.type, event.emailId, event.recipient, event.subject, event.detail, event.occurredAt],
       );
-      if (now() - lastCleanup > 3_600_000) {
-        lastCleanup = now();
-        await pool.query("delete from mail_events where received_at < now() - make_interval(days => $1::int)", [keepDays]).catch((error) => request.log.warn({ err: error?.name }, "old mail events could not be removed"));
-      }
       return { ok: true };
     });
   });
@@ -251,6 +246,19 @@ export function registerResendWebhookAdminRoutes(app, { pool, jwtKey, authentica
         ? "Bei Resend steht eine andere Adresse. Entfernen und neu anlegen."
         : "Der Webhook ist bei Resend eingeschaltet und zeigt auf diesen Server.";
     return { ok: enabled && sameEndpoint, message };
+  });
+
+  app.delete("/admin-api/mail/webhook/events", async (request, reply) => {
+    const admin = await authenticateAdmin(request);
+    let removed;
+    try {
+      removed = (await pool.query("delete from mail_events")).rowCount;
+    } catch (error) {
+      if (missingTable(error)) return reply.code(400).send({ error: "Die Migration 026_resend_webhook.sql ist noch nicht gelaufen (npm run migrate)." });
+      throw error;
+    }
+    await audit(admin, request, "catalog_resend_events_clear", { removed });
+    return status();
   });
 
   app.delete("/admin-api/mail/webhook", async (request, reply) => {

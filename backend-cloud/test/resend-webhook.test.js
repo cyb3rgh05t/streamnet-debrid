@@ -165,3 +165,20 @@ test("a refused key or an unreachable Resend leaves nothing behind", async () =>
   assert.equal(unreachable.statusCode, 502);
   assert.match(unreachable.json().error, /nicht erreichbar/);
 });
+
+test("received events stay until an admin clears them", async () => {
+  const state = { row: null, events: [{}], sql: [] };
+  const pool = {
+    async query(sql, params) {
+      state.sql.push(sql);
+      if (/delete from mail_events/.test(sql)) return { rowCount: 4, rows: [] };
+      return fakePool(state).query(sql, params);
+    },
+  };
+  const app = Fastify();
+  registerResendWebhookAdminRoutes(app, { pool, jwtKey, runtime: { get: async () => ({ resendApiKey: { value: "re_key12345" } }) }, baseUrl: "https://cloud.test", authenticateAdmin: async () => ({ id: "a" }) });
+  await app.inject({ url: "/admin-api/mail/webhook" });
+  assert.ok(!state.sql.some((sql) => /delete from mail_events/.test(sql)), "reading deletes nothing");
+  assert.equal((await app.inject({ method: "DELETE", url: "/admin-api/mail/webhook/events" })).statusCode, 200);
+  assert.ok(state.sql.some((sql) => /delete from mail_events/.test(sql)));
+});

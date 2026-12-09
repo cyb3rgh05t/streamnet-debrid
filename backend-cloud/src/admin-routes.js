@@ -19,6 +19,7 @@ import { createRuntimeSettings } from "./runtime-settings.js";
 import { registerAppPolicyRoutes } from "./admin-app-policy-routes.js";
 import { registerOutdatedMailRoutes } from "./admin-outdated-mail-routes.js";
 import { registerResendWebhookAdminRoutes } from "./resend-webhook.js";
+import { registerPasswordResetLogRoutes } from "./password-reset-log.js";
 import { profileSettingGroups, normalizeAppSettings } from "./profile-settings-catalog.js";
 import { appSettingDefaultsId, readAppSettingDefaults } from "./app-setting-defaults.js";
 import { readSyncHealth } from "./sync-health.js";
@@ -698,6 +699,7 @@ export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLo
   registerServerSettingsRoutes(app, { pool, jwtKey, runtime, authenticateAdmin: (request) => authenticatedAdmin(request, pool, jwtKey), fetchImpl: iptvFetch });
   registerAppPolicyRoutes(app, { pool, appPolicy, authenticateAdmin: (request) => authenticatedAdmin(request, pool, jwtKey) });
   registerOutdatedMailRoutes(app, { pool, runtime, fetchImpl: iptvFetch, baseUrl: publicBaseUrl, authenticateAdmin: (request) => authenticatedAdmin(request, pool, jwtKey) });
+  registerPasswordResetLogRoutes(app, { pool, authenticateAdmin: (request) => authenticatedAdmin(request, pool, jwtKey) });
   registerResendWebhookAdminRoutes(app, { pool, jwtKey, runtime, fetchImpl: iptvFetch, baseUrl: publicBaseUrl, authenticateAdmin: (request) => authenticatedAdmin(request, pool, jwtKey) });
   registerIptvPanelRoutes(app, {
     pool,

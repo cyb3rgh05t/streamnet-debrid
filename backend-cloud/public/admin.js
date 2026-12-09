@@ -6216,7 +6216,7 @@ byId("values-clear").addEventListener("click", async (event) => {
   if (confirmed) saveServerSettings(event.currentTarget, { clear: serverValueFields.map((field) => field.name) }, "Panel-Werte entfernt.");
 });
 const loadSettings = () => Promise.all([loadIptv(), loadServerSettings(), loadAppPolicy()]);
-const loadMail = () => Promise.all([loadOutdatedMail(), loadWebhook()]);
+const loadMail = () => Promise.all([loadOutdatedMail(), loadWebhook(), loadResets()]);
 
 // Resend webhook: what became of the mails (delivered, bounced ...), created and removed at Resend with one click.
 const webhookEventLabels = {
@@ -6290,6 +6290,103 @@ async function webhookAction(button, busyLabel, request, done) {
   }
 }
 
+// Password resets that were asked for: kept until cleared here.
+const resetStatusLabels = {
+  completed: ["Passwort gesetzt", "ok"],
+  open: ["Link noch offen", "warn"],
+  expired: ["Link abgelaufen", ""],
+  unknown: ["Unbekannte Adresse", "warn"],
+  mail_failed: ["Mail nicht gesendet", "danger"],
+};
+
+function renderResets(view) {
+  const counts = view.counts ?? {};
+  const number = (value) => (value ?? 0).toLocaleString("de-DE");
+  setSettingsStatus("resets-status", view.missing ? "Migration fehlt" : `${number(counts.total)} gespeichert`, view.missing ? "warn" : "");
+  const tiles = byId("resets-tiles");
+  tiles.replaceChildren();
+  if (!view.missing) {
+    tiles.append(
+      statTile("Anfragen", number(counts.last24h), { sub: "letzte 24 Stunden", tone: "accent" }),
+      statTile("Anfragen", number(counts.last7d), { sub: "letzte 7 Tage" }),
+      statTile("Passwort gesetzt", number(counts.completed), { sub: "letzte 7 Tage", tone: counts.completed ? "ok" : "" }),
+      statTile("Link noch offen", number(counts.open), { sub: "jetzt", tone: counts.open ? "warn" : "" }),
+      statTile("Link abgelaufen", number(counts.expired), { sub: "letzte 7 Tage" }),
+      statTile("Unbekannte Adresse", number(counts.unknown), { sub: "letzte 7 Tage", tone: counts.unknown ? "warn" : "" }),
+      statTile("Mail nicht gesendet", number(counts.mailFailed), { sub: "letzte 7 Tage", tone: counts.mailFailed ? "danger" : "" }),
+    );
+  }
+  const rows = (view.rows ?? []).map((entry) => {
+    const row = document.createElement("tr");
+    const [label, tone] = resetStatusLabels[entry.status] ?? [entry.status, ""];
+    const badge = document.createElement("span");
+    badge.className = `count-badge settings-status${tone ? ` is-${tone}` : ""}`;
+    badge.textContent = label;
+    const result = document.createElement("td");
+    result.append(badge);
+    row.append(textCell(formatDate(entry.requestedAt)), textCell(entry.email), result, textCell(entry.completedAt ? formatDate(entry.completedAt) : "—"));
+    return row;
+  });
+  byId("resets-body").replaceChildren(...rows);
+  byId("resets-table").classList.toggle("hidden", !rows.length);
+  byId("resets-clear").disabled = view.missing || !counts.total;
+  byId("resets-note").textContent = view.missing
+    ? "Die Migration 027_password_reset_log.sql ist noch nicht gelaufen (npm run migrate)."
+    : rows.length
+      ? `Angezeigt werden die letzten ${rows.length} von ${number(counts.total)} Anfragen.`
+      : "Noch keine Anfrage gespeichert.";
+}
+
+async function loadResets() {
+  const token = state.token;
+  try {
+    const view = await api("/admin-api/mail/password-resets");
+    if (token !== state.token) return;
+    renderResets(view);
+  } catch (error) {
+    if (token !== state.token) return;
+    byId("resets-note").textContent = `Konnte nicht geladen werden: ${error.message}`;
+  }
+}
+
+byId("resets-refresh").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  setButtonBusy(button, true, "Lade …");
+  await loadResets();
+  setButtonBusy(button, false);
+});
+byId("resets-clear").addEventListener("click", async (event) => {
+  const confirmed = await confirmAction({
+    title: "Verlauf der Passwort-Resets löschen?",
+    eyebrow: "E-MAIL",
+    message: "Alle gespeicherten Anfragen werden gelöscht. Offene Links in den Mails funktionieren weiter, sie sind davon unabhängig. Das lässt sich nicht rückgängig machen.",
+    confirmLabel: "Löschen",
+    danger: true,
+  });
+  if (!confirmed) return;
+  const button = event.currentTarget;
+  setButtonBusy(button, true, "Lösche …");
+  try {
+    renderResets(await api("/admin-api/mail/password-resets", { method: "DELETE" }));
+    showToast("Verlauf gelöscht.");
+  } catch (error) {
+    showApiError(error);
+  } finally {
+    setButtonBusy(button, false);
+  }
+});
+
+byId("webhook-clear-events").addEventListener("click", async (event) => {
+  const confirmed = await confirmAction({
+    title: "Gespeicherte Meldungen löschen?",
+    eyebrow: "RESEND",
+    message: "Alle gespeicherten Zustellmeldungen (die Zahlen und die Liste der Probleme) werden gelöscht. Der Webhook bei Resend bleibt bestehen, neue Meldungen kommen weiter an. Das lässt sich nicht rückgängig machen.",
+    confirmLabel: "Löschen",
+    danger: true,
+  });
+  if (confirmed) webhookAction(event.currentTarget, "Lösche …", () => api("/admin-api/mail/webhook/events", { method: "DELETE" }), "Meldungen gelöscht.");
+});
+
 byId("mail-refresh").addEventListener("click", (event) => {
   const button = event.currentTarget;
   setButtonBusy(button, true, "Lade …");
@@ -6309,7 +6406,7 @@ byId("webhook-delete").addEventListener("click", async (event) => {
   const confirmed = await confirmAction({
     title: "Webhook entfernen?",
     eyebrow: "RESEND",
-    message: "Der Webhook wird bei Resend gelöscht. Danach melden sich keine Zustellungen mehr; die bisher gespeicherten Meldungen bleiben bis zum Ablauf der 30 Tage sichtbar.",
+    message: "Der Webhook wird bei Resend gelöscht. Danach melden sich keine Zustellungen mehr; die bisher gespeicherten Meldungen bleiben erhalten (zum Löschen gibt es „Meldungen löschen“).",
     confirmLabel: "Entfernen",
     danger: true,
   });

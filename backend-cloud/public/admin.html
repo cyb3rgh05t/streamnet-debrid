@@ -6,8 +6,8 @@
     <meta name="robots" content="noindex,nofollow,noarchive" />
     <title>StreamNet Admin</title>
     <link rel="icon" href="/assets/streamnet-icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/admin/admin.css?v=1.0.109" />
-    <script src="/admin/admin.js?v=1.0.109" defer></script>
+    <link rel="stylesheet" href="/admin/admin.css?v=1.0.110" />
+    <script src="/admin/admin.js?v=1.0.110" defer></script>
   </head>
   <body>
     <div id="page-loading"></div>
@@ -2456,8 +2456,7 @@
 
           <nav class="settings-tabs" aria-label="E-Mails">
             <button class="settings-tab" type="button" data-mail-tab-button="webhook" aria-pressed="true">Zustellung</button>
-+
-
+            <button class="settings-tab" type="button" data-mail-tab-button="resets" aria-pressed="false">Passwort-Resets</button>
             <button class="settings-tab" type="button" data-mail-tab-button="oldapps" aria-pressed="false">Mail an alte Apps</button>
           </nav>
           <section class="version-panel settings-panel" data-mail-tab="webhook" aria-labelledby="webhook-settings-title">
@@ -2469,7 +2468,7 @@
               <span id="webhook-status" class="count-badge settings-status" hidden></span>
             </div>
             <div class="iptv-form settings-form">
-              <p class="dashboard-note" data-keep>Resend meldet dem Server, was aus jeder Mail wurde: zugestellt, abgelehnt, als Spam markiert. Hier legst du den Webhook bei Resend mit einem Klick an; der Server prüft jede Meldung an ihrer Signatur und zeigt dir unten, was nicht ankam. Die Meldungen werden 30 Tage aufbewahrt.</p>
+              <p class="dashboard-note" data-keep>Resend meldet dem Server, was aus jeder Mail wurde: zugestellt, abgelehnt, als Spam markiert. Hier legst du den Webhook bei Resend mit einem Klick an; der Server prüft jede Meldung an ihrer Signatur und zeigt dir unten, was nicht ankam. Die Meldungen bleiben gespeichert, bis du sie unten löschst.</p>
               <p id="webhook-endpoint" class="settings-source" role="status"></p>
               <div id="webhook-tiles" class="stat-tiles"></div>
               <div id="webhook-problems" class="table-wrap hidden">
@@ -2489,9 +2488,42 @@
                 <button id="webhook-create" class="button primary" type="button">Webhook anlegen</button>
                 <button id="webhook-check" class="button secondary" type="button">Bei Resend prüfen</button>
                 <button id="webhook-refresh" class="button secondary" type="button">Aktualisieren</button>
+                <button id="webhook-clear-events" class="button secondary danger" type="button">Meldungen löschen</button>
                 <button id="webhook-delete" class="button secondary danger" type="button">Webhook entfernen</button>
               </div>
               <p id="webhook-note" class="dashboard-note" data-keep role="status"></p>
+            </div>
+          </section>
+
+          <section class="version-panel settings-panel" data-mail-tab="resets" aria-labelledby="resets-settings-title">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">E-MAIL</p>
+                <h2 id="resets-settings-title">Passwort-Resets</h2>
+              </div>
+              <span id="resets-status" class="count-badge settings-status" hidden></span>
+            </div>
+            <div class="iptv-form settings-form">
+              <p class="dashboard-note" data-keep>Jede Anfrage „Passwort vergessen“ steht hier: wann, für welche Adresse und was daraus wurde. „Unbekannte Adresse“ heißt, dass es kein Konto mit dieser Adresse gibt (oft ein Tippfehler). Der Verlauf enthält keine Links und bleibt gespeichert, bis du ihn unten löschst; löscht jemand sein Konto, verschwinden dessen Einträge mit.</p>
+              <div id="resets-tiles" class="stat-tiles"></div>
+              <div id="resets-table" class="table-wrap hidden">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Angefragt</th>
+                      <th>Adresse</th>
+                      <th>Ergebnis</th>
+                      <th>Passwort gesetzt</th>
+                    </tr>
+                  </thead>
+                  <tbody id="resets-body"></tbody>
+                </table>
+              </div>
+              <div class="maint-actions">
+                <button id="resets-refresh" class="button secondary" type="button">Aktualisieren</button>
+                <button id="resets-clear" class="button secondary danger" type="button">Verlauf löschen</button>
+              </div>
+              <p id="resets-note" class="dashboard-note" data-keep role="status"></p>
             </div>
           </section>
 
