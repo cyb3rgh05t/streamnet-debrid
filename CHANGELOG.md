@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [2.6.056] - 2026-12-10
+
+- Wiedergabe: **Autoplay wartet bis zu 5 Sekunden auf IPTV-VOD.** Ist die VOD-Suche eingeschaltet und läuft noch, startet Autoplay nicht mehr sofort mit der ersten Addon-Quelle, sondern wartet höchstens 5 Sekunden auf das VOD-Ergebnis (bisher ca. 1,75 s). Kommt VOD früher oder ist die Suche früher ohne Treffer fertig, geht es sofort weiter. Gibt es VOD, wird es wie bisher allen Addon-Quellen vorgezogen. Eine ausdrücklich gewählte Quelle (z. B. beim Weiterschauen) wird nicht aufgehalten. Die Quellenliste war schon vorher VOD-zuerst und bleibt unverändert. Kompiliert, bestehende Autoplay-Tests laufen; auf einem Gerät noch nicht ausprobiert.
+
 ## [Backend 2.6.105] - 2026-12-10
 
 - Backend, Admin-Panel: **„Mail an alte Apps“ merkt sich deinen Text.** Version, Betreff und Text werden beim Tippen automatisch auf dem Server gespeichert (nach kurzer Pause, Hinweis „Entwurf gespeichert.“) und sind nach Neuladen oder auf einem anderen Gerät wieder da. Neuer Button „Standardtext wiederherstellen“ verwirft den Entwurf. Gespeichert wird nur dieser eine Entwurf (in `catalog_config`), versendete Mails und Empfänger bleiben unverändert. Keine Migration nötig, es wird nichts gelöscht.

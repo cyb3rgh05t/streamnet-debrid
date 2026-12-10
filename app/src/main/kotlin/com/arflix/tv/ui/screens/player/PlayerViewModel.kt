@@ -882,6 +882,7 @@ class PlayerViewModel @Inject constructor(
                     }.onFailure(childFailed("homeServerAppend"))
                 }
                 vodAppendJob?.cancel()
+                vodAutoplayHeld = false
                 vodAppendJob = launch {
                     runCatching {
                         appendVodSourceInBackground(
@@ -1048,6 +1049,7 @@ class PlayerViewModel @Inject constructor(
                     )
                 }
                 vodAppendJob?.cancel()
+                vodAutoplayHeld = true
                 vodAppendJob = launch {
                     // VOD runs in parallel with addon streams — catalog is disk-cached
                     // so lookups are usually fast. Give enough time for series info calls.
@@ -1104,6 +1106,7 @@ class PlayerViewModel @Inject constructor(
                 // force-select once quality/size looks stable.
                 val hasHomeServerConnections = streamRepository.hasHomeServerConnections()
                 val HOME_SERVER_AUTOPLAY_WAIT_MS = 850L
+                val VOD_AUTOPLAY_WAIT_MS = 5_000L
                 val AUTOPLAY_MAX_WINDOW_MS = 1_750L
                 val AUTOPLAY_QUALITY_WINDOW_MS = 180L
                 val collectionStartMs = System.currentTimeMillis()
@@ -1225,7 +1228,15 @@ class PlayerViewModel @Inject constructor(
                                         preferredLanguage
                                     )
                                 }
-                                if (snapshot.isNotEmpty()) {
+                                if (snapshot.none { it.isXtreamVodSource() } && !hasRequestedPreferredStream(snapshot)) {
+                                    awaitVodForAutoplay(collectionStartMs + VOD_AUTOPLAY_WAIT_MS)
+                                    snapshot = sortStreamsByQualityAndSize(
+                                        (_uiState.value.streams + snapshot)
+                                            .distinctBy(::providerScopedStreamIdentity),
+                                        preferredLanguage
+                                    )
+                                }
+                                if (snapshot.isNotEmpty() && !autoplaySelected) {
                                     autoplaySelected = true
                                     Log.i(
                                         TAG,
@@ -1242,7 +1253,14 @@ class PlayerViewModel @Inject constructor(
                     }
                     val autoplayTopStream = pickAutoplayTopStream(mergedStreams, preferredLanguage)
                     val hasRequestedPreferredStream = hasRequestedPreferredStream(mergedStreams)
-                    val shouldSelectNow = !autoplaySelected && mergedStreams.isNotEmpty() && homeServerReadyForAutoplay && (
+                    // IPTV-VOD wins over every other source, so give a still-running lookup a
+                    // short head start before autoplay settles on an addon stream.
+                    val vodReadyForAutoplay = vodAppendJob?.isActive != true ||
+                        mergedStreams.any { it.isXtreamVodSource() } ||
+                        hasRequestedPreferredStream ||
+                        elapsedMs >= VOD_AUTOPLAY_WAIT_MS
+                    val shouldSelectNow = !autoplaySelected && mergedStreams.isNotEmpty() &&
+                        homeServerReadyForAutoplay && vodReadyForAutoplay && (
                         cacheHit ||
                             progressive.isFinal ||
                             hasCachedReadyStream ||
@@ -1267,8 +1285,8 @@ class PlayerViewModel @Inject constructor(
                     }
                 }
 
-                if (!autoplaySelected && lastMergedStreams.isNotEmpty()) {
-                    if (hasHomeServerConnections &&
+                if (!autoplaySelected && (lastMergedStreams.isNotEmpty() || vodAppendJob?.isActive == true)) {
+                    if (hasHomeServerConnections && lastMergedStreams.isNotEmpty() &&
                         lastMergedStreams.none { it.addonId == HomeServerRepository.ADDON_ID }
                     ) {
                         val remainingMs = HOME_SERVER_AUTOPLAY_WAIT_MS - (System.currentTimeMillis() - collectionStartMs)
@@ -1279,11 +1297,24 @@ class PlayerViewModel @Inject constructor(
                             preferredLanguage
                         )
                     }
-                    autoplaySelected = true
-                    autoplayDeferredJob?.cancel()
-                    autoplayDeferredJob = null
-                    autoplaySelectBest(lastMergedStreams, preferredLanguage)
+                    if (lastMergedStreams.none { it.isXtreamVodSource() } &&
+                        !hasRequestedPreferredStream(lastMergedStreams)
+                    ) {
+                        awaitVodForAutoplay(collectionStartMs + VOD_AUTOPLAY_WAIT_MS)
+                        lastMergedStreams = sortStreamsByQualityAndSize(
+                            (_uiState.value.streams + lastMergedStreams)
+                                .distinctBy(::providerScopedStreamIdentity),
+                            preferredLanguage
+                        )
+                    }
+                    if (!autoplaySelected && lastMergedStreams.isNotEmpty()) {
+                        autoplaySelected = true
+                        autoplayDeferredJob?.cancel()
+                        autoplayDeferredJob = null
+                        autoplaySelectBest(lastMergedStreams, preferredLanguage)
+                    }
                 }
+                vodAutoplayHeld = false
 
                 // Apply subtitle preference in background (non-blocking)
                 subtitleRefreshJob?.cancel()
@@ -4475,6 +4506,18 @@ class PlayerViewModel @Inject constructor(
     private var pendingProgressSave: PendingPlaybackSave? = null
     private var subtitleRefreshJob: Job? = null
     private var vodAppendJob: Job? = null
+    private var vodAutoplayHeld = false
+
+    /** Holds autoplay back until the IPTV-VOD lookup delivers, finishes or [deadlineMs] passes. */
+    private suspend fun awaitVodForAutoplay(deadlineMs: Long) {
+        while (
+            vodAppendJob?.isActive == true &&
+            _uiState.value.streams.none { it.isXtreamVodSource() } &&
+            System.currentTimeMillis() < deadlineMs
+        ) {
+            delay(100L)
+        }
+    }
     private var homeServerAppendJob: Job? = null
     private var subtitleSelectionJob: Job? = null
     private var streamPrewarmJob: Job? = null
@@ -4627,7 +4670,7 @@ class PlayerViewModel @Inject constructor(
             .distinctBy(::providerScopedStreamIdentity)
         val preferredLanguage = _uiState.value.preferredAudioLanguage.ifBlank { "en" }
         val sortedStreams = sortStreamsByQualityAndSize(updated, preferredLanguage)
-        val shouldAutoplayVod = _uiState.value.selectedStreamUrl.isNullOrBlank()
+        val shouldAutoplayVod = _uiState.value.selectedStreamUrl.isNullOrBlank() && !vodAutoplayHeld
         val currentJob = currentCoroutineContext()[Job]
         _uiState.value = _uiState.value.copy(
             streams = sortedStreams,
