@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.103] - 2026-12-10
+
+- Backend, Admin-Panel: **„Mail an alte Apps“ zeigt jetzt, wer die Mail bekommen würde.** Unter der Zeile „9 Accounts würden die Mail bekommen …“ steht eine Tabelle mit Empfänger, Version(en) und Zahl der Geräte, alphabetisch. Es ist genau die Liste, an die „An alle senden“ schickt. Sie ändert sich live mit dem Feld „Versionen unter“. Keine Migration nötig, es werden keine Daten verändert.
+
 ## [Backend 2.6.102] - 2026-12-10
 
 - Backend, Admin-Panel: **Neuer Reiter „Gesendete Mails“ auf der Seite „E-Mails“: wer die Mails bekommt und wer nicht.** Jede Mail, von der Resend dem Server berichtet hat, steht mit Zeit, Empfänger, Betreff und Ergebnis in der Liste: „Angekommen“, „Unterwegs“, „Verzögert“ oder nicht angekommen („Abgelehnt“, „Gesperrt“, „Fehlgeschlagen“, „Als Spam markiert“, bei Problemen mit dem Grund darunter). Pro Mail zählt das Endergebnis: Schlechtes gewinnt vor „Zugestellt“ (eine Spam-Meldung nach der Zustellung bleibt ein Problem), „erst verzögert, dann zugestellt“ gilt als angekommen. Oben filtern die Knöpfe „Alle / Angekommen / Nicht angekommen / Unterwegs“ (mit Zahlen), darunter sucht ein Feld nach dem Empfänger, und die Liste hat Seiten zu 25. Neue Route `GET /admin-api/mail/sent`. Es erscheinen nur Mails, die gesendet wurden, nachdem der Webhook eingerichtet war; die Meldungen bleiben wie bisher gespeichert, bis du sie löschst. Keine Migration nötig, es werden keine Daten verändert.

@@ -40,7 +40,12 @@ export function registerOutdatedMailRoutes(app, { pool, authenticateAdmin, runti
     reply.header("Cache-Control", "no-store");
     const input = validateMailInput({ version: request.query?.version }, { requireText: false });
     if (input.error) return reply.code(400).send({ error: input.error });
-    return summarize(await outdatedRecipients(pool, input.version));
+    const recipients = await outdatedRecipients(pool, input.version);
+    // The admin sees who would get the mail (the same list the send uses), so nothing goes out to a surprise address.
+    return {
+      ...summarize(recipients),
+      recipients: recipients.map(({ email, devices, versions }) => ({ email, devices, versions })).sort((a, b) => a.email.localeCompare(b.email)),
+    }
   });
 
   app.post("/admin-api/mail/outdated/test", async (request, reply) => {

@@ -482,7 +482,7 @@ const server = createServer(async (request, reply) => {
           configured: true,
         });
       }
-      if (url.pathname.endsWith("/preview")) return json(reply, 200, { accounts: 9, devices: 14, versions: { "2.6.029": 5, "2.6.030": 4 } });
+      if (url.pathname.endsWith("/preview")) return json(reply, 200, { accounts: 3, devices: 5, versions: { "2.6.029": 2, "2.6.030": 1 }, recipients: [{ email: "alegi4@example.de", devices: 2, versions: ["2.6.029"] }, { email: "jaada@example.com", devices: 1, versions: ["2.6.029"] }, { email: "sepp@example.club", devices: 2, versions: ["2.6.030"] }] });
       const body = await readBody(request);
       if (/\[CODE/i.test(String(body.text ?? ""))) return json(reply, 400, { error: "Im Text steht noch der Platzhalter für den Downloader-Code. Bitte den Code eintragen." });
       if (url.pathname.endsWith("/test")) return json(reply, 200, { sent: 1 });

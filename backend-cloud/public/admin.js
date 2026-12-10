@@ -6708,9 +6708,17 @@ function showOldMailRecipients(summary) {
   const node = byId("oldmail-recipients");
   if (!summary) {
     node.textContent = "";
+    byId("oldmail-list").classList.add("hidden");
     return;
   }
   const versions = Object.entries(summary.versions).map(([version, accounts]) => `${version}: ${accounts}`).join(" · ");
+  const rows = (summary.recipients ?? []).map((recipient) => {
+    const row = document.createElement("tr");
+    row.append(textCell(recipient.email, "oldmail-recipient"), textCell(recipient.versions.join(", ")), textCell(String(recipient.devices)));
+    return row;
+  });
+  byId("oldmail-list-body").replaceChildren(...rows);
+  byId("oldmail-list").classList.toggle("hidden", !rows.length);
   node.textContent = summary.accounts
     ? `${summary.accounts.toLocaleString("de-DE")} Account${summary.accounts === 1 ? "" : "s"} würden die Mail bekommen (${summary.devices.toLocaleString("de-DE")} Gerät${summary.devices === 1 ? "" : "e"}; ${versions}).`
     : "Kein Account mit einer so alten Version hat sich in den letzten 30 Tagen gemeldet.";

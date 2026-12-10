@@ -5051,3 +5051,7 @@ body.is-sorting-active * {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+#oldmail-list .oldmail-recipient {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}

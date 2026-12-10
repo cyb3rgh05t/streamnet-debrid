@@ -73,7 +73,10 @@ test("routes: preview, test mail, and send with a confirmed count, cooldown and 
   registerOutdatedMailRoutes(app, { pool, runtime: settings(), fetchImpl, now: () => clock, authenticateAdmin: async () => ({ id: "admin-1" }) });
   const body = { version: "2.6.031", subject: "Update", text: goodText };
 
-  assert.deepEqual((await app.inject({ url: "/admin-api/mail/outdated/preview?version=2.6.031" })).json(), { accounts: 2, devices: 3, versions: { "2.6.029": 1, "2.6.030": 2 } });
+  assert.deepEqual((await app.inject({ url: "/admin-api/mail/outdated/preview?version=2.6.031" })).json(), {
+    accounts: 2, devices: 3, versions: { "2.6.029": 1, "2.6.030": 2 },
+    recipients: [{ email: "a@example.com", devices: 2, versions: ["2.6.029", "2.6.030"] }, { email: "b@example.com", devices: 1, versions: ["2.6.030"] }],
+  });
   assert.equal((await app.inject({ url: "/admin-api/mail/outdated/preview?version=x" })).statusCode, 400);
 
   assert.equal((await app.inject({ method: "POST", url: "/admin-api/mail/outdated/test", payload: { ...body, to: "me@example.com" } })).statusCode, 200);

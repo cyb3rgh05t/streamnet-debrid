@@ -6,8 +6,8 @@
     <meta name="robots" content="noindex,nofollow,noarchive" />
     <title>StreamNet Admin</title>
     <link rel="icon" href="/assets/streamnet-icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/admin/admin.css?v=1.0.117" />
-    <script src="/admin/admin.js?v=1.0.117" defer></script>
+    <link rel="stylesheet" href="/admin/admin.css?v=1.0.118" />
+    <script src="/admin/admin.js?v=1.0.118" defer></script>
   </head>
   <body>
     <div id="page-loading"></div>
@@ -2599,6 +2599,18 @@
                 <textarea id="oldmail-text" rows="9" maxlength="2000" spellcheck="false"></textarea>
               </label>
               <p id="oldmail-recipients" class="settings-source" role="status"></p>
+              <div id="oldmail-list" class="table-wrap hidden">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Empfänger</th>
+                      <th>Versionen</th>
+                      <th>Geräte</th>
+                    </tr>
+                  </thead>
+                  <tbody id="oldmail-list-body"></tbody>
+                </table>
+              </div>
               <label>Testmail an
                 <input id="oldmail-test-to" type="text" placeholder="deine@adresse.de" autocomplete="off" spellcheck="false" />
               </label>
