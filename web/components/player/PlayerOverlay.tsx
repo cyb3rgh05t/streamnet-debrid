@@ -106,6 +106,10 @@ type PlayerPanel = "sources" | "subtitles" | "audio" | "settings" | null;
 /** How often the stall watchdog samples playback progress. */
 const STALL_POLL_MS = 1_000;
 const FORCED_SAVE_MIN_INTERVAL_MS = 5_000;
+// While a title plays, the position goes to the cloud this often (the Android app uses the same 5 minutes); pause,
+// close, background and the end of the title still save at once. Every save uploads the whole account snapshot, so a
+// title left running overnight used to mean 60 uploads an hour.
+const PERIODIC_SAVE_INTERVAL_MS = 5 * 60_000;
 
 /**
  * Seconds of no forward progress before the remux path is declared dead.
@@ -2101,7 +2105,7 @@ function VideoPlayer({
       if (lastPosition.position < MEANINGFUL_RESUME_POSITION_SECONDS) return;
       // The current backend saves an account snapshot per checkpoint. Bound
       // periodic traffic while pause/close/background/end still flush immediately.
-      if (force !== true && now - lastSavedRef.current < 60_000) return;
+      if (force !== true && now - lastSavedRef.current < PERIODIC_SAVE_INTERVAL_MS) return;
       const { position, duration } = lastPosition;
       const progress = Math.min(1, Math.max(0, position / duration));
       // A forced save (pause, close, restart of this effect) right after another one adds nothing a viewer
