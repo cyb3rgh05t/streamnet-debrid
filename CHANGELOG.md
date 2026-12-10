@@ -4,6 +4,13 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Web 2.6.049] - 2026-12-10
+
+- Web-Player: **Der Wiedergabefortschritt geht beim Abspielen nur noch alle 5 Minuten in die Cloud** (vorher jede Minute), wie in der Android-App. Pause, Schließen, Wechsel in den Hintergrund und das Ende eines Titels speichern weiter sofort. Grund: Jeder Upload schickt den ganzen Cloud-Stand (bei einem Account etwa 150 KB); ein Titel, der nachts weiterläuft, erzeugte so 60 Uploads pro Stunde (im Dump vom 10.12. 104 Pushes in 8 Stunden von einem einzigen Handy-Browser). Es sind jetzt etwa 12 pro Stunde. Im Absturzfall (Tab geschlossen ohne Abschluss) kann die gemerkte Stelle bis zu 5 statt 1 Minute zurückliegen. Typprüfung und Tests sauber, im Browser nicht ausprobiert.
+## [Backend 2.6.104] - 2026-12-10
+
+- Backend, Admin-Panel: **Sync Stats zeigt den Web-Player in der Geräteliste.** Bei Accounts, die nur über den Web-Player syncen, stand in der Spalte „Geräte“ nur ein „—“. Jetzt erscheint dort ein Web-Chip mit der Version, einmal pro Version (ein Browser-Profil ist kein Gerät, deshalb wird nicht nach Gerätetyp getrennt). Version Stats ist unverändert. Keine Migration nötig, es werden keine Daten verändert.
+
 ## [Backend 2.6.103] - 2026-12-10
 
 - Backend, Admin-Panel: **„Mail an alte Apps“ zeigt jetzt, wer die Mail bekommen würde.** Unter der Zeile „9 Accounts würden die Mail bekommen …“ steht eine Tabelle mit Empfänger, Version(en) und Zahl der Geräte, alphabetisch. Es ist genau die Liste, an die „An alle senden“ schickt. Sie ändert sich live mit dem Feld „Versionen unter“. Keine Migration nötig, es werden keine Daten verändert.

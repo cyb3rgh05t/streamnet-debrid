@@ -65,8 +65,9 @@ test("devices are summarised newest first, without repeats, and old installs are
     { platform: "android", device_type: "tv", app_version: "2.5.092", last_seen: daysAgo(60) },
   ];
   const tv = { platform: "android", deviceType: "tv", version: "2.6.029" };
-  // The web player (browser profiles) is not listed.
-  assert.deepEqual(summarizeDevices(rows), [
+  // The web player is listed as "web", once per version, whatever the browser profile calls its device type.
+  assert.deepEqual(summarizeDevices([...rows, { platform: "web", device_type: "phone", app_version: "1.0.097", last_seen: daysAgo(2) }]), [
+    { platform: "web", deviceType: "web", version: "1.0.097" },
     { platform: "android", deviceType: "phone", version: "" },
     tv,
   ]);
