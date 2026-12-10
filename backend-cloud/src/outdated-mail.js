@@ -29,6 +29,44 @@ export const mailReason = (version) =>
   `Diese Nachricht kommt von StreamNet Cloud, weil zu deinem Account eine App-Version unter ${version} angemeldet war.`;
 export const mailFooter = (version) => `\n\n--\n${mailReason(version)}`;
 
+// The admin's draft (version, subject, text) is kept in catalog_config, so no migration is needed and it survives a
+// reload. Only the three fields are stored; nothing of it is sent anywhere before the admin presses a send button.
+export const draftSettingId = "outdated-mail-draft";
+
+export async function readDraft(pool) {
+  try {
+    const payload = (await pool.query("select payload from catalog_config where id = $1", [draftSettingId])).rows[0]?.payload;
+    if (!payload) return null;
+    return {
+      version: parseVersion(payload.version) ? String(payload.version) : null,
+      subject: typeof payload.subject === "string" ? payload.subject.slice(0, maxSubjectLength) : null,
+      text: typeof payload.text === "string" ? payload.text.slice(0, maxTextLength) : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Saves what is valid of the draft (a draft may still contain the code placeholder). Returns the stored draft. */
+export async function saveDraft(pool, input) {
+  const version = String(input?.version ?? "").trim();
+  const draft = {
+    version: parseVersion(version) ? version : null,
+    subject: String(input?.subject ?? "").replace(/\s+/g, " ").trim().slice(0, maxSubjectLength),
+    text: String(input?.text ?? "").replace(/\r\n?/g, "\n").slice(0, maxTextLength),
+  };
+  await pool.query(
+    `insert into catalog_config (id, payload, revision, updated_at) values ($1, $2::jsonb, 1, now())
+     on conflict (id) do update set payload = excluded.payload, revision = catalog_config.revision + 1, updated_at = now()`,
+    [draftSettingId, JSON.stringify(draft)],
+  );
+  return draft;
+}
+
+export async function clearDraft(pool) {
+  await pool.query("delete from catalog_config where id = $1", [draftSettingId]);
+}
+
 /** The cleaned input, or { error }. `version` is the first version that is fine; everything below it is written to. */
 export function validateMailInput(input, { requireText = true } = {}) {
   const version = String(input?.version ?? "").trim();

@@ -1,7 +1,8 @@
 // Admin routes for the mail to accounts with an old app (Einstellungen). Every send is logged without addresses.
 import crypto from "node:crypto";
 import {
-  defaultSubject, defaultText, mailReason, maxRecipients, outdatedRecipients, sendMessages, summarize, validateMailInput,
+  clearDraft, defaultSubject, defaultText, mailReason, maxRecipients, outdatedRecipients, readDraft, saveDraft, sendMessages, summarize,
+  validateMailInput,
 } from "./outdated-mail.js";
 import { outdatedAppMail } from "./mail-templates.js";
 
@@ -32,7 +33,32 @@ export function registerOutdatedMailRoutes(app, { pool, authenticateAdmin, runti
   app.get("/admin-api/mail/outdated/defaults", async (request, reply) => {
     await authenticateAdmin(request);
     reply.header("Cache-Control", "no-store");
-    return { subject: defaultSubject, text: defaultText, maxRecipients, configured: Boolean(await mailSettings()) };
+    // What the admin wrote last (autosaved while typing) wins over the built-in text.
+    const draft = await readDraft(pool);
+    return {
+      subject: draft?.subject || defaultSubject,
+      text: draft?.text || defaultText,
+      version: draft?.version ?? null,
+      saved: Boolean(draft),
+      maxRecipients,
+      configured: Boolean(await mailSettings()),
+    };
+  });
+
+  app.put("/admin-api/mail/outdated/draft", async (request, reply) => {
+    await authenticateAdmin(request);
+    const draft = await saveDraft(pool, request.body ?? {}).catch((error) => {
+      if (error?.code === "42P01") return null;
+      throw error;
+    });
+    if (!draft) return reply.code(400).send({ error: "Der Entwurf konnte nicht gespeichert werden (Tabelle catalog_config fehlt)." });
+    return { saved: true };
+  });
+
+  app.delete("/admin-api/mail/outdated/draft", async (request) => {
+    await authenticateAdmin(request);
+    await clearDraft(pool);
+    return { subject: defaultSubject, text: defaultText, version: null, saved: false };
   });
 
   app.get("/admin-api/mail/outdated/preview", async (request, reply) => {

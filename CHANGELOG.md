@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.105] - 2026-12-10
+
+- Backend, Admin-Panel: **„Mail an alte Apps“ merkt sich deinen Text.** Version, Betreff und Text werden beim Tippen automatisch auf dem Server gespeichert (nach kurzer Pause, Hinweis „Entwurf gespeichert.“) und sind nach Neuladen oder auf einem anderen Gerät wieder da. Neuer Button „Standardtext wiederherstellen“ verwirft den Entwurf. Gespeichert wird nur dieser eine Entwurf (in `catalog_config`), versendete Mails und Empfänger bleiben unverändert. Keine Migration nötig, es wird nichts gelöscht.
+
 ## [Web 2.6.049] - 2026-12-10
 
 - Web-Player: **Der Wiedergabefortschritt geht beim Abspielen nur noch alle 5 Minuten in die Cloud** (vorher jede Minute), wie in der Android-App. Pause, Schließen, Wechsel in den Hintergrund und das Ende eines Titels speichern weiter sofort. Grund: Jeder Upload schickt den ganzen Cloud-Stand (bei einem Account etwa 150 KB); ein Titel, der nachts weiterläuft, erzeugte so 60 Uploads pro Stunde (im Dump vom 10.12. 104 Pushes in 8 Stunden von einem einzigen Handy-Browser). Es sind jetzt etwa 12 pro Stunde. Im Absturzfall (Tab geschlossen ohne Abschluss) kann die gemerkte Stelle bis zu 5 statt 1 Minute zurückliegen. Typprüfung und Tests sauber, im Browser nicht ausprobiert.

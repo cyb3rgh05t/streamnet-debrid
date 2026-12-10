@@ -6,8 +6,8 @@
     <meta name="robots" content="noindex,nofollow,noarchive" />
     <title>StreamNet Admin</title>
     <link rel="icon" href="/assets/streamnet-icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/admin/admin.css?v=1.0.118" />
-    <script src="/admin/admin.js?v=1.0.118" defer></script>
+    <link rel="stylesheet" href="/admin/admin.css?v=1.0.119" />
+    <script src="/admin/admin.js?v=1.0.119" defer></script>
   </head>
   <body>
     <div id="page-loading"></div>
@@ -2615,9 +2615,11 @@
                 <input id="oldmail-test-to" type="text" placeholder="deine@adresse.de" autocomplete="off" spellcheck="false" />
               </label>
               <div class="maint-actions">
+                <button id="oldmail-reset" class="button secondary" type="button">Standardtext wiederherstellen</button>
                 <button id="oldmail-test" class="button secondary" type="button">Testmail senden</button>
                 <button id="oldmail-send" class="button primary" type="submit">An alle senden</button>
               </div>
+              <p id="oldmail-draft-note" class="settings-source" role="status"></p>
               <p id="oldmail-note" class="dashboard-note" data-keep role="status"></p>
             </form>
           </section>

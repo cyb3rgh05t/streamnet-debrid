@@ -6744,8 +6744,11 @@ async function loadOutdatedMail() {
   try {
     const defaults = await api("/admin-api/mail/outdated/defaults");
     if (token !== state.token) return;
+    // The saved draft (or the built-in text) fills the form once; later reloads never overwrite what is being typed.
     if (!byId("oldmail-subject").value) byId("oldmail-subject").value = defaults.subject;
     if (!byId("oldmail-text").value) byId("oldmail-text").value = defaults.text;
+    if (defaults.version && !oldMailVersionTouched) byId("oldmail-version").value = defaults.version;
+    byId("oldmail-draft-note").textContent = defaults.saved ? "Dein letzter Entwurf ist geladen." : "";
     byId("oldmail-note").textContent = defaults.configured ? "" : "Der Mailversand ist nicht eingerichtet: Resend-Schlüssel und Absender stehen unter Einstellungen › Verbindungen › „E-Mail-Versand“.";
     await refreshOldMailRecipients();
   } catch (error) {
@@ -6753,6 +6756,45 @@ async function loadOutdatedMail() {
     byId("oldmail-note").textContent = `Konnte nicht geladen werden: ${error.message}`;
   }
 }
+
+// Autosave: the draft (version, subject, text) is stored on the server a moment after the last keystroke.
+let oldMailVersionTouched = false;
+let oldMailDraftTimer = null;
+function scheduleOldMailDraft() {
+  oldMailVersionTouched = true;
+  clearTimeout(oldMailDraftTimer);
+  byId("oldmail-draft-note").textContent = "Entwurf wird gespeichert …";
+  oldMailDraftTimer = setTimeout(async () => {
+    try {
+      await api("/admin-api/mail/outdated/draft", { method: "PUT", body: JSON.stringify(oldMailBody()) });
+      byId("oldmail-draft-note").textContent = "Entwurf gespeichert.";
+    } catch (error) {
+      byId("oldmail-draft-note").textContent = `Entwurf nicht gespeichert: ${error.message}`;
+    }
+  }, 800);
+}
+for (const id of ["oldmail-version", "oldmail-subject", "oldmail-text"]) byId(id).addEventListener("input", scheduleOldMailDraft);
+byId("oldmail-reset").addEventListener("click", async () => {
+  const confirmed = await confirmAction({
+    title: "Standardtext wiederherstellen?",
+    eyebrow: "E-MAIL",
+    message: "Betreff, Text und Version werden auf den Standard zurückgesetzt. Dein gespeicherter Entwurf geht dabei verloren.",
+    confirmLabel: "Zurücksetzen",
+    danger: true,
+  });
+  if (!confirmed) return;
+  try {
+    const defaults = await api("/admin-api/mail/outdated/draft", { method: "DELETE" });
+    clearTimeout(oldMailDraftTimer);
+    byId("oldmail-subject").value = defaults.subject;
+    byId("oldmail-text").value = defaults.text;
+    byId("oldmail-version").value = "2.6.031";
+    byId("oldmail-draft-note").textContent = "Standardtext wiederhergestellt.";
+    await refreshOldMailRecipients();
+  } catch (error) {
+    showApiError(error);
+  }
+});
 
 byId("oldmail-version").addEventListener("input", () => {
   clearTimeout(oldMailTimer);

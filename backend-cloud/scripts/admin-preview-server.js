@@ -473,6 +473,10 @@ const server = createServer(async (request, reply) => {
       if (url.pathname.endsWith("/check")) return json(reply, 200, { ok: true, message: "Der Webhook ist bei Resend eingeschaltet und zeigt auf diesen Server." });
       return json(reply, 200, view);
     }
+    if (url.pathname === "/admin-api/mail/outdated/draft") {
+      if (request.method === "PUT") return json(reply, 200, { saved: true });
+      return json(reply, 200, { subject: "StreamNet: Bitte die App aktualisieren", text: "Standardtext", version: null, saved: false });
+    }
     if (url.pathname.startsWith("/admin-api/mail/outdated")) {
       if (url.pathname.endsWith("/defaults")) {
         return json(reply, 200, {

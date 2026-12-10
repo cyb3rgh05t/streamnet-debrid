@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import Fastify from "fastify";
 import { registerOutdatedMailRoutes } from "../src/admin-outdated-mail-routes.js";
-import { defaultText, outdatedRecipients, sendMessages, summarize, validateMailInput } from "../src/outdated-mail.js";
+import { defaultSubject, defaultText, outdatedRecipients, sendMessages, summarize, validateMailInput } from "../src/outdated-mail.js";
 
 const devices = [
   { account_id: "a", email: "a@example.com", app_version: "2.6.029" },
@@ -108,4 +108,36 @@ test("without a mail key and sender nothing is sent", async () => {
   assert.equal(reply.statusCode, 400);
   assert.match(reply.json().error, /nicht eingerichtet/);
   await app.close();
+});
+
+test("the draft is stored while typing, comes back on the next visit and is dropped by the reset", async () => {
+  let stored = null;
+  const pool = {
+    async query(sql, params = []) {
+      if (sql.includes("insert into catalog_config")) { stored = JSON.parse(params[1]); return { rows: [] }; }
+      if (sql.includes("select payload from catalog_config")) return { rows: stored ? [{ payload: stored }] : [] };
+      if (sql.includes("delete from catalog_config")) { stored = null; return { rows: [] }; }
+      return { rows: [] };
+    },
+  };
+  const app = Fastify();
+  registerOutdatedMailRoutes(app, { pool, runtime: settings(), fetchImpl: async () => { throw new Error("nothing is sent"); }, authenticateAdmin: async () => ({ id: "a" }) });
+  const first = (await app.inject({ url: "/admin-api/mail/outdated/defaults" })).json();
+  assert.equal(first.saved, false);
+  assert.equal(first.text, defaultText);
+
+  // The code placeholder is fine in a draft: only a send refuses it.
+  const put = await app.inject({ method: "PUT", url: "/admin-api/mail/outdated/draft", payload: { version: "2.6.040", subject: "  Mein   Betreff ", text: "Hallo\r\n[CODE HIER EINTRAGEN]" } });
+  assert.equal(put.statusCode, 200);
+  const again = (await app.inject({ url: "/admin-api/mail/outdated/defaults" })).json();
+  assert.deepEqual({ saved: again.saved, version: again.version, subject: again.subject, text: again.text }, { saved: true, version: "2.6.040", subject: "Mein Betreff", text: "Hallo\n[CODE HIER EINTRAGEN]" });
+
+  await app.inject({ method: "PUT", url: "/admin-api/mail/outdated/draft", payload: { version: "kaputt", subject: "", text: "" } });
+  const odd = (await app.inject({ url: "/admin-api/mail/outdated/defaults" })).json();
+  assert.equal(odd.version, null, "an invalid version is not kept");
+  assert.equal(odd.subject, defaultSubject, "an empty field falls back to the built-in text");
+
+  const reset = (await app.inject({ method: "DELETE", url: "/admin-api/mail/outdated/draft" })).json();
+  assert.equal(reset.saved, false);
+  assert.equal((await app.inject({ url: "/admin-api/mail/outdated/defaults" })).json().saved, false);
 });
