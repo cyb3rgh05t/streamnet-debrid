@@ -6,8 +6,8 @@
     <meta name="robots" content="noindex,nofollow,noarchive" />
     <title>StreamNet Admin</title>
     <link rel="icon" href="/assets/streamnet-icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/admin/admin.css?v=1.0.116" />
-    <script src="/admin/admin.js?v=1.0.116" defer></script>
+    <link rel="stylesheet" href="/admin/admin.css?v=1.0.117" />
+    <script src="/admin/admin.js?v=1.0.117" defer></script>
   </head>
   <body>
     <div id="page-loading"></div>
@@ -2470,6 +2470,7 @@
 
           <nav class="settings-tabs" aria-label="E-Mails">
             <button class="settings-tab" type="button" data-mail-tab-button="webhook" aria-pressed="true">Zustellung</button>
+            <button class="settings-tab" type="button" data-mail-tab-button="sent" aria-pressed="false">Gesendete Mails</button>
             <button class="settings-tab" type="button" data-mail-tab-button="resets" aria-pressed="false">Passwort-Resets</button>
             <button class="settings-tab" type="button" data-mail-tab-button="oldapps" aria-pressed="false">Mail an alte Apps</button>
           </nav>
@@ -2506,6 +2507,44 @@
                 <button id="webhook-delete" class="button secondary danger" type="button">Webhook entfernen</button>
               </div>
               <p id="webhook-note" class="dashboard-note" data-keep role="status"></p>
+            </div>
+          </section>
+
+          <section class="version-panel settings-panel" data-mail-tab="sent" aria-labelledby="sent-settings-title">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">E-MAIL</p>
+                <h2 id="sent-settings-title">Gesendete Mails</h2>
+              </div>
+              <span id="sent-status" class="count-badge settings-status" hidden></span>
+            </div>
+            <div class="iptv-form settings-form">
+              <p class="dashboard-note" data-keep>Jede Mail, von der Resend dem Server berichtet hat, mit Empfänger und Ergebnis: angekommen, nicht angekommen (abgelehnt, gesperrt, fehlgeschlagen, als Spam markiert) oder noch unterwegs. Es erscheinen nur Mails, die gesendet wurden, nachdem der Webhook eingerichtet war.</p>
+              <div class="sent-toolbar">
+                <div id="sent-filters" class="audit-categories" role="group" aria-label="Ergebnis">
+                  <button type="button" class="button secondary" data-sent-filter="" aria-pressed="true">Alle <span class="sent-count"></span></button>
+                  <button type="button" class="button secondary" data-sent-filter="ok" aria-pressed="false">Angekommen <span class="sent-count"></span></button>
+                  <button type="button" class="button secondary" data-sent-filter="problem" aria-pressed="false">Nicht angekommen <span class="sent-count"></span></button>
+                  <button type="button" class="button secondary" data-sent-filter="pending" aria-pressed="false">Unterwegs <span class="sent-count"></span></button>
+                </div>
+                <input id="sent-search" class="audit-search" type="search" placeholder="Empfänger suchen" aria-label="Empfänger suchen" maxlength="100" />
+              </div>
+              <div id="sent-table" class="table-wrap hidden">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Gesendet</th>
+                      <th>Empfänger</th>
+                      <th>Mail</th>
+                      <th>Ergebnis</th>
+                    </tr>
+                  </thead>
+                  <tbody id="sent-body"></tbody>
+                </table>
+              </div>
+              <p id="sent-empty" class="empty hidden">Keine Mails gefunden.</p>
+              <div id="sent-pagination" class="pagination-bar"></div>
+              <p id="sent-note" class="dashboard-note" data-keep role="status"></p>
             </div>
           </section>
 

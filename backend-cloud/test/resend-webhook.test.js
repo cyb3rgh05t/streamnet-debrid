@@ -182,3 +182,21 @@ test("received events stay until an admin clears them", async () => {
   assert.equal((await app.inject({ method: "DELETE", url: "/admin-api/mail/webhook/events" })).statusCode, 200);
   assert.ok(state.sql.some((sql) => /delete from mail_events/.test(sql)));
 });
+
+test("the sent-mails list passes filter, search and paging as parameters and survives a missing table", async () => {
+  const calls = [];
+  const pool = { async query(sql, params) { calls.push({ sql, params }); return /count\(\*\)::int as total/.test(sql) ? { rows: [{ total: 7, ok: 4, problem: 2, pending: 1 }] } : { rows: [] }; } };
+  const app = Fastify();
+  registerResendWebhookAdminRoutes(app, { pool, jwtKey, runtime: { get: async () => ({ resendApiKey: { value: "k" } }) }, baseUrl: "https://c.test", authenticateAdmin: async () => ({ id: "a" }) });
+  const body = (await app.inject({ url: "/admin-api/mail/sent?filter=problem&q=%25%27%20Or&limit=999&offset=-4" })).json();
+  assert.equal(body.total, 2, "the total follows the chosen filter");
+  assert.equal(body.limit, 100, "page size is capped");
+  assert.equal(body.offset, 0);
+  assert.ok(calls.every(({ sql }) => !sql.includes("Or")), "the search text never reaches the SQL text");
+  assert.deepEqual(calls[0].params, ["%' or", "problem", 100, 0]);
+  assert.equal((await app.inject({ url: "/admin-api/mail/sent?filter=evil" })).json().total, 7, "an unknown filter is ignored");
+
+  const old = Fastify();
+  registerResendWebhookAdminRoutes(old, { pool: { query: async () => { throw Object.assign(new Error("x"), { code: "42P01" }); } }, jwtKey, runtime: { get: async () => ({ resendApiKey: { value: "k" } }) }, baseUrl: "https://c.test", authenticateAdmin: async () => ({ id: "a" }) });
+  assert.equal((await old.inject({ url: "/admin-api/mail/sent" })).json().missing, true);
+});

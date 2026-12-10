@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.102] - 2026-12-10
+
+- Backend, Admin-Panel: **Neuer Reiter „Gesendete Mails“ auf der Seite „E-Mails“: wer die Mails bekommt und wer nicht.** Jede Mail, von der Resend dem Server berichtet hat, steht mit Zeit, Empfänger, Betreff und Ergebnis in der Liste: „Angekommen“, „Unterwegs“, „Verzögert“ oder nicht angekommen („Abgelehnt“, „Gesperrt“, „Fehlgeschlagen“, „Als Spam markiert“, bei Problemen mit dem Grund darunter). Pro Mail zählt das Endergebnis: Schlechtes gewinnt vor „Zugestellt“ (eine Spam-Meldung nach der Zustellung bleibt ein Problem), „erst verzögert, dann zugestellt“ gilt als angekommen. Oben filtern die Knöpfe „Alle / Angekommen / Nicht angekommen / Unterwegs“ (mit Zahlen), darunter sucht ein Feld nach dem Empfänger, und die Liste hat Seiten zu 25. Neue Route `GET /admin-api/mail/sent`. Es erscheinen nur Mails, die gesendet wurden, nachdem der Webhook eingerichtet war; die Meldungen bleiben wie bisher gespeichert, bis du sie löschst. Keine Migration nötig, es werden keine Daten verändert.
+
 ## [Backend 2.6.101] - 2026-12-09
 
 - Backend, Admin-Panel: **Die Problem-Liste unter E-Mails › Zustellung ist übersichtlicher.** Die langen Texte von Resend liefen vorher als eine Zeile aus der Karte heraus. Jetzt hat jede Spalte eine feste Breite, „Was“ ist eine farbige Plakette (rot: abgelehnt, als Spam markiert, fehlgeschlagen; orange: unterdrückt, verzögert), die Adresse steht fett, die Zeit gedämpft. Der Grund bricht auf höchstens zwei Zeilen um (der volle Text steht beim Darüberfahren), und die Art des Fehlers (z. B. „Transient · ContentRejected“) steht als kleine Marke davor. Keine Migration nötig, es werden keine Daten verändert.

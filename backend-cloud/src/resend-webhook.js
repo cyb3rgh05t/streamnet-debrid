@@ -196,6 +196,61 @@ export function registerResendWebhookAdminRoutes(app, { pool, jwtKey, authentica
     return view;
   }
 
+  // Every mail we know about, one row each: the recipient and how it ended. Bad outcomes win over "delivered" (a
+  // complaint after delivery still counts as a problem), otherwise the latest event decides.
+  app.get("/admin-api/mail/sent", async (request, reply) => {
+    await authenticateAdmin(request);
+    reply.header("Cache-Control", "no-store");
+    const filter = ["ok", "problem", "pending"].includes(String(request.query?.filter)) ? String(request.query.filter) : "";
+    const search = String(request.query?.q ?? "").trim().toLowerCase().slice(0, 254);
+    const limit = Math.min(100, Math.max(1, Number.parseInt(request.query?.limit, 10) || 25));
+    const offset = Math.max(0, Number.parseInt(request.query?.offset, 10) || 0);
+    const grouped = `
+      with ranked as (
+        select coalesce(email_id, id) as mail_id, event_type, recipient, subject, detail, occurred_at,
+               case event_type when 'email.complained' then 1 when 'email.bounced' then 2 when 'email.failed' then 3
+                 when 'email.suppressed' then 4 when 'email.delivered' then 5 when 'email.delivery_delayed' then 6 else 7 end as rank
+          from mail_events
+      ), mails as (
+        select mail_id,
+               max(recipient) as recipient,
+               max(subject) as subject,
+               min(occurred_at) as sent_at,
+               (array_agg(event_type order by rank, occurred_at desc))[1] as last_event,
+               (array_agg(detail order by rank, occurred_at desc) filter (where detail is not null and detail <> ''))[1] as detail
+          from ranked group by mail_id
+      ), shown as (
+        select *, case when last_event = 'email.delivered' then 'ok'
+                       when last_event in ('email.sent', 'email.delivery_delayed') then 'pending' else 'problem' end as bucket
+          from mails
+         where ($1 = '' or lower(coalesce(recipient, '')) like '%' || $1 || '%')
+      )`;
+    try {
+      const [rows, counts] = await Promise.all([
+        pool.query(`${grouped} select mail_id, recipient, subject, sent_at, last_event, bucket, detail from shown
+                     where ($2 = '' or bucket = $2) order by sent_at desc limit $3 offset $4`, [search, filter, limit, offset]),
+        pool.query(`${grouped} select count(*)::int as total,
+                           count(*) filter (where bucket = 'ok')::int as ok,
+                           count(*) filter (where bucket = 'problem')::int as problem,
+                           count(*) filter (where bucket = 'pending')::int as pending from shown`, [search]),
+      ]);
+      const c = counts.rows[0];
+      return {
+        missing: false,
+        total: filter ? c[filter] : c.total,
+        counts: { all: c.total, ok: c.ok, problem: c.problem, pending: c.pending },
+        limit,
+        offset,
+        mails: rows.rows.map((row) => ({
+          id: row.mail_id, recipient: row.recipient, subject: row.subject, at: row.sent_at, outcome: row.last_event, bucket: row.bucket, detail: row.detail,
+        })),
+      };
+    } catch (error) {
+      if (!missingTable(error)) throw error;
+      return { missing: true, total: 0, counts: { all: 0, ok: 0, problem: 0, pending: 0 }, limit, offset, mails: [] };
+    }
+  });
+
   app.get("/admin-api/mail/webhook", async (request, reply) => {
     await authenticateAdmin(request);
     reply.header("Cache-Control", "no-store");

@@ -6242,7 +6242,7 @@ byId("values-clear").addEventListener("click", async (event) => {
   if (confirmed) saveServerSettings(event.currentTarget, { clear: serverValueFields.map((field) => field.name) }, "Panel-Werte entfernt.");
 });
 const loadSettings = () => Promise.all([loadIptv(), loadServerSettings(), loadAppPolicy()]);
-const loadMail = () => Promise.all([loadOutdatedMail(), loadWebhook(), loadResets()]);
+const loadMail = () => Promise.all([loadOutdatedMail(), loadWebhook(), loadResets(), loadSentMails()]);
 
 // Resend webhook: what became of the mails (delivered, bounced ...), created and removed at Resend with one click.
 const webhookEventLabels = {
@@ -6342,6 +6342,82 @@ async function webhookAction(button, busyLabel, request, done) {
     setButtonBusy(button, false);
   }
 }
+
+// Every mail with its recipient and outcome, filterable and searchable, ten pages deep.
+const sentMails = { filter: "", search: "", offset: 0, limit: 25, timer: null };
+const mailOutcomeLabels = {
+  "email.delivered": ["Angekommen", "ok"],
+  "email.sent": ["Unterwegs", "warn"],
+  "email.delivery_delayed": ["Verzögert", "warn"],
+  "email.bounced": ["Abgelehnt", "danger"],
+  "email.complained": ["Als Spam markiert", "danger"],
+  "email.failed": ["Fehlgeschlagen", "danger"],
+  "email.suppressed": ["Gesperrt", "danger"],
+};
+
+function renderSentMails(view) {
+  const counts = view.counts;
+  const number = (value) => value.toLocaleString("de-DE");
+  setSettingsStatus("sent-status", view.missing ? "Migration fehlt" : `${number(counts.all)} Mails`, view.missing ? "warn" : "");
+  const buckets = ["all", "ok", "problem", "pending"];
+  document.querySelectorAll("[data-sent-filter]").forEach((button, index) => {
+    button.setAttribute("aria-pressed", String(button.dataset.sentFilter === sentMails.filter));
+    button.querySelector(".sent-count").textContent = number(counts[buckets[index]]);
+  });
+  const rows = view.mails.map((mail) => {
+    const row = document.createElement("tr");
+    const result = document.createElement("td");
+    const [label, tone] = mailOutcomeLabels[mail.outcome] ?? [mail.outcome, ""];
+    const badge = document.createElement("span");
+    badge.className = `count-badge settings-status${tone ? ` is-${tone}` : ""}`;
+    badge.textContent = label;
+    result.append(badge);
+    if (mail.bucket === "problem" && mail.detail) {
+      const why = document.createElement("div");
+      why.className = "sent-why";
+      why.textContent = mail.detail;
+      why.title = mail.detail;
+      result.append(why);
+    }
+    row.append(textCell(formatDate(mail.at), "sent-when"), textCell(mail.recipient || "—", "sent-recipient"), textCell(mail.subject || "—", "sent-subject"), result);
+    return row;
+  });
+  byId("sent-body").replaceChildren(...rows);
+  byId("sent-table").classList.toggle("hidden", !rows.length);
+  byId("sent-empty").classList.toggle("hidden", Boolean(rows.length));
+  byId("sent-note").textContent = view.missing ? "Die Migration 026_resend_webhook.sql ist noch nicht gelaufen (npm run migrate)." : "";
+  renderPagination("sent-pagination", { total: view.total, limit: view.limit, offset: view.offset }, (offset) => {
+    sentMails.offset = offset;
+    loadSentMails().catch((error) => showToast(error.message, "error"));
+  });
+}
+
+async function loadSentMails() {
+  const token = state.token;
+  const query = new URLSearchParams({ filter: sentMails.filter, q: sentMails.search, limit: sentMails.limit, offset: sentMails.offset });
+  try {
+    const view = await api(`/admin-api/mail/sent?${query}`);
+    if (token !== state.token) return;
+    renderSentMails(view);
+  } catch (error) {
+    if (token !== state.token) return;
+    byId("sent-note").textContent = `Konnte nicht geladen werden: ${error.message}`;
+  }
+}
+
+document.querySelectorAll("[data-sent-filter]").forEach((button) => button.addEventListener("click", () => {
+  sentMails.filter = button.dataset.sentFilter;
+  sentMails.offset = 0;
+  loadSentMails();
+}));
+byId("sent-search").addEventListener("input", (event) => {
+  clearTimeout(sentMails.timer);
+  sentMails.timer = setTimeout(() => {
+    sentMails.search = event.target.value.trim();
+    sentMails.offset = 0;
+    loadSentMails();
+  }, 300);
+});
 
 // Password resets that were asked for: kept until cleared here.
 const resetStatusLabels = {

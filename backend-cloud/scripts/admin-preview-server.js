@@ -434,6 +434,22 @@ const server = createServer(async (request, reply) => {
         ],
       });
     }
+    if (url.pathname === "/admin-api/mail/sent") {
+      const ago = (hours) => new Date(Date.now() - hours * 3_600_000).toISOString();
+      const all = [
+        { id: "1", recipient: "anna@example.org", subject: "StreamNet Cloud: Confirm your email / E-Mail bestätigen", at: ago(0.3), outcome: "email.delivered", bucket: "ok", detail: null },
+        { id: "2", recipient: "ben@example.org", subject: "StreamNet Cloud: Reset your password / Passwort zurücksetzen", at: ago(1), outcome: "email.sent", bucket: "pending", detail: null },
+        { id: "3", recipient: "info@de-vrieze.de", subject: "StreamNet: Bitte die App aktualisieren", at: ago(2), outcome: "email.bounced", bucket: "problem", detail: "Transient/ContentRejected: The recipient's email provider sent a bounce message because the message contains content that the provider doesn't allow." },
+        { id: "4", recipient: "sepp@mystreamnet.club", subject: "StreamNet: Bitte die App aktualisieren", at: ago(2), outcome: "email.suppressed", bucket: "problem", detail: "The recipient's email address is on the suppression list because it has a recent history of producing hard bounces." },
+        { id: "5", recipient: "chris@example.org", subject: "StreamNet Cloud: Confirm your email / E-Mail bestätigen", at: ago(26), outcome: "email.delivered", bucket: "ok", detail: null },
+      ];
+      const filter = url.searchParams.get("filter") || "";
+      const q = (url.searchParams.get("q") || "").toLowerCase();
+      const hits = all.filter((mail) => mail.recipient.includes(q));
+      const shown = hits.filter((mail) => !filter || mail.bucket === filter);
+      const count = (bucket) => hits.filter((mail) => mail.bucket === bucket).length;
+      return json(reply, 200, { missing: false, total: shown.length, counts: { all: hits.length, ok: count("ok"), problem: count("problem"), pending: count("pending") }, limit: 25, offset: 0, mails: shown });
+    }
     if (url.pathname.startsWith("/admin-api/mail/webhook")) {
       const ago = (hours) => new Date(Date.now() - hours * 3_600_000).toISOString();
       const events = ["email.sent", "email.delivered", "email.delivery_delayed", "email.bounced", "email.complained", "email.failed", "email.suppressed"];
