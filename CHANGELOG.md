@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.119] - 2026-12-11
+
+- Backend: **Neues StreamNet-Cloud-Logo.** Das Logo im Admin-Panel und in den E-Mails ist das neue; die Mail-Variante (PNG) ist auf 840 Pixel Breite verkleinert, damit sie klein bleibt. Keine Migration nötig. Auf `/panels` öffnen die Karten das Panel jetzt in einem neuen Tab.
+
 ## [Backend 2.6.118] - 2026-12-11
 
 - Backend: **Einheitliches Design in allen drei Panels.** Der Hintergrund (Viewport) ist `#141414`, der Inhalt liegt in einem `#1f1f1f`-Container, die Karten darin sind `#141414`. Das gilt für das Admin-Panel, NZBStreamer und Komandorr. Die Kopfzeile (Breadcrumb und Status) steht über dem Container statt darin, im Admin-Panel wie in Komandorr. Alle drei laden dieselbe Schrift (Inter, mitgeliefert statt vom System abhängig) und nutzen die Lucide-Icons. Der „Anmelden“-Button ist jetzt in der Akzentfarbe. Das Datum steht als „© 2014 – 2026“ (mit Leerzeichen), darunter „Developed with ♥ by cyb3rgh05t“ auf den Login-Seiten, `/panels` und der Startseite; die Mails zeigen das Datum ebenfalls mit Leerzeichen. Keine Migration nötig.
