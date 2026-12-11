@@ -4115,7 +4115,7 @@ function renderRcFranchiseTable() {
     };
     row.append(
       textCell(item.title),
-      textCell(item.builtin ? "Eingebaut · geändert" : "Eigene"),
+      textCell(item.builtin ? "App-Franchise, Liste umgebaut" : "Eigenes Franchise"),
       countCell(movies),
       countCell(series),
       textCell(item.tabs.timeline.length),
@@ -4126,7 +4126,7 @@ function renderRcFranchiseTable() {
     return row;
   }) : [(() => {
     const row = document.createElement("tr");
-    const cell = textCell("Keine eigenen oder geänderten Franchise-Listen – es gelten die Listen der App.");
+    const cell = textCell("Keine eigenen oder umgebauten Franchises – es gelten die Listen der App.");
     cell.colSpan = 8;
     row.append(cell);
     return row;
@@ -4153,7 +4153,7 @@ function renderRcOverview() {
   byId("rc-metrics").replaceChildren(
     rcMetric("Eigene Franchises", custom.length, { tone: "violet" }),
     rcMetric("Neue Dienste / Jahrzehnte", (overrides.newCollections || []).length, { tone: "teal" }),
-    rcMetric("Geänderte Franchise-Listen", changedLists.length, { tone: "orange" }),
+    rcMetric("Umgebaute Franchises", changedLists.length, { tone: "orange" }),
     rcMetric("Eigene Cover", count(overrides.covers), { tone: "pink" }),
     rcMetric("Ersetzte Quellen", count(overrides.sources), { tone: "info" }),
     rcMetric("Einzelne Filme / Serien ergänzt",
@@ -4329,11 +4329,15 @@ async function loadRcListInfo(slugs) {
   try {
     const result = await api(`/admin-api/catalog-config/list-info?slugs=${encodeURIComponent(missing.join(","))}`);
     Object.assign(rc.listInfo, result.lists);
+    for (const slug of missing) if (!(slug in rc.listInfo)) rc.listInfo[slug] = { title: null, movies: null, shows: null, total: null };
   } catch {
     for (const slug of missing) rc.listInfo[slug] = { title: null, movies: null, shows: null, total: null };
   }
   renderRcSourceRows();
   renderRcFranchiseTable();
+  // Added Home rows show "Typ unbekannt" until the list info arrives, so they have to be drawn again (not while one is being edited).
+  const newRowsBox = byId("rc-newrows");
+  if (rc.newRows && newRowsBox && !newRowsBox.contains(document.activeElement)) renderRcNewRows();
   if (document.querySelector("[data-rc-row]")) refreshRcRowInfo();
 }
 

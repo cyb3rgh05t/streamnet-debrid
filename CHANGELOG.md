@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.123] - 2026-12-11
+
+- Backend: **Remote Config: neu angelegter Home-Katalog zeigt Typ und Inhalt sofort.** Eine gerade hinzugefügte Reihe stand auf „Typ unbekannt“ und „Wird geladen…“, bis man die Seite aktualisiert hat, weil die Zeile nach dem Laden der Listen-Infos nicht neu gezeichnet wurde. Das passiert jetzt von selbst (nicht, solange man gerade in einem Feld der neuen Reihen tippt). Außerdem klarer benannt: „Eigene oder umgebaute Franchises“ (Art: „Eigenes Franchise“ oder „App-Franchise, Liste umgebaut“) und „Kleine Anpassungen an App-Collections“ (z. B. einzelne Titel ergänzt, anderes Cover). Keine Migration nötig.
+
 ## [Backend 2.6.122] - 2026-12-11
 
 - Backend: **Remote Config in einzelne Karten unterteilt.** Statt einer großen Box hat die Seite jetzt eine Karte für Status und Bereichsauswahl und darunter je Bereich eigene Karten: Übersicht (Kennzahlen, Tabellen), Collections (Bereich, Liste, Formular), Home-Kataloge (Standard-Reihen, „Bei bestehenden Accounts anpassen“), Playlists und Add-ons (Default, Weitere, Accounts), App-Einstellungen und Anleitung. Eine leere Karte wird ausgeblendet. Keine Migration nötig.
