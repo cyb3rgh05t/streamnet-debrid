@@ -781,6 +781,10 @@ const server = createServer(async (request, reply) => {
           for (const slug of slugs) lists[slug] = await mdblistListInfo(slug, async () => null);
           return json(reply, 200, { lists });
         }
+        if (parts[2] === "collection-info" && request.method === "GET") {
+          const ids = String(url.searchParams.get("ids") || "").split(",").map(Number).filter((id) => id > 0).slice(0, 40);
+          return json(reply, 200, { tmdb_available: true, collections: Object.fromEntries(ids.map((id) => [id, { movies: 3 + (id % 5) }])) });
+        }
         if (parts[2] === "overrides" && request.method === "PUT") {
           overridesSaved = validateOverrides(await readBody(request), standards);
           overridesUpdatedAt = new Date().toISOString();

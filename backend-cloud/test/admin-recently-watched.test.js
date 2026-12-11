@@ -75,6 +75,23 @@ test("tmdb lookup is off without a key, caches results and tolerates failures", 
   assert.doesNotMatch(calls.at(-1).url, /api_key/);
 });
 
+test("tmdb lookup counts the films of a collection and remembers a failure", async () => {
+  let requests = 0;
+  const lookup = createTmdbLookup({
+    apiKey: "v3key",
+    fetchImpl: async (url) => {
+      requests += 1;
+      if (String(url).includes("/collection/404")) return { ok: false, status: 404, json: async () => ({}) };
+      return { ok: true, json: async () => ({ parts: [{ id: 1 }, { id: 2 }, { id: 3 }] }) };
+    },
+  });
+  assert.deepEqual(await lookup.lookupCollection(10), { movies: 3 });
+  assert.equal(await lookup.lookupCollection(404), null);
+  await lookup.lookupCollection(10);
+  await lookup.lookupCollection(404);
+  assert.equal(requests, 2, "both answers come from the cache the second time");
+});
+
 async function routeFixture(t, tmdbLookup) {
   const key = new TextEncoder().encode("test-admin-recent-key");
   const app = Fastify();

@@ -54,6 +54,32 @@ export function createTmdbLookup({
   }
 
   return {
+    // The number of films in a TMDB collection (a film series), or null when TMDB cannot be read.
+    async lookupCollection(id) {
+      const cacheKey = `collection:${id}`;
+      const cached = cache.get(cacheKey);
+      if (cached && cached.until > now()) return cached.value;
+      let value = null;
+      let until = now() + ttlMs;
+      try {
+        const url = new URL(`${API_BASE}/collection/${id}`);
+        url.searchParams.set("language", language);
+        if (!bearer) url.searchParams.set("api_key", key);
+        const response = await fetchImpl(url, {
+          headers: { accept: "application/json", ...(bearer ? { authorization: `Bearer ${key}` } : {}) },
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+        if (!response.ok) throw new Error(`TMDB ${response.status}`);
+        const body = await response.json();
+        value = { movies: Array.isArray(body.parts) ? body.parts.length : 0 };
+      } catch {
+        until = now() + failureTtlMs;
+      }
+      if (cache.size >= maxEntries) cache.delete(cache.keys().next().value);
+      cache.set(cacheKey, { value, until });
+      return value;
+    },
+
     // items: [{ type: "movie" | "tv", id }] -> Map("movie:1" -> { title, release_date, poster_path } | null)
     async lookupMany(items) {
       const unique = [...new Map(items.map((item) => [`${item.type}:${item.id}`, item])).values()];

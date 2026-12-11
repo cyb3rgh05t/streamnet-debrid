@@ -3720,7 +3720,7 @@ const rcNewKey = "__new__";
 const rcNewCollectionKey = "__new_collection__";
 // The area a new collection is created in: the one currently chosen in the area dropdown.
 const rcNewGroup = () => (rc.group === "DECADE" ? "DECADE" : "SERVICE");
-const rc = { data: null, tab: "overview", ftab: "movie", current: null, drafts: {}, group: "FRANCHISE", src: { tmdb: [], providers: [], mdblist: [] }, listInfo: {} };
+const rc = { data: null, tab: "overview", ftab: "movie", current: null, drafts: {}, group: "FRANCHISE", src: { tmdb: [], providers: [], mdblist: [] }, listInfo: {}, collectionInfo: {} };
 const rcTabHelp = {
   movie: "Filme – eine Zeile pro Titel: movie:ID, optional „| Notiz“. Die App sortiert diesen Tab nach Erscheinungsdatum, jeder Titel nur einmal.",
   series: "Serien – eine Zeile pro Titel: tv:ID, optional „| Notiz“. Die App sortiert diesen Tab nach Erscheinungsdatum, jeder Titel nur einmal.",
@@ -4041,12 +4041,8 @@ async function loadCatalogConfig() {
   renderRcStandards();
 }
 
-function rcMetric(label, value, { text = false, tone = "accent" } = {}) {
-  const item = rcElement("div", null, `metric is-${tone}`);
-  const body = rcElement("div", null, "metric-body");
-  body.append(rcElement("span", label, "metric-label"), rcElement("strong", value, text ? "metric-value metric-value-text" : "metric-value"));
-  item.append(body);
-  return item;
+function rcMetric(label, value, { tone = "accent" } = {}) {
+  return statTile(label, value, { tone });
 }
 
 function rcEditButton(key) {
@@ -4070,6 +4066,76 @@ function rcEditButton(key) {
   return cell;
 }
 
+// Films and series of a franchise: the entries listed by hand plus what its TMDB collections and MDBList lists
+// contain. Sources not read yet (or unreadable) make the number a lower bound, shown with a "+".
+function rcFranchiseCounts(item) {
+  let movies = item.tabs.movie.length;
+  let series = item.tabs.series.length;
+  let partial = false;
+  for (const id of item.tmdbCollections) {
+    const info = rc.collectionInfo[id];
+    if (info) movies += info.movies;
+    else partial = true;
+  }
+  for (const slug of item.mdblist) {
+    const info = rc.listInfo[slug];
+    if (info && info.total !== null) {
+      movies += info.movies;
+      series += info.shows;
+    } else {
+      partial = true;
+    }
+  }
+  return { movies, series, partial };
+}
+
+function renderRcFranchiseTable() {
+  if (!rc.data) return;
+  const listed = rc.data.franchises.filter((item) => !item.builtin || item.custom);
+  byId("rc-franchise-rows").replaceChildren(...(listed.length ? listed.map((item) => {
+    const row = document.createElement("tr");
+    const sources = [
+      item.tmdbCollections.length ? `${item.tmdbCollections.length} TMDB` : null,
+      item.mdblist.length ? `${item.mdblist.length} MDBList` : null,
+    ].filter(Boolean).join(" · ");
+    const { movies, series, partial } = rcFranchiseCounts(item);
+    const countCell = (value) => {
+      const cell = textCell(partial ? `${value}+` : value);
+      if (partial) cell.title = "Nicht alle Quellen konnten gelesen werden (TMDB-Schlüssel fehlt oder die Quelle antwortet nicht): mindestens diese Zahl.";
+      return cell;
+    };
+    row.append(
+      textCell(item.title),
+      textCell(item.builtin ? "Eingebaut · geändert" : "Eigene"),
+      countCell(movies),
+      countCell(series),
+      textCell(item.tabs.timeline.length),
+      textCell(sources || "—"),
+      textCell(item.updatedAt ? formatDate(item.updatedAt) : "—"),
+      rcEditButton(item.builtin ? item.catalogId : `custom:${item.id}`),
+    );
+    return row;
+  }) : [(() => {
+    const row = document.createElement("tr");
+    const cell = textCell("Keine eigenen oder geänderten Franchise-Listen – es gelten die Listen der App.");
+    cell.colSpan = 8;
+    row.append(cell);
+    return row;
+  })()]));
+}
+
+async function loadRcCollectionInfo(ids) {
+  const missing = ids.filter((id) => !(id in rc.collectionInfo));
+  if (!missing.length) return;
+  try {
+    const result = await api(`/admin-api/catalog-config/collection-info?ids=${encodeURIComponent(missing.join(","))}`);
+    for (const id of missing) if (result.collections[id]) rc.collectionInfo[id] = result.collections[id];
+  } catch {
+    // The counts stay lower bounds; nothing else depends on them.
+  }
+  renderRcFranchiseTable();
+}
+
 function renderRcOverview() {
   const { franchises, overrides } = rc.data;
   const custom = franchises.filter((item) => !item.builtin);
@@ -4085,34 +4151,14 @@ function renderRcOverview() {
       Object.values(overrides.extras || {}).reduce((sum, refs) => sum + refs.length, 0) +
       Object.values(overrides.sources || {}).reduce((sum, value) => sum + (value.curated?.length ?? 0), 0), { tone: "ok" }),
     rcMetric("Home-Kataloge geändert", count(overrides.rows) + (overrides.hidden || []).length + (overrides.newRows || []).length),
-    rcMetric("Letzte Änderung", rc.data.updatedAt ? formatDate(rc.data.updatedAt).replace(", ", "\n") : "—", { text: true, tone: "info" }),
+    rcMetric("Letzte Änderung", rc.data.updatedAt ? formatDate(rc.data.updatedAt) : "—", { tone: "info" }),
   );
 
-  const listed = franchises.filter((item) => !item.builtin || item.custom);
-  byId("rc-franchise-rows").replaceChildren(...(listed.length ? listed.map((item) => {
-    const row = document.createElement("tr");
-    const sources = [
-      item.tmdbCollections.length ? `${item.tmdbCollections.length} TMDB` : null,
-      item.mdblist.length ? `${item.mdblist.length} MDBList` : null,
-    ].filter(Boolean).join(" · ");
-    row.append(
-      textCell(item.title),
-      textCell(item.builtin ? "Eingebaut · geändert" : "Eigene"),
-      textCell(item.tabs.movie.length),
-      textCell(item.tabs.series.length),
-      textCell(item.tabs.timeline.length),
-      textCell(sources || "—"),
-      textCell(item.updatedAt ? formatDate(item.updatedAt) : "—"),
-      rcEditButton(item.builtin ? item.catalogId : `custom:${item.id}`),
-    );
-    return row;
-  }) : [(() => {
-    const row = document.createElement("tr");
-    const cell = textCell("Keine eigenen oder geänderten Franchise-Listen – es gelten die Listen der App.");
-    cell.colSpan = 8;
-    row.append(cell);
-    return row;
-  })()]));
+  renderRcFranchiseTable();
+  const missingSlugs = franchises.flatMap((item) => (!item.builtin || item.custom ? item.mdblist : []));
+  const missingCollections = franchises.flatMap((item) => (!item.builtin || item.custom ? item.tmdbCollections : []));
+  void loadRcListInfo(missingSlugs.filter((slug) => !(slug in rc.listInfo)));
+  void loadRcCollectionInfo(missingCollections.filter((id) => !(id in rc.collectionInfo)));
 
   const rows = [];
   const standardsTab = "tab:standards";
@@ -4278,6 +4324,7 @@ async function loadRcListInfo(slugs) {
     for (const slug of missing) rc.listInfo[slug] = { title: null, movies: null, shows: null, total: null };
   }
   renderRcSourceRows();
+  renderRcFranchiseTable();
   if (document.querySelector("[data-rc-row]")) refreshRcRowInfo();
 }
 

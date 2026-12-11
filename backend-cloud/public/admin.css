@@ -3006,12 +3006,6 @@ pre {
   border-left: 3px solid var(--line-strong);
   background: var(--surface);
 }
-#global-view input:not([type="checkbox"]),
-#global-view select,
-#global-view textarea {
-  border-color: rgba(229, 162, 9, 0.18);
-  background: var(--inset);
-}
 #accounts-view .table-wrap,
 #audits-view .table-wrap,
 #account-view .table-wrap,
@@ -3186,33 +3180,6 @@ tbody tr[data-account-id]:focus .account-primary {
 }
 #account-inventory-add {
   margin: 18px 0;
-}
-#rc-metrics {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-@media (max-width: 900px) {
-  #rc-metrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-#rc-metrics .metric {
-  align-items: stretch;
-}
-#rc-metrics .metric-body {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 10px;
-}
-#rc-metrics .metric-value {
-  margin-top: 0;
-}
-.metric-value-text {
-  font-family: inherit;
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 1.4;
-  white-space: pre-line;
 }
 .rc-action-field {
   display: grid;

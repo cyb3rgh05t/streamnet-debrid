@@ -362,7 +362,23 @@ export async function mdblistListInfo(slug, listTitle) {
   return info;
 }
 
-export function registerCatalogConfigRoutes(app, { pool, authenticateAdmin, listTitle }) {
+export function registerCatalogConfigRoutes(app, { pool, authenticateAdmin, listTitle, tmdbLookup = null }) {
+  // How many films TMDB lists in each collection of a franchise (the franchise table of the overview adds them up).
+  app.get("/admin-api/catalog-config/collection-info", async (request, reply) => {
+    reply.header("Cache-Control", "no-store");
+    await authenticateAdmin(request);
+    const ids = [...new Set(String(request.query?.ids || "").split(",").map((value) => Number.parseInt(value, 10)))]
+      .filter((value) => Number.isSafeInteger(value) && value > 0)
+      .slice(0, 40);
+    const lookup = typeof tmdbLookup === "function" ? await tmdbLookup() : tmdbLookup;
+    const collections = {};
+    if (lookup) {
+      const resolved = await Promise.all(ids.map((id) => lookup.lookupCollection(id)));
+      ids.forEach((id, position) => { collections[id] = resolved[position]; });
+    }
+    return { tmdb_available: Boolean(lookup), collections };
+  });
+
   app.get("/admin-api/catalog-config/list-info", async (request, reply) => {
     reply.header("Cache-Control", "no-store");
     await authenticateAdmin(request);

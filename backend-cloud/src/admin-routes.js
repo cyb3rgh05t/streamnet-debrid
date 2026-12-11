@@ -687,6 +687,7 @@ export function registerAdminRoutes(app, { pool, jwtKey, publicDirectory, tmdbLo
     pool,
     authenticateAdmin: (request) => authenticatedAdmin(request, pool, jwtKey),
     listTitle: mdblistListTitle,
+    tmdbLookup,
   });
 
   registerMaintenanceRoutes(app, {
