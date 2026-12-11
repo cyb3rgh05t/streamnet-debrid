@@ -686,6 +686,7 @@ const publicAssets = new Map([
   ["panel-komandorr.svg", "image/svg+xml"],
   ["streamnet-tv-logo.svg", "image/svg+xml"],
   ["streamnet-tv-icon.svg", "image/svg+xml"],
+  ["inter-latin.woff2", "font/woff2"],
 ]);
 
 app.get("/assets/:asset", async (request, reply) => {

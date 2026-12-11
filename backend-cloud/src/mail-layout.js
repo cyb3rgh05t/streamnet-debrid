@@ -81,7 +81,7 @@ function blockText(entry) {
  */
 export function renderMail({ blocks, preheader = "", footer = "", lang = "en", baseUrl = "" }) {
   const base = String(baseUrl || "").replace(/\/+$/, "");
-  const copyright = `© 2014–${new Date().getFullYear()}`;
+  const copyright = `© 2014 – ${new Date().getFullYear()}`;
   const body = blocks.map(blockHtml).join("\n        ");
   const footerHtml = footer
     ? `<p style="margin:0 0 6px;font-family:${font};font-size:12px;line-height:1.6;color:${colors.muted}">${paragraphHtml(footer)}</p>`

@@ -7,6 +7,13 @@
     <title>StreamNet Panels</title>
     <link rel="icon" href="/assets/streamnet-icon.svg" type="image/svg+xml" />
     <style>
+      @font-face {
+        font-family: "Inter";
+        font-style: normal;
+        font-weight: 100 900;
+        font-display: swap;
+        src: url("/assets/inter-latin.woff2") format("woff2");
+      }
       :root {
         color-scheme: dark;
         --bg: #1f1f1f;
@@ -129,7 +136,11 @@
         margin-top: 32px;
         color: var(--muted);
         font-size: 12px;
+        line-height: 1.8;
         text-align: center;
+      }
+      .heart {
+        color: #ef4444;
       }
       @media (max-width: 640px) {
         .cards {
@@ -248,7 +259,10 @@
         </a>
       </main>
 
-      <footer>© 2014–<span id="year">2026</span></footer>
+      <footer>
+        © 2014 – <span id="year">2026</span><br />
+        Developed with <span class="heart">♥</span> by cyb3rgh05t
+      </footer>
     </div>
     <script>
       document.getElementById("year").textContent = String(

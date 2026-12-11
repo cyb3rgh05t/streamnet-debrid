@@ -1,3 +1,12 @@
+/* Inter is bundled so the three panels (Cloud, NZBStreamer, Komandorr) render the same font everywhere. */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/assets/inter-latin.woff2") format("woff2");
+}
+
 :root {
   /* Palette of the Nimbus panel (neutral greys, the same amber), so both panels look alike. */
   --bg: #141414;
@@ -186,7 +195,7 @@ h2 {
   min-height: 100vh;
   display: grid;
   grid-template-columns: 232px minmax(0, 1fr);
-  background: var(--sidebar);
+  background: var(--bg);
 }
 .sidebar {
   position: sticky;
@@ -266,8 +275,15 @@ nav {
 
 .workspace {
   min-width: 0;
-  width: 100%;
+  width: auto;
+  margin: 0;
+  padding: 22px 16px 16px;
+}
+.workspace-card {
   padding: 30px 36px 60px;
+  background: var(--sidebar);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
 }
 .workspace-header,
 .section-heading,
@@ -279,7 +295,8 @@ nav {
   gap: 18px;
 }
 .workspace-header {
-  margin-bottom: 26px;
+  margin-bottom: 14px;
+  padding: 0 4px;
 }
 .status-pill,
 .revision-pill {
@@ -380,10 +397,6 @@ button.metric {
 #dashboard-home-view {
   display: grid;
   gap: 12px;
-  padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--sidebar);
 }
 #workspace-header.hidden {
   display: none;
@@ -2626,6 +2639,9 @@ pre {
     grid-template-columns: 1fr auto;
   }
   .workspace {
+    padding: 12px 8px 8px;
+  }
+  .workspace-card {
     padding: 22px 16px 50px;
   }
   .toolbar {
@@ -5003,8 +5019,9 @@ tbody tr:hover td {
     padding: 22px 10px 16px;
   }
   .workspace {
-    max-width: 1600px;
+    max-width: 1632px;
     margin: 0 auto;
+    width: 100%;
   }
 }
 
@@ -5096,19 +5113,19 @@ tbody tr:hover td {
   width: 100%;
   min-height: 46px;
   padding: 0 16px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--accent);
   border-radius: 8px;
-  color: var(--text);
-  background: var(--surface);
+  color: #141414;
+  background: var(--accent);
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 600;
   transition:
     background 0.15s var(--ease),
     border-color 0.15s var(--ease);
 }
 .login-submit:hover {
-  border-color: var(--line-strong);
-  background: var(--surface-raised);
+  border-color: var(--accent-2);
+  background: var(--accent-2);
 }
 .login-submit svg {
   width: 20px;
@@ -5118,7 +5135,11 @@ tbody tr:hover td {
   margin: 24px 0 0;
   color: var(--muted);
   font-size: 12px;
+  line-height: 1.8;
   text-align: center;
+}
+.login-copyright .heart {
+  color: var(--danger);
 }
 @media (max-width: 720px) {
   .login-wrap .login-panel {

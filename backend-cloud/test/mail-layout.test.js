@@ -64,7 +64,7 @@ test("the mail to old apps keeps the admin's text, split into paragraphs, with n
   assert.match(mail.html, /Downloader öffnen<br>2\. Code 123 eingeben/);
   assert.match(mail.text, /Hallo,\n\nbitte installiere/);
   assert.ok(!/weil zu deinem Account|App-Version unter/.test(mail.html + mail.text));
-  const copyright = `© 2014–${new Date().getFullYear()}`;
+  const copyright = `© 2014 – ${new Date().getFullYear()}`;
   assert.ok(mail.html.includes(`>${copyright}</p>`));
   assert.ok(mail.text.trimEnd().endsWith(copyright));
 });
