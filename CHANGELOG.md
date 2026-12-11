@@ -4,6 +4,12 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [2.6.057] - 2026-12-11
+
+- Android, Live-TV (Netflix-Layout): **Am Ende der Kategorie-Leiste stehen keine ausgeblendeten Kategorien mehr** (wie schon in der Touch-Leiste seit 2.6.055). Ausgeblendete Gruppen blendest du über die Einstellungen wieder ein.
+- Android, Live-TV (Netflix-Layout): **Ein Klick auf eine Kategorie bringt den Fokus in die Kanalreihe**, sobald die Kanäle der Kategorie geladen sind (wie in der klassischen Seitenleiste). Bei einer leeren Kategorie bleibt der Fokus auf dem Chip.
+- Android, Home: **Kommen neue Einträge vorne in eine Reihe (Weiterschauen, Zuletzt gesehen Filme/Serien), zeigt die Reihe wieder das erste Element.** Vorher blieb sie auf dem bisher ersten Eintrag stehen, die neuen lagen links außerhalb und waren nur durch Zurückscrollen zu sehen. Gilt für Reihen, die gerade nicht den Fokus haben, und auf dem Handy. Gebaut, auf einem Gerät nicht ausprobiert.
+
 ## [2.6.056] - 2026-12-10
 
 - Wiedergabe: **Autoplay wartet bis zu 5 Sekunden auf IPTV-VOD.** Ist die VOD-Suche eingeschaltet und läuft noch, startet Autoplay nicht mehr sofort mit der ersten Addon-Quelle, sondern wartet höchstens 5 Sekunden auf das VOD-Ergebnis (bisher ca. 1,75 s). Kommt VOD früher oder ist die Suche früher ohne Treffer fertig, geht es sofort weiter. Gibt es VOD, wird es wie bisher allen Addon-Quellen vorgezogen. Eine ausdrücklich gewählte Quelle (z. B. beim Weiterschauen) wird nicht aufgehalten. Die Quellenliste war schon vorher VOD-zuerst und bleibt unverändert. Kompiliert, bestehende Autoplay-Tests laufen; auf einem Gerät noch nicht ausprobiert.

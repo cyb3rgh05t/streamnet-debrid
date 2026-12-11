@@ -4074,6 +4074,17 @@ private fun MobileHomeRowsLayer(
                 val itemKeys = remember(category.id, itemsToRender) {
                     stableHomeRowItemKeys(category.id, itemsToRender)
                 }
+                // Items arriving in front of the first visible one must not leave the row scrolled past them.
+                val previousFirstKey = remember(category.id) { arrayOfNulls<String>(1) }
+                LaunchedEffect(itemKeys) {
+                    val first = itemKeys.firstOrNull()
+                    val previous = previousFirstKey[0]
+                    previousFirstKey[0] = first
+                    if (previous == null || previous == first || rowState.isScrollInProgress) return@LaunchedEffect
+                    if (rowState.firstVisibleItemIndex > 0 || rowState.firstVisibleItemScrollOffset > 0) {
+                        rowState.scrollToItem(0)
+                    }
+                }
 
                 // Horizontal card row with touch scrolling
                 LazyRow(
@@ -4772,6 +4783,18 @@ private fun ContentRow(
     }
     val itemKeys = remember(category.id, itemsToRender) {
         stableHomeRowItemKeys(category.id, itemsToRender)
+    }
+    // The list keeps the first visible item in place when items arrive in front of it (continue
+    // watching, recently watched); a resting row must show the new first item again.
+    val previousFirstKey = remember(category.id) { arrayOfNulls<String>(1) }
+    LaunchedEffect(itemKeys, isCurrentRow) {
+        val first = itemKeys.firstOrNull()
+        val previous = previousFirstKey[0]
+        previousFirstKey[0] = first
+        if (isCurrentRow || previous == null || previous == first) return@LaunchedEffect
+        if (rowState.firstVisibleItemIndex > 0 || rowState.firstVisibleItemScrollOffset > 0) {
+            rowState.scrollToItem(0)
+        }
     }
     val isRtlLayout = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     val totalItems = itemsToRender.size

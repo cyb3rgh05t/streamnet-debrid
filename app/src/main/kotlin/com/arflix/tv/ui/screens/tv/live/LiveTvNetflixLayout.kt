@@ -977,7 +977,11 @@ private fun NetflixCategoryChipRow(
                     onClick = {
                         val groupName = item.groupName
                         if (item.hidden && groupName != null) onUnhideCategory(item.playlistId, groupName)
-                        else onSelect(item.id)
+                        else {
+                            // Focus goes on to the channel rail, like a Down press.
+                            leavingDownward = true
+                            onSelect(item.id)
+                        }
                     },
                     onLongClick = if (item.groupName != null) ({ menuItem = item }) else null,
                     onKeyMoveUp = { leavingDownward = false; onMoveUp() },
@@ -1112,9 +1116,6 @@ private fun rememberNetflixCategoryItems(
     val allGlobal = orderedGlobal.map { it to liveCategoryLabel(it.label) }
     val allCountries = tree.countries.categories.map { it to liveCategoryLabel(it.label) }
     val allAdult = tree.adult.categories.map { it to liveCategoryLabel(it.label) }
-    val allHidden = tree.hidden.categories
-        .filter { it.playlistGroupName != null }
-        .map { it to liveCategoryLabel(it.label) }
     return remember(tree, orderedGlobal) {
         buildList {
             allTop.forEach { (cat, label) -> add(NetflixCategoryItem(cat.id, label, cat.count)) }
@@ -1123,9 +1124,6 @@ private fun rememberNetflixCategoryItems(
             }
             allCountries.forEach { (cat, label) -> add(NetflixCategoryItem(cat.id, label, cat.count)) }
             allAdult.forEach { (cat, label) -> add(NetflixCategoryItem(cat.id, label, cat.count)) }
-            allHidden.forEach { (cat, label) ->
-                add(NetflixCategoryItem("hidden:${cat.id}", label, cat.count, cat.playlistId, cat.playlistGroupName, hidden = true))
-            }
         }.distinctBy { it.id }
     }
 }

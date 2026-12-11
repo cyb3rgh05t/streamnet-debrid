@@ -2222,7 +2222,7 @@ fun LiveTvScreen(
     // it keeps it for good when the category is empty or never loads.
     var classicChannelFocusPending by remember { mutableStateOf(false) }
     var classicChannelFocusJob by remember { mutableStateOf<Job?>(null) }
-    // The pending flag is only ever raised by the classic sidebar, so the Netflix layout must not read the zone here.
+    // The Netflix chip row raises the flag too, so it must not key this effect on every zone change.
     val classicZoneKey = if (useNetflixLayout) null else focusZone
     LaunchedEffect(classicChannelFocusPending, classicZoneKey, selectedCategoryId, filteredChannelsCategoryKey, filteredChannelIndexById) {
         if (!classicChannelFocusPending) return@LaunchedEffect
@@ -3755,6 +3755,7 @@ fun LiveTvScreen(
                         noteGuideUserNavigation()
                         selectedCategoryId = id
                         focusZone = LiveTvFocusZone.CATEGORY_LIST
+                        classicChannelFocusPending = true
                     },
                     onOpenSearch = { searchOpen = true },
                     onCategoryFocused = { focusZone = LiveTvFocusZone.CATEGORY_LIST },
