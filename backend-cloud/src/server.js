@@ -681,6 +681,9 @@ const publicAssets = new Map([
   // Mail programs do not show SVG, so the mails use these PNG copies.
   ["streamnet-cloud-logo.png", "image/png"],
   ["streamnet-club-logo.png", "image/png"],
+  // Logos of the other panels, shown on /panels.
+  ["panel-nzbstreamer.svg", "image/svg+xml"],
+  ["panel-komandorr.svg", "image/svg+xml"],
 ]);
 
 app.get("/assets/:asset", async (request, reply) => {
@@ -713,6 +716,15 @@ app.get("/privacy", async (_request, reply) =>
     .type("text/html; charset=utf-8")
     .send(await readFile(path.join(publicDirectory, "privacy.html"), "utf8")),
 );
+
+// Landing page with cards for the StreamNet, NZBStreamer and Komandorr panels.
+for (const route of ["/panels", "/panels/"]) {
+  app.get(route, async (_request, reply) =>
+    reply
+      .type("text/html; charset=utf-8")
+      .send(await readFile(path.join(publicDirectory, "panels.html"), "utf8")),
+  );
+}
 
 app.get("/discord/", async (_request, reply) =>
   reply
