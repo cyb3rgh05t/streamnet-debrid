@@ -1,30 +1,33 @@
 :root {
-  --bg: #0e0d0c;
-  --sidebar: #151311;
-  --surface: #1c1916;
-  --surface-raised: #241f1a;
-  --surface-hover: #2a251f;
-  --line: rgba(255, 255, 255, 0.08);
-  --line-strong: rgba(229, 162, 9, 0.4);
-  --text: #f5f0e8;
-  --muted: #9c8f7f;
+  /* Palette of the Nimbus panel (neutral greys, the same amber), so both panels look alike. */
+  --bg: #141414;
+  --sidebar: #1f1f1f;
+  --surface: #1f1f1f;
+  --surface-raised: #292929;
+  --surface-hover: #303030;
+  --inset: #141414;
+  --line: #3a3a3a;
+  --line-strong: rgba(229, 162, 9, 0.45);
+  --text: #f5f5f5;
+  --muted: #a3a3a3;
   --accent: #e5a209;
+  --accent-2: #f4bd3f;
   --accent-dark: #ce8017;
   --accent-soft: rgba(229, 162, 9, 0.12);
-  --ok: #68d89b;
-  --ok-soft: rgba(104, 216, 155, 0.1);
-  --warn: #f2b84b;
-  --warn-soft: rgba(242, 184, 75, 0.1);
-  --danger: #ff8778;
-  --danger-soft: rgba(255, 135, 120, 0.1);
-  --info: #7ab4ff;
-  --violet: #b69cff;
+  --ok: #22c55e;
+  --ok-soft: rgba(34, 197, 94, 0.1);
+  --warn: #f4bd3f;
+  --warn-soft: rgba(244, 189, 63, 0.1);
+  --danger: #ef4444;
+  --danger-soft: rgba(239, 68, 68, 0.1);
+  --info: #38bdf8;
+  --violet: #a855f7;
   --orange: #ffa65e;
   --teal: #4fd1c5;
-  --pink: #ff8fb8;
-  --radius-sm: 6px;
-  --radius: 10px;
-  --radius-lg: 14px;
+  --pink: #ec4899;
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 16px;
   --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.25);
   --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.35);
   --shadow-lg: 0 24px 70px rgba(0, 0, 0, 0.5);
@@ -457,7 +460,7 @@ button.metric {
   border: 1px solid var(--line);
   border-radius: 6px;
   color: var(--muted);
-  background: rgba(12, 11, 10, 0.5);
+  background: rgba(20, 20, 20, 0.5);
   font-size: 10px;
 }
 .dashboard-updated time {
@@ -482,8 +485,8 @@ button.metric {
   border-top: 1px solid rgba(229, 162, 9, 0.42);
   border-radius: 7px;
   background:
-    linear-gradient(135deg, rgba(229, 162, 9, 0.15), rgba(229, 162, 9, 0.045) 56%, rgba(12, 11, 10, 0.72)),
-    #171512;
+    linear-gradient(135deg, rgba(229, 162, 9, 0.15), rgba(229, 162, 9, 0.045) 56%, rgba(20, 20, 20, 0.72)),
+    var(--surface);
   text-align: left;
   animation: none;
 }
@@ -538,8 +541,8 @@ button.metric {
   border-top-color: rgba(229, 162, 9, 0.42);
   border-radius: 7px;
   background:
-    linear-gradient(135deg, rgba(229, 162, 9, 0.15), rgba(229, 162, 9, 0.045) 56%, rgba(12, 11, 10, 0.72)),
-    #171512;
+    linear-gradient(135deg, rgba(229, 162, 9, 0.15), rgba(229, 162, 9, 0.045) 56%, rgba(20, 20, 20, 0.72)),
+    var(--surface);
 }
 .version-card:hover {
   border-color: var(--accent);
@@ -975,7 +978,7 @@ button.metric {
   padding: 13px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
-  background: rgba(12, 11, 10, 0.3);
+  background: rgba(20, 20, 20, 0.3);
   overflow-wrap: anywhere;
   font-size: 12px;
 }
@@ -1032,7 +1035,7 @@ button.metric {
 .search-input-wrap input {
   min-height: 42px;
   padding-left: 40px;
-  background: #14110e;
+  background: var(--inset);
   border-color: var(--line);
 }
 .search-input-wrap:focus-within > svg {
@@ -1121,7 +1124,7 @@ select,
 textarea {
   width: 100%;
   color: var(--text);
-  background: #14110e;
+  background: var(--inset);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   padding: 11px 12px;
@@ -1146,7 +1149,7 @@ select {
   -webkit-appearance: none;
   -moz-appearance: none;
   padding-right: 36px;
-  background-color: #14110e;
+  background-color: var(--inset);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e5a209' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 11px center;
@@ -1186,7 +1189,7 @@ textarea {
   gap: 8px;
   width: 100%;
   color: var(--text);
-  background: #14110e;
+  background: var(--inset);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   padding: 11px 12px;
@@ -1993,10 +1996,10 @@ tbody tr[data-account-id]:focus {
   min-height: 160px;
   padding: 12px 8px 12px 12px;
   overflow: auto;
-  background: #110f0c;
+  background: var(--inset);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
-  color: #d9cfbf;
+  color: #d4d4d4;
   font:
     12.5px/1.6 Consolas,
     monospace;
@@ -2123,7 +2126,7 @@ tbody tr[data-account-id]:focus {
   appearance: none;
   padding: 0;
   border-radius: 999px;
-  background: #0f0d0b;
+  background: var(--inset);
   border: 1px solid var(--line);
   cursor: pointer;
 }
@@ -2153,7 +2156,7 @@ tbody tr[data-account-id]:focus {
   border-radius: var(--radius-sm);
   border-left: 3px solid var(--accent);
   background: var(--accent-soft);
-  color: #ddcfbc;
+  color: #d4d4d4;
   font-size: 12px;
   line-height: 1.55;
 }
@@ -2162,10 +2165,10 @@ pre {
   margin: 0;
   padding: 15px;
   overflow: auto;
-  background: #110f0c;
+  background: var(--inset);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
-  color: #d9cfbf;
+  color: #d4d4d4;
   font:
     12px/1.55 Consolas,
     monospace;
@@ -2216,7 +2219,7 @@ pre {
   padding: 13px 12px 13px 14px;
   color: var(--text);
   /* Half-transparent tint of the toast's colour over a blurred page. */
-  background: color-mix(in srgb, var(--toast-color) 16%, rgba(24, 21, 18, 0.32));
+  background: color-mix(in srgb, var(--toast-color) 16%, rgba(31, 31, 31, 0.32));
   -webkit-backdrop-filter: blur(12px) saturate(1.2);
   backdrop-filter: blur(14px) saturate(1.2);
   border: 1px solid color-mix(in srgb, var(--toast-color) 45%, transparent);
@@ -2245,7 +2248,7 @@ pre {
   height: 20px;
   margin-top: 1px;
   border-radius: 50%;
-  color: #14110d;
+  color: #141414;
   background: var(--toast-color);
   font-size: 12px;
   font-weight: 800;
@@ -2841,7 +2844,7 @@ pre {
 #audits-view .table-wrap,
 #account-view .table-wrap {
   border-color: rgba(229, 162, 9, 0.24);
-  background: #151311;
+  background: var(--surface);
 }
 #accounts-view .toolbar {
   margin-bottom: 18px;
@@ -2897,7 +2900,7 @@ pre {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   color: var(--muted);
-  background: #171512;
+  background: var(--surface);
   text-align: left;
 }
 .global-category:hover {
@@ -2958,7 +2961,7 @@ pre {
   padding: 20px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: #171512;
+  background: var(--surface);
 }
 .global-card-heading {
   display: flex;
@@ -3033,13 +3036,13 @@ pre {
   overflow: hidden;
   border: 1px solid rgba(229, 162, 9, 0.24);
   border-left: 3px solid var(--line-strong);
-  background: #171512;
+  background: var(--surface);
 }
 #global-view input:not([type="checkbox"]),
 #global-view select,
 #global-view textarea {
   border-color: rgba(229, 162, 9, 0.18);
-  background: #14110e;
+  background: var(--inset);
 }
 #accounts-view .table-wrap,
 #audits-view .table-wrap,
@@ -3050,7 +3053,7 @@ pre {
 #account-view .payload-panel {
   position: relative;
   overflow: hidden;
-  background: #171512;
+  background: var(--surface);
 }
 #accounts-view .table-wrap,
 #audits-view .table-wrap,
@@ -3363,7 +3366,7 @@ tbody tr[data-account-id]:focus .account-primary {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   color: var(--text);
-  background: #171512;
+  background: var(--surface);
   text-align: left;
 }
 .rc-franchise-item:hover {
@@ -3446,7 +3449,7 @@ tbody tr[data-account-id]:focus .account-primary {
   padding: 12px 14px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: #14120f;
+  background: var(--inset);
   font-size: 12px;
   line-height: 1.6;
 }
@@ -3532,7 +3535,7 @@ tbody tr[data-account-id]:focus .account-primary {
   padding: 0;
   border: 1px solid var(--line);
   border-radius: 999px;
-  background: #2a2620;
+  background: var(--surface-raised);
   cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease;
 }
@@ -4359,13 +4362,19 @@ body.is-sorting-active * {
   line-height: 1.55;
   text-align: left;
   white-space: normal;
-  opacity: 0;
+  /* Not rendered until shown: a hidden bubble would still widen the page and make it scroll sideways. */
+  display: none;
   pointer-events: none;
-  transition: opacity 0.12s var(--ease);
+  animation: tip-in 0.12s var(--ease);
 }
 .info-tip:hover::after,
 .info-tip:focus-visible::after {
-  opacity: 1;
+  display: block;
+}
+@keyframes tip-in {
+  from {
+    opacity: 0;
+  }
 }
 .button-with-tip {
   display: inline-flex;
@@ -5054,4 +5063,75 @@ body.is-sorting-active * {
 #oldmail-list .oldmail-recipient {
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+
+/* ---- Nimbus look: one page width, a steady sidebar, the same components ---- */
+html {
+  /* The scrollbar's room is always reserved, so a short page is as wide as a long one. */
+  scrollbar-gutter: stable;
+}
+.app-shell {
+  /* Nothing may widen the page sideways; "clip" (not "hidden") keeps the sidebar sticky. */
+  overflow-x: clip;
+}
+.nav-item {
+  min-height: 38px;
+  border-radius: 8px;
+}
+.nav-item:hover {
+  background: var(--surface-raised);
+}
+.nav-item.active {
+  color: var(--accent);
+  background: linear-gradient(90deg, rgba(229, 162, 9, 0.18), rgba(229, 162, 9, 0.08));
+  box-shadow: none;
+}
+.button {
+  border-radius: 8px;
+}
+.button.primary {
+  color: #141414;
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+}
+th {
+  background: var(--surface-raised);
+}
+tbody tr:hover td {
+  background: color-mix(in srgb, var(--surface-raised) 60%, transparent);
+}
+@media (min-width: 721px) {
+  .app-shell {
+    grid-template-columns: 240px minmax(0, 1fr);
+  }
+  .sidebar {
+    padding: 22px 10px 16px;
+  }
+  .workspace {
+    max-width: 1600px;
+    margin: 0 auto;
+  }
+}
+
+/* Login, as in Nimbus: amber glow in the corners, a rounder card, a bigger button. */
+.login-shell {
+  background:
+    radial-gradient(1200px 600px at 10% -10%, rgba(229, 162, 9, 0.22), transparent),
+    radial-gradient(900px 500px at 110% 110%, rgba(229, 162, 9, 0.1), transparent),
+    var(--bg);
+}
+.login-panel {
+  border-radius: 16px;
+  box-shadow: var(--shadow-md);
+}
+.login-panel .button.primary {
+  min-height: 46px;
+  margin-top: 4px;
+  border-radius: 10px;
+  font-size: 15px;
+}
+.login-copyright {
+  margin: 26px 0 0;
+  color: var(--muted);
+  font-size: 12px;
 }

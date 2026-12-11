@@ -199,6 +199,9 @@ function showDashboard() {
   loadBackendVersion();
 }
 
+// The copyright line of the login page counts on by itself.
+byId("login-year").textContent = String(new Date().getFullYear());
+
 // The sidebar badge shows the running backend, not whatever was written into the page.
 async function loadBackendVersion() {
   const token = state.token;

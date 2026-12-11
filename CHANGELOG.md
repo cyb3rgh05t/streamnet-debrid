@@ -4,6 +4,15 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.108] - 2026-12-11
+
+- Backend, Admin-Panel: **Einheitliche Seitenbreite, ruhige Seitenleiste und die Farben des Nimbus-Panels.**
+  - Ursache für die unterschiedlich breiten Seiten: Die Sprechblasen der „i“-Hinweise waren unsichtbar, aber vorhanden und ragten über den Rand. Seiten mit vielen Hinweisen (Dashboard, Accounts, Sync, Versionen, IPTV) ließen sich deshalb seitwärts verschieben, und die Seitenleiste wanderte mit. Die Blasen werden jetzt erst beim Überfahren gezeichnet, nichts kann die Seite mehr verbreitern, und der Platz für die Bildlaufleiste ist immer reserviert, damit kurze und lange Seiten gleich breit sind.
+  - Seitenleiste fest 240 Pixel, Inhalt höchstens 1600 Pixel breit und mittig (wie im Nimbus-Panel).
+  - Farben aus dem Nimbus-Panel (`app.css`): neutrales Grau statt Braun, gleiches Amber, Grün/Rot/Blau/Violett von dort; abgerundete Karten (12 px), Menü-Eintrag mit Amber-Verlauf, Tabellenkopf und Haupt-Knopf wie dort. Kleine Blau-Töne in einzelnen Anzeigen sind noch die alten.
+  - Login: Zeile „© 2014–2026“ (das Jahr zählt automatisch weiter), der Anmelden-Knopf ist größer (46 statt 30 Pixel), Hintergrund mit Amber-Schein wie im Nimbus-Login.
+  Keine Migration nötig, im Browser mit Strg+F5 neu laden.
+
 ## [Backend 2.6.107] - 2026-12-11
 
 - Backend: **Logo-Dateien umbenannt, Mail-Logo neu erzeugt.** Die Dateien unter `public/assets` heißen jetzt einheitlich `streamnet-cloud-logo`, `streamnet-cloud-icon` und `streamnet-app-logo` (vorher ohne Bindestrich); alle Verweise (Panel, Cloud-Konto-Seite, Mails, `/assets`-Liste im Server, Doku, Tests) sind angepasst. Das PNG für die Mails war nach der Überarbeitung 12115 × 1126 Pixel groß (220 KB); es ist jetzt auf 840 × 78 Pixel verkleinert (18 KB, dreifach so scharf wie die angezeigten 280 Pixel) und ohne den leeren Rand oben. Die alten Adressen `/assets/streamnetcloud-*.…` gibt es nicht mehr; bereits versendete Mails zeigen das Logo deshalb nicht mehr. Keine Migration nötig.
