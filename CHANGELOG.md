@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.120] - 2026-12-11
+
+- Backend: **Einstellungen-Karten mit dünnem Rand.** Die Karten auf der Seite Einstellungen hatten links einen dicken farbigen Rand. Der ist weg; sie haben jetzt einen dünnen Rand in der normalen Linienfarbe (`#3a3a3a`). Die anderen Seiten bleiben unverändert. Keine Migration nötig.
+
 ## [Backend 2.6.119] - 2026-12-11
 
 - Backend: **Neues StreamNet-Cloud-Logo.** Das Logo im Admin-Panel und in den E-Mails ist das neue; die Mail-Variante (PNG) ist auf 840 Pixel Breite verkleinert, damit sie klein bleibt. Keine Migration nötig. Auf `/panels` öffnen die Karten das Panel jetzt in einem neuen Tab.

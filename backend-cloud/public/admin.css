@@ -4746,6 +4746,10 @@ body.is-sorting-active * {
   border-left-color: var(--tone);
   background: var(--surface);
 }
+/* The settings cards have a plain thin border in the normal line colour instead of the thick tone edge. */
+#settings-view .settings-panel {
+  border: 1px solid var(--line);
+}
 .version-panel.is-tab-hidden {
   display: none;
 }
