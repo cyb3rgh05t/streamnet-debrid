@@ -684,6 +684,8 @@ const publicAssets = new Map([
   // Logos of the other panels, shown on /panels.
   ["panel-nzbstreamer.svg", "image/svg+xml"],
   ["panel-komandorr.svg", "image/svg+xml"],
+  ["streamnet-tv-logo.svg", "image/svg+xml"],
+  ["streamnet-tv-icon.svg", "image/svg+xml"],
 ]);
 
 app.get("/assets/:asset", async (request, reply) => {

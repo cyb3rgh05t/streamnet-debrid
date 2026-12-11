@@ -9,8 +9,8 @@
     <style>
       :root {
         color-scheme: dark;
-        --bg: #141414;
-        --surface: #1f1f1f;
+        --bg: #1f1f1f;
+        --surface: #141414;
         --raised: #292929;
         --line: #3a3a3a;
         --text: #f5f5f5;
@@ -29,10 +29,16 @@
         padding: 32px 16px;
         color: var(--text);
         background: var(--bg);
-        font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+        font-family:
+          Inter,
+          ui-sans-serif,
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          sans-serif;
       }
       .page {
-        width: min(1040px, 100%);
+        width: min(760px, 100%);
       }
       header {
         margin-bottom: 36px;
@@ -55,7 +61,7 @@
       }
       .cards {
         display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 20px;
       }
       .card {
@@ -125,7 +131,7 @@
         font-size: 12px;
         text-align: center;
       }
-      @media (max-width: 820px) {
+      @media (max-width: 640px) {
         .cards {
           grid-template-columns: 1fr;
           max-width: 440px;
@@ -137,39 +143,107 @@
   <body>
     <div class="page">
       <header>
-        <img class="brand" src="/assets/streamnet-club-logo.svg" alt="StreamNet Club" />
+        <img
+          class="brand"
+          src="/assets/streamnet-club-logo.svg"
+          alt="StreamNet Club"
+        />
         <h1>Panels</h1>
         <p>Wähle das Panel, das du öffnen möchtest.</p>
       </header>
 
       <main class="cards">
-        <a class="card" href="https://auth.mystreamnet.club/admin/">
-          <div class="logo"><img src="/assets/streamnet-cloud-logo.svg" alt="" /></div>
+        <a class="card" href="https://auth.mystreamnet.club/admin">
+          <div class="logo">
+            <img src="/assets/streamnet-cloud-logo.svg" alt="" />
+          </div>
           <h2>StreamNet Cloud</h2>
-          <p>Accounts, Remote Config, Statistiken, E-Mails und Wartung der Cloud.</p>
+          <p>
+            Accounts, Remote Config, Statistiken, E-Mails und Wartung der Cloud.
+          </p>
           <span class="open">
             Öffnen
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M7 17 17 7M8 7h9v9" />
+            </svg>
+          </span>
+        </a>
+
+        <a class="card" href="https://nimbus.streamnet.live/pZoEEOmS/">
+          <div class="logo">
+            <img src="/assets/streamnet-tv-logo.svg" alt="" />
+          </div>
+          <h2>IPTV-Panel</h2>
+          <p>Lines, Pakete, Bouquets und Kunden des StreamNet-TV-Panels.</p>
+          <span class="open">
+            Öffnen
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M7 17 17 7M8 7h9v9" />
+            </svg>
           </span>
         </a>
 
         <a class="card" href="https://nzbstreamer.mystreamnet.club/admin/">
-          <div class="logo"><img src="/assets/panel-nzbstreamer.svg" alt="" style="height: 72px" /></div>
+          <div class="logo">
+            <img
+              src="/assets/panel-nzbstreamer.svg"
+              alt=""
+              style="height: 72px"
+            />
+          </div>
           <h2>NZBStreamer</h2>
           <p>Addon-Einstellungen, Indexer, Profile und Streaming-Aktivität.</p>
           <span class="open">
             Öffnen
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M7 17 17 7M8 7h9v9" />
+            </svg>
           </span>
         </a>
 
         <a class="card" href="https://komandorr.mystreamnet.club/">
-          <div class="logo"><img src="/assets/panel-komandorr.svg" alt="" /></div>
+          <div class="logo">
+            <img src="/assets/panel-komandorr.svg" alt="" />
+          </div>
           <h2>Komandorr</h2>
           <p>Server, Plex, Downloads, Uploads und Speicher im Überblick.</p>
           <span class="open">
             Öffnen
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M7 17 17 7M8 7h9v9" />
+            </svg>
           </span>
         </a>
       </main>
@@ -177,7 +251,9 @@
       <footer>© 2014–<span id="year">2026</span></footer>
     </div>
     <script>
-      document.getElementById("year").textContent = String(new Date().getFullYear());
+      document.getElementById("year").textContent = String(
+        new Date().getFullYear(),
+      );
     </script>
   </body>
 </html>

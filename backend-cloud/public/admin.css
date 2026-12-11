@@ -2,7 +2,7 @@
   /* Palette of the Nimbus panel (neutral greys, the same amber), so both panels look alike. */
   --bg: #141414;
   --sidebar: #1f1f1f;
-  --surface: #1f1f1f;
+  --surface: #141414;
   --surface-raised: #292929;
   --surface-hover: #303030;
   --inset: #141414;
@@ -138,7 +138,7 @@ progress {
   width: min(430px, 100%);
   padding: 40px;
   text-align: center;
-  background: var(--surface);
+  background: var(--sidebar);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
@@ -186,6 +186,7 @@ h2 {
   min-height: 100vh;
   display: grid;
   grid-template-columns: 232px minmax(0, 1fr);
+  background: var(--sidebar);
 }
 .sidebar {
   position: sticky;
@@ -382,7 +383,7 @@ button.metric {
   padding: 16px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: var(--surface);
+  background: var(--sidebar);
 }
 #workspace-header.hidden {
   display: none;
@@ -2789,7 +2790,7 @@ pre {
 }
 .login-panel {
   border-top: 2px solid var(--accent);
-  background: var(--surface);
+  background: var(--sidebar);
 }
 
 @media (max-width: 720px) {

@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.117] - 2026-12-11
+
+- Backend: **IPTV-Panel auf `/panels` und dunklere Karten.** Die Vorseite hat eine vierte Karte „IPTV-Panel“ mit dem StreamNet-TV-Logo (2×2-Raster). Außerdem sind die Karten im Admin-Panel jetzt dunkler (`#141414`) auf einem `#1f1f1f`-Arbeitsbereich, wie im NZBStreamer. Auf `/panels` und im Komandorr-Theme „streamnet“ gilt dieselbe Aufteilung. Keine Migration nötig.
+
 ## [Backend 2.6.116] - 2026-12-11
 
 - Backend: **Vorseite `/panels` mit App-Icon und Club-Logo.** Das Favicon ist jetzt das App-Icon (`streamnet-icon.svg`), und oben auf der Seite steht das StreamNet-Club-Logo statt der kleinen Überschrift „StreamNet“. Keine Migration nötig.
