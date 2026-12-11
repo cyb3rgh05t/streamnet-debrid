@@ -56,7 +56,7 @@ test("admin dashboard keeps secrets in session scope and renders untrusted data 
 
   assert.match(page, /noindex,nofollow,noarchive/);
   assert.match(page, /\/admin\/admin\.js/);
-  assert.match(page, /\/assets\/streamnetcloud-logo\.svg/);
+  assert.match(page, /\/assets\/streamnet-cloud-logo\.svg/);
   assert.match(script, /sessionStorage/);
   assert.doesNotMatch(script, /innerHTML/);
   // The only thing kept beyond the tab is the dashboard card order; tokens and everything else stay in sessionStorage.

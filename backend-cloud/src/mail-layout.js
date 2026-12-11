@@ -27,7 +27,7 @@ const paragraphHtml = (text) => escapeHtml(text).replace(/\r?\n/g, "<br>");
 
 function wordmark(baseUrl) {
   if (baseUrl) {
-    return `<img src="${escapeHtml(baseUrl)}/assets/streamnetcloud-logo.png" width="280" alt="StreamNet Cloud" style="display:block;width:280px;max-width:100%;height:auto;border:0;font-family:${font};font-size:22px;font-weight:800;color:${colors.text}">`;
+    return `<img src="${escapeHtml(baseUrl)}/assets/streamnet-cloud-logo.png" width="280" alt="StreamNet Cloud" style="display:block;width:280px;max-width:100%;height:auto;border:0;font-family:${font};font-size:22px;font-weight:800;color:${colors.text}">`;
   }
   return `<span style="font-family:${font};font-size:26px;font-weight:800;letter-spacing:0.08em;color:${colors.text}">STREAM<span style="color:${colors.accent}">NET</span></span>
         <div style="font-family:${font};font-size:11px;font-weight:700;letter-spacing:0.32em;color:${colors.muted};margin-top:4px">CLOUD</div>`;

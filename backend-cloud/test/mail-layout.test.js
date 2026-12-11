@@ -71,11 +71,11 @@ test("the mail to old apps keeps the admin's text, split into paragraphs, with n
 
 test("with a base address the mail shows the PNG logos from the server's /assets, escaped, and the reset mail derives it from its link", () => {
   const { html } = renderMail({ baseUrl: "https://cloud.test/", blocks: [{ heading: "H" }] });
-  assert.match(html, /<img src="https:\/\/cloud\.test\/assets\/streamnetcloud-logo\.png"[^>]*alt="StreamNet Cloud"/);
+  assert.match(html, /<img src="https:\/\/cloud\.test\/assets\/streamnet-cloud-logo\.png"[^>]*alt="StreamNet Cloud"/);
   assert.match(html, /<img src="https:\/\/cloud\.test\/assets\/streamnet-club-logo\.png"/);
   assert.ok(!html.includes("cloud.test//assets"), "no double slash");
   assert.match(renderMail({ baseUrl: 'https://x.test/"><b>', blocks: [{ heading: "H" }] }).html, /&quot;&gt;&lt;b&gt;/);
-  assert.match(passwordResetMail({ resetUrl: "https://cloud.test/?mode=recovery&token=t", minutes: 30 }).html, /https:\/\/cloud\.test\/assets\/streamnetcloud-logo\.png/);
-  assert.match(verificationMail({ verifyUrl: "https://cloud.test/verify-email?token=t", hours: 72 }).html, /https:\/\/cloud\.test\/assets\/streamnetcloud-logo\.png/);
-  assert.match(outdatedAppMail({ subject: "S", body: "B", baseUrl: "https://cloud.test" }).html, /streamnetcloud-logo\.png/);
+  assert.match(passwordResetMail({ resetUrl: "https://cloud.test/?mode=recovery&token=t", minutes: 30 }).html, /https:\/\/cloud\.test\/assets\/streamnet-cloud-logo\.png/);
+  assert.match(verificationMail({ verifyUrl: "https://cloud.test/verify-email?token=t", hours: 72 }).html, /https:\/\/cloud\.test\/assets\/streamnet-cloud-logo\.png/);
+  assert.match(outdatedAppMail({ subject: "S", body: "B", baseUrl: "https://cloud.test" }).html, /streamnet-cloud-logo\.png/);
 });

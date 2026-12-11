@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.107] - 2026-12-11
+
+- Backend: **Logo-Dateien umbenannt, Mail-Logo neu erzeugt.** Die Dateien unter `public/assets` heißen jetzt einheitlich `streamnet-cloud-logo`, `streamnet-cloud-icon` und `streamnet-app-logo` (vorher ohne Bindestrich); alle Verweise (Panel, Cloud-Konto-Seite, Mails, `/assets`-Liste im Server, Doku, Tests) sind angepasst. Das PNG für die Mails war nach der Überarbeitung 12115 × 1126 Pixel groß (220 KB); es ist jetzt auf 840 × 78 Pixel verkleinert (18 KB, dreifach so scharf wie die angezeigten 280 Pixel) und ohne den leeren Rand oben. Die alten Adressen `/assets/streamnetcloud-*.…` gibt es nicht mehr; bereits versendete Mails zeigen das Logo deshalb nicht mehr. Keine Migration nötig.
+
 ## [Backend 2.6.106] - 2026-12-11
 
 - Backend, E-Mails: **Mail-Fuß aufgeräumt.** Der Satz „Diese Nachricht kommt von StreamNet Cloud, weil zu deinem Account eine App-Version unter … angemeldet war.“ ist aus der Mail an alte Apps (Test und Versand) entfernt. Die letzte Zeile aller Mails lautet jetzt „© 2014–2026“ (das Jahr zählt automatisch weiter) statt „StreamNet Cloud“. Die Fußzeilen der Passwort- und Bestätigungsmail („Du bekommst diese Mail, weil …“) bleiben. Keine Migration nötig.
@@ -33,6 +37,7 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 ## [Web 2.6.049] - 2026-12-10
 
 - Web-Player: **Der Wiedergabefortschritt geht beim Abspielen nur noch alle 5 Minuten in die Cloud** (vorher jede Minute), wie in der Android-App. Pause, Schließen, Wechsel in den Hintergrund und das Ende eines Titels speichern weiter sofort. Grund: Jeder Upload schickt den ganzen Cloud-Stand (bei einem Account etwa 150 KB); ein Titel, der nachts weiterläuft, erzeugte so 60 Uploads pro Stunde (im Dump vom 10.12. 104 Pushes in 8 Stunden von einem einzigen Handy-Browser). Es sind jetzt etwa 12 pro Stunde. Im Absturzfall (Tab geschlossen ohne Abschluss) kann die gemerkte Stelle bis zu 5 statt 1 Minute zurückliegen. Typprüfung und Tests sauber, im Browser nicht ausprobiert.
+
 ## [Backend 2.6.104] - 2026-12-10
 
 - Backend, Admin-Panel: **Sync Stats zeigt den Web-Player in der Geräteliste.** Bei Accounts, die nur über den Web-Player syncen, stand in der Spalte „Geräte“ nur ein „—“. Jetzt erscheint dort ein Web-Chip mit der Version, einmal pro Version (ein Browser-Profil ist kein Gerät, deshalb wird nicht nach Gerätetyp getrennt). Version Stats ist unverändert. Keine Migration nötig, es werden keine Daten verändert.
@@ -88,8 +93,8 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 - Backend, E-Mail: **Zustellberichte von Resend (Webhook).** Unter Einstellungen > E-Mail gibt es die Karte „Zustellung (Resend-Webhook)“: „Webhook anlegen“ richtet ihn bei Resend ein (`POST /webhooks`, Ereignisse: gesendet, zugestellt, verzögert, abgelehnt, als Spam markiert, fehlgeschlagen, unterdrückt), „Bei Resend prüfen“ fragt den Stand dort ab, „Webhook entfernen“ löscht ihn bei Resend und hier. Resend ruft `POST /webhooks/resend` auf; jede Meldung wird an ihrer Signatur geprüft (Svix: HMAC-SHA256 über `id.zeitstempel.body`, fünf Minuten Toleranz), ohne gültige Signatur gibt es 401 und nichts wird gespeichert. Das Signatur-Geheimnis liegt verschlüsselt in der Datenbank und wird nie an den Browser geschickt. Pro Meldung wird nur Art, Empfänger, Betreff, Grund und Zeit gespeichert, doppelte Zustellversuche von Resend zählen einmal, die Meldungen bleiben gespeichert, bis du sie in der Karte löschst („Meldungen löschen“). Die Karte zeigt die Zahlen der letzten 7 Tage und die letzten Probleme (abgelehnt, Spam, fehlgeschlagen, unterdrückt, verzögert) mit Empfänger und Grund, also z. B. eine Adresse mit Tippfehler. Der Resend-Schlüssel braucht dafür volle Rechte (ein reiner Sende-Schlüssel darf keine Webhooks anlegen), `PUBLIC_BASE_URL` muss https sein.
 - **Migration nötig:** `026_resend_webhook.sql` (nach dem Update `npm run migrate`). Danach im Panel „Webhook anlegen“ klicken.
-- Backend, E-Mail: **Die Mails zeigen die StreamNet-Logos.** Kopf: das Cloud-Logo, Fuß: das Club-Logo, als PNG (Mailprogramme zeigen kein SVG) unter `/assets/streamnetcloud-logo.png` und `/assets/streamnet-club-logo.png`. Die Bilder kommen von der eigenen Adresse (`PUBLIC_BASE_URL`); ohne Adresse bleibt der Text-Schriftzug. Das gilt für alle drei Mails, auch die Passwort-zurücksetzen-Mail (die schon das neue Layout hatte, jetzt mit Logo).
-- Backend, Cloud-Konto-Seite (`index.html`): **neues Logo und Favicon.** Statt des Club-Logos steht das Cloud-Logo (`streamnetcloud-logo.svg`) im Kopf der Karte, das Favicon ist `streamnetcloud-icon.svg`. Das Club-Logo steht jetzt oben auf der Seite in einer Reihe mit der Sprachwahl EN/DE; am Handy (unter 480 px) steht es mittig darüber, die Sprachwahl darunter über die ganze Breite. Das neue Cloud-Logo hat die Schrift „CLOUD“ jetzt als Umriss statt als Text, damit es auf Geräten ohne die Schrift Nulshock gleich aussieht. `/assets/` liefert dafür die neuen Dateien aus (Liste der erlaubten Dateien erweitert).
+- Backend, E-Mail: **Die Mails zeigen die StreamNet-Logos.** Kopf: das Cloud-Logo, Fuß: das Club-Logo, als PNG (Mailprogramme zeigen kein SVG) unter `/assets/streamnet-cloud-logo.png` und `/assets/streamnet-club-logo.png`. Die Bilder kommen von der eigenen Adresse (`PUBLIC_BASE_URL`); ohne Adresse bleibt der Text-Schriftzug. Das gilt für alle drei Mails, auch die Passwort-zurücksetzen-Mail (die schon das neue Layout hatte, jetzt mit Logo).
+- Backend, Cloud-Konto-Seite (`index.html`): **neues Logo und Favicon.** Statt des Club-Logos steht das Cloud-Logo (`streamnet-cloud-logo.svg`) im Kopf der Karte, das Favicon ist `streamnet-cloud-icon.svg`. Das Club-Logo steht jetzt oben auf der Seite in einer Reihe mit der Sprachwahl EN/DE; am Handy (unter 480 px) steht es mittig darüber, die Sprachwahl darunter über die ganze Breite. Das neue Cloud-Logo hat die Schrift „CLOUD“ jetzt als Umriss statt als Text, damit es auf Geräten ohne die Schrift Nulshock gleich aussieht. `/assets/` liefert dafür die neuen Dateien aus (Liste der erlaubten Dateien erweitert).
 - Screenshots: **Alle Bilder im Ordner `screenshots/` sind vereinheitlicht** (WebP, Qualität 84): mobile 720×1600, tablet, tv und web je 1600×900 (die Bilder mit anderem Seitenverhältnis stehen mittig auf einem weichgezeichneten Hintergrund, dünne Rahmenlinien an den Rändern wurden abgeschnitten). Dateien heißen jetzt einheitlich `<gerät>-<profile|home|home2|live|vod|vod2>.webp`; `README.md` und die Kontoseite verweisen darauf. Die Ordner sind von rund 60 MB auf 2,3 MB geschrumpft.
 
 ## [Backend 2.6.092] - 2026-12-09
@@ -3060,7 +3065,7 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 - Der Snapshot-Editor stempelt geänderte Add-ons, Profil- und IPTV-Felder mit den passenden Sync-Zeitstempeln; App-Pushes führen Add-ons und profilbezogene Felder serverseitig mit dem aktuellen DB-Snapshot zusammen, damit ein Gerät direkt nach einer Admin-Änderung nicht wieder alte lokale Werte speichern kann.
 - Top-Level-Addon-Änderungen aus dem Snapshot-Editor werden in die profilbezogenen Addon-Snapshots gespiegelt, damit Geräte den geänderten Addon-Status beim nächsten Pull übernehmen.
 - Das Admin-Dashboard kann große Cloud-Snapshots wieder mit kleinen Delta-Änderungen bearbeiten, ohne an zu niedrigen Snapshot-Größenlimits zu scheitern.
-- Das neue Admin-Logo `streamnetapp-logo.svg` wird über die Self-hosted-Backend-Asset-Route ausgeliefert.
+- Das neue Admin-Logo `streamnet-app-logo.svg` wird über die Self-hosted-Backend-Asset-Route ausgeliefert.
 - Admin-Änderungen an profilbezogenen Feldern schreiben nun denselben `fieldUpdatedAt`-Zeitstempelvertrag wie die App, damit Geräte diese Änderungen nicht beim nächsten Push als stale überschreiben.
 
 ## [2.3.012] - 2026-09-07
@@ -3082,7 +3087,7 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 ### Admin-Backend
 
 - Das Admin-Dashboard kann große Cloud-Snapshots wieder mit kleinen Delta-Änderungen bearbeiten, ohne an zu niedrigen Snapshot-Größenlimits zu scheitern.
-- Das neue Admin-Logo `streamnetapp-logo.svg` wird über die Self-hosted-Backend-Asset-Route ausgeliefert.
+- Das neue Admin-Logo `streamnet-app-logo.svg` wird über die Self-hosted-Backend-Asset-Route ausgeliefert.
 - Admin-Änderungen an profilbezogenen Feldern schreiben nun denselben `fieldUpdatedAt`-Zeitstempelvertrag wie die App, damit Geräte diese Änderungen nicht beim nächsten Push als stale überschreiben.
 
 ## [2.3.011] - 2026-09-07
@@ -3103,7 +3108,7 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 ### Admin-Backend
 
 - Das Admin-Dashboard kann große Cloud-Snapshots wieder mit kleinen Delta-Änderungen bearbeiten, ohne an zu niedrigen Snapshot-Größenlimits zu scheitern.
-- Das neue Admin-Logo `streamnetapp-logo.svg` wird über die Self-hosted-Backend-Asset-Route ausgeliefert.
+- Das neue Admin-Logo `streamnet-app-logo.svg` wird über die Self-hosted-Backend-Asset-Route ausgeliefert.
 
 ## [2.3.010] - 2026-09-07
 

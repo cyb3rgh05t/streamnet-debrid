@@ -674,12 +674,12 @@ app.post("/app-usage-event", async (request, reply) => {
 const publicAssets = new Map([
   ["streamnet-logo.svg", "image/svg+xml"],
   ["streamnet-club-logo.svg", "image/svg+xml"],
-  ["streamnetapp-logo.svg", "image/svg+xml"],
+  ["streamnet-app-logo.svg", "image/svg+xml"],
   ["streamnet-icon.svg", "image/svg+xml"],
-  ["streamnetcloud-logo.svg", "image/svg+xml"],
-  ["streamnetcloud-icon.svg", "image/svg+xml"],
+  ["streamnet-cloud-logo.svg", "image/svg+xml"],
+  ["streamnet-cloud-icon.svg", "image/svg+xml"],
   // Mail programs do not show SVG, so the mails use these PNG copies.
-  ["streamnetcloud-logo.png", "image/png"],
+  ["streamnet-cloud-logo.png", "image/png"],
   ["streamnet-club-logo.png", "image/png"],
 ]);
 

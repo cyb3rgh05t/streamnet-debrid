@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="screenshots/streamnetapp-logo.svg" alt="StreamNet" width="320">
+<img src="screenshots/streamnet-app-logo.svg" alt="StreamNet" width="320">
 
 # StreamNet Debrid
 
