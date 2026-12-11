@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.111] - 2026-12-11
+
+- Backend, Admin-Panel: **Version Stats und IPTV-Panel sind wieder je eine Seite.** Die Reiter sind weg: Version Stats zeigt „Wer hat nicht die aktuelle Version?“ und die Web-Player-Nutzung untereinander, das IPTV-Panel zeigt Aktuelle Verbindungen, Höchststände, Gerade gesehen und Womit geschaut wird untereinander. Der Bereich „Verlauf“ (24-Stunden-Diagramm) im IPTV-Panel ist entfernt. Die Messung läuft unverändert weiter, die Höchststände und „Spitze 24 Stunden“ stehen weiter in den Kacheln. Keine Migration nötig, im Browser mit Strg+F5 neu laden.
+
 ## [Backend 2.6.110] - 2026-12-11
 
 - Backend, Admin-Panel: **Keine Farbverläufe mehr in den Karten.** Kacheln und Boxen auf Dashboard, Sync Stats, Version Stats, IPTV-Panel, Einstellungen, E-Mails, Wartung und Accounts haben jetzt eine flache Fläche statt des getönten Verlaufs; die farbigen Ränder, Beschriftungen und Zahlen bleiben. Ebenfalls entfernt: die farbigen Viertelkreise in der Ecke der Dashboard-Kacheln und Versionskarten, der Verlauf in den Warn- und Fehler-Bannern und im aktiven Menüpunkt. Keine Migration nötig, im Browser mit Strg+F5 neu laden.

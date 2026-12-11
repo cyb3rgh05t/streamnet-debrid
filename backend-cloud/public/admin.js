@@ -5971,43 +5971,6 @@ function renderIptvRecords(history) {
   );
 }
 
-function renderIptvHistory(history) {
-  const container = byId("iptv-history");
-  container.replaceChildren();
-  if (!history.hours.length) {
-    const empty = document.createElement("p");
-    empty.className = "dashboard-note";
-    empty.dataset.keep = "";
-    empty.textContent = "Noch keine Messwerte. Sie sammeln sich, sobald die Abfrage läuft.";
-    container.append(empty);
-    return;
-  }
-  const summary = document.createElement("p");
-  summary.className = "iptv-history-summary";
-  summary.textContent = `Spitze in 24 Stunden: ${iptvNumber(history.peakTotal)} Verbindungen, davon ${iptvNumber(history.peakApp)} über die App`;
-  const bars = document.createElement("div");
-  bars.className = "iptv-bars";
-  const max = Math.max(1, ...history.hours.map((hour) => hour.total));
-  for (const hour of history.hours) {
-    const bar = document.createElement("div");
-    bar.className = "iptv-bar";
-    const label = `${new Date(hour.hour).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr: bis zu ${hour.total} Verbindungen, davon ${hour.app} über die App`;
-    bar.title = label;
-    bar.setAttribute("aria-label", label);
-    const all = document.createElement("span");
-    all.className = "iptv-bar-total";
-    all.style.height = `${Math.max(2, Math.round((hour.total / max) * 100))}%`;
-    const app = document.createElement("span");
-    app.className = "iptv-bar-app";
-    app.style.height = `${Math.round((hour.app / max) * 100)}%`;
-    bar.append(all, app);
-    bars.append(bar);
-  }
-  const legend = document.createElement("p");
-  legend.className = "iptv-history-legend";
-  legend.textContent = "Je Balken eine Stunde (höchster Wert). Dunkel: alle Verbindungen, hell: über die App.";
-  container.append(summary, bars, legend);
-}
 function renderIptvSettings(settings) {
   iptvState.settings = settings;
   const url = byId("iptv-url");
@@ -6049,7 +6012,6 @@ function renderIptv(data) {
   renderIptvSettings(data.settings);
   renderIptvLive(data.live, data.error, data.settings, data.devicesOnline);
   renderIptvRecords(data.history);
-  renderIptvHistory(data.history);
 }
 
 // Settings that used to be .env variables: the Resend key with the mail sender, and the TMDB key. Keys are write-only.
@@ -6578,9 +6540,7 @@ function setupTabs(name, storageKey) {
 
 setupTabs("settings", "streamnet.admin.settingsTab.v1");
 setupTabs("mail", "streamnet.admin.mailTab.v1");
-setupTabs("iptv", "streamnet.admin.iptvTab.v1");
 setupTabs("maintenance", "streamnet.admin.maintenanceTab.v1");
-setupTabs("versions", "streamnet.admin.versionsTab.v1");
 
 // Minimum Android version: an app below it can no longer sign in or refresh its session and sees the text below.
 // Only apps that identify themselves (from 2.6.052 on) can be recognised; older ones are reached by the mail below.

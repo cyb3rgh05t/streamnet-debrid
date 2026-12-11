@@ -6,8 +6,8 @@
     <meta name="robots" content="noindex,nofollow,noarchive" />
     <title>StreamNet Admin</title>
     <link rel="icon" href="/assets/streamnet-icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet"         href="/admin/admin.css?v=1.0.122" />
-      <script src="/admin/admin.js?v=1.0.122" defer></script>
+    <link rel="stylesheet"             href="/admin/admin.css?v=1.0.123" />
+      <script src="/admin/admin.js?v=1.0.123" defer></script>
   </head>
   <body>
     <div id="page-loading"></div>
@@ -584,12 +584,7 @@
             </div>
           </header>
 
-          <nav class="settings-tabs" aria-label="Version Stats">
-            <button class="settings-tab" type="button" data-versions-tab-button="apps" aria-pressed="true">Apps</button>
-            <button class="settings-tab" type="button" data-versions-tab-button="web" aria-pressed="false">Web-Player</button>
-          </nav>
-
-          <section class="version-panel version-status-panel" data-versions-tab="apps" aria-labelledby="version-status-title">
+          <section class="version-panel version-status-panel" aria-labelledby="version-status-title">
             <div class="device-activity-heading">
               <div>
                 <p class="eyebrow">VERSIONSSTAND</p>
@@ -633,7 +628,7 @@
             <p id="version-status-note" class="dashboard-note"></p>
           </section>
 
-          <section class="version-panel version-status-panel" data-versions-tab="web" aria-labelledby="web-usage-title">
+          <section class="version-panel version-status-panel" aria-labelledby="web-usage-title">
             <div class="section-heading">
               <div>
                 <p class="eyebrow">WEB-PLAYER</p>
@@ -2386,13 +2381,7 @@
             <button id="iptv-setup" class="button primary hidden" type="button" data-goto-view="settings">Zugang einrichten</button>
           </div>
 
-          <nav class="settings-tabs" aria-label="IPTV-Panel">
-            <button class="settings-tab" type="button" data-iptv-tab-button="now" aria-pressed="true">Übersicht</button>
-            <button class="settings-tab" type="button" data-iptv-tab-button="watching" aria-pressed="false">Wer schaut was</button>
-            <button class="settings-tab" type="button" data-iptv-tab-button="history" aria-pressed="false">Verlauf</button>
-          </nav>
-
-          <section class="version-panel iptv-panel" data-iptv-tab="now" aria-labelledby="iptv-live-title">
+          <section class="version-panel iptv-panel" aria-labelledby="iptv-live-title">
             <div class="section-heading">
               <div>
                 <p class="eyebrow">JETZT</p>
@@ -2402,7 +2391,7 @@
             <div id="iptv-tiles" class="stat-tiles"></div>
           </section>
 
-          <section class="version-panel iptv-panel" data-iptv-tab="now" aria-labelledby="iptv-record-title">
+          <section class="version-panel iptv-panel" aria-labelledby="iptv-record-title">
             <div class="section-heading">
               <div>
                 <p class="eyebrow">REKORDE</p>
@@ -2412,7 +2401,7 @@
             <div id="iptv-records" class="stat-tiles"></div>
           </section>
 
-          <section class="version-panel iptv-panel" data-iptv-tab="watching" aria-labelledby="iptv-watching-title">
+          <section class="version-panel iptv-panel" aria-labelledby="iptv-watching-title">
             <div class="section-heading">
               <div>
                 <p class="eyebrow">WER SCHAUT WAS</p>
@@ -2422,7 +2411,7 @@
             <div id="iptv-watching" class="iptv-cards"></div>
           </section>
 
-          <section class="version-panel iptv-panel" data-iptv-tab="watching" aria-labelledby="iptv-clients-title">
+          <section class="version-panel iptv-panel" aria-labelledby="iptv-clients-title">
             <div class="section-heading">
               <div>
                 <p class="eyebrow">PROGRAMME</p>
@@ -2430,16 +2419,6 @@
               </div>
             </div>
             <div id="iptv-clients" class="iptv-cards"></div>
-          </section>
-
-          <section class="version-panel iptv-panel" data-iptv-tab="history" aria-labelledby="iptv-history-title">
-            <div class="section-heading">
-              <div>
-                <p class="eyebrow">24 STUNDEN</p>
-                <h2 id="iptv-history-title">Verlauf</h2>
-              </div>
-            </div>
-            <div id="iptv-history" class="iptv-history"></div>
           </section>
         </section>
 
