@@ -46,13 +46,12 @@
           "Segoe UI",
           sans-serif;
         color: var(--text);
-        background:
-          radial-gradient(
-            circle at top left,
-            rgba(229, 162, 9, 0.06),
-            transparent 22%
-          ),
-          linear-gradient(160deg, var(--bg-1), var(--bg-2) 62%, var(--bg-3));
+        background: linear-gradient(
+          160deg,
+          var(--bg-1),
+          var(--bg-2) 62%,
+          var(--bg-3)
+        );
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
         letter-spacing: -0.01em;
@@ -122,6 +121,13 @@
         color: var(--text);
       }
 
+      .copyright {
+        margin: 6px 0 0;
+        text-align: center;
+        color: var(--muted);
+        font-size: 12px;
+      }
+
       .shell {
         width: 100%;
         display: grid;
@@ -145,9 +151,11 @@
       .info {
         position: relative;
         padding: 40px 40px 34px;
-        background:
-          linear-gradient(180deg, rgba(229, 162, 9, 0.06), transparent 26%),
-          linear-gradient(135deg, rgba(255, 255, 255, 0.02), transparent 40%);
+        background: linear-gradient(
+          135deg,
+          rgba(255, 255, 255, 0.02),
+          transparent 40%
+        );
         border-right: 1px solid var(--line);
         display: flex;
         flex-direction: column;
@@ -380,12 +388,8 @@
         padding: 34px 36px 32px;
         border: 1px solid rgba(229, 162, 9, 0.42);
         border-radius: 22px;
-        background:
-          linear-gradient(145deg, rgba(229, 162, 9, 0.13), transparent 34%),
-          var(--card);
-        box-shadow:
-          0 0 0 1px rgba(229, 162, 9, 0.08),
-          0 28px 90px rgba(0, 0, 0, 0.58);
+        background: var(--card);
+        box-shadow: 0 28px 90px rgba(0, 0, 0, 0.58);
       }
       .feedback-card h2 {
         margin: 0 0 10px;
@@ -1141,9 +1145,13 @@
           </div>
         </section>
       </main>
+      <p class="copyright">© 2014–<span id="copyright-year">2026</span></p>
     </div>
 
     <script type="module">
+      document.getElementById("copyright-year").textContent = String(
+        new Date().getFullYear(),
+      );
       const FUNCTION_BASE = "";
       const qs = new URLSearchParams(window.location.search);
       const pairCode = (qs.get("code") || "").trim();

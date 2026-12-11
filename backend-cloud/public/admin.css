@@ -149,7 +149,6 @@ progress {
   width: 230px;
   max-width: 100%;
   margin: 0 auto 34px;
-  filter: drop-shadow(0 8px 24px rgba(229, 162, 9, 0.18));
 }
 .login-panel label {
   text-align: left;
@@ -2721,9 +2720,6 @@ pre {
   cursor: not-allowed;
   opacity: 0.55;
 }
-.button.primary {
-  box-shadow: 0 4px 16px rgba(229, 162, 9, 0.18);
-}
 .button:focus-visible,
 .nav-item:focus-visible {
   outline: 2px solid var(--accent);
@@ -5113,12 +5109,9 @@ tbody tr:hover td {
   }
 }
 
-/* Login, as in Nimbus: amber glow in the corners, a rounder card, a bigger button. */
+/* Login: a rounder card and a bigger button, on the plain page background. */
 .login-shell {
-  background:
-    radial-gradient(1200px 600px at 10% -10%, rgba(229, 162, 9, 0.22), transparent),
-    radial-gradient(900px 500px at 110% 110%, rgba(229, 162, 9, 0.1), transparent),
-    var(--bg);
+  background: var(--bg);
 }
 .login-panel {
   border-radius: 16px;

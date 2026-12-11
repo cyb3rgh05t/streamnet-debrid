@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.109] - 2026-12-11
+
+- Backend, Cloud-Konto-Seite und Admin-Panel: **Glow entfernt, Jahr auf der Konto-Seite.** Auf der Konto-Seite (`index.html`) steht unter der Karte jetzt „© 2014–2026“ (zählt automatisch weiter). Entfernt sind die leuchtenden Effekte: der Amber-Schein im Seitenhintergrund und im linken Bereich der Konto-Seite, der Verlauf in der Rückmeldungs-Karte, im Admin-Login der Amber-Schein in den Ecken, der Schein um das Logo und der leuchtende Schatten unter dem Anmelden-Knopf. Farbige Kacheln und Rahmen der Statistik-Seiten sind unverändert. Keine Migration nötig, im Browser mit Strg+F5 neu laden.
+
 ## [Backend 2.6.108] - 2026-12-11
 
 - Backend, Admin-Panel: **Einheitliche Seitenbreite, ruhige Seitenleiste und die Farben des Nimbus-Panels.**
