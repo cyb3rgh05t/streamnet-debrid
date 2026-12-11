@@ -483,9 +483,7 @@ button.metric {
   border: 1px solid rgba(229, 162, 9, 0.24);
   border-top: 1px solid rgba(229, 162, 9, 0.42);
   border-radius: 7px;
-  background:
-    linear-gradient(135deg, rgba(229, 162, 9, 0.15), rgba(229, 162, 9, 0.045) 56%, rgba(20, 20, 20, 0.72)),
-    var(--surface);
+  background: var(--surface);
   text-align: left;
   animation: none;
 }
@@ -505,9 +503,7 @@ button.metric {
   border: 1px solid rgba(229, 162, 9, 0.2);
   border-left: 3px solid var(--line-strong);
   border-radius: var(--radius);
-  background:
-    linear-gradient(90deg, rgba(229, 162, 9, 0.1), transparent 40%),
-    var(--surface);
+  background: var(--surface);
 }
 .version-panel .section-heading {
   margin-bottom: 18px;
@@ -539,9 +535,7 @@ button.metric {
   border: 1px solid rgba(229, 162, 9, 0.24);
   border-top-color: rgba(229, 162, 9, 0.42);
   border-radius: 7px;
-  background:
-    linear-gradient(135deg, rgba(229, 162, 9, 0.15), rgba(229, 162, 9, 0.045) 56%, rgba(20, 20, 20, 0.72)),
-    var(--surface);
+  background: var(--surface);
 }
 .version-card:hover {
   border-color: var(--accent);
@@ -549,17 +543,6 @@ button.metric {
 .version-card:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
-}
-.version-card::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 28px;
-  height: 28px;
-  border-radius: 0 0 0 100%;
-  background: rgba(229, 162, 9, 0.11);
-  pointer-events: none;
 }
 .version-card-label {
   color: var(--muted);
@@ -742,7 +725,7 @@ button.metric {
 .stat-tile[class*="is-"] {
   border-color: color-mix(in srgb, var(--tone) 40%, transparent);
   border-top: 2px solid var(--tone);
-  background: linear-gradient(165deg, color-mix(in srgb, var(--tone) 22%, transparent), color-mix(in srgb, var(--tone) 4%, transparent) 75%);
+  background: var(--surface);
 }
 .stat-tile[class*="is-"] .stat-tile-value,
 .stat-tile[class*="is-"] .stat-tile-lines {
@@ -2788,17 +2771,6 @@ pre {
   border-top: 2px solid color-mix(in srgb, var(--tone, var(--accent)) 60%, transparent);
   background: var(--surface);
 }
-#dashboard-home-view .metric::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 3rem;
-  height: 3rem;
-  border-radius: 0 0 0 100%;
-  background: color-mix(in srgb, var(--tone, var(--accent)) 14%, transparent);
-  pointer-events: none;
-}
 .metric-value {
   color: var(--tone, var(--accent));
 }
@@ -4567,13 +4539,13 @@ body.is-sorting-active * {
 .device-remove-button {
   white-space: nowrap;
 }
-/* More accent colour on the statistics pages: tiles get an accent edge, a soft glow and accent labels. */
+/* More accent colour on the statistics pages: tiles get an accent edge and accent labels. */
 #iptv-view .stat-tile,
 #version-stats-view .stat-tile,
 #sync-stats-view .stat-tile {
   border-color: color-mix(in srgb, var(--tone, var(--accent)) 30%, transparent);
   border-top: 2px solid var(--tone, var(--accent));
-  background: linear-gradient(165deg, color-mix(in srgb, var(--tone, var(--accent)) 20%, transparent), rgba(255, 255, 255, 0.02) 70%);
+  background: var(--surface);
 }
 #iptv-view .stat-tile-label,
 #version-stats-view .stat-tile-label,
@@ -4621,7 +4593,7 @@ body.is-sorting-active * {
   border: 1px solid rgba(229, 162, 9, 0.2);
   border-top: 2px solid var(--accent);
   border-radius: var(--radius);
-  background: linear-gradient(170deg, var(--accent-soft), rgba(255, 255, 255, 0.02) 60%);
+  background: var(--surface);
 }
 .iptv-list h3 {
   display: flex;
@@ -4747,7 +4719,7 @@ body.is-sorting-active * {
   border: 1px solid rgba(229, 162, 9, 0.22);
   border-top: 2px solid var(--accent);
   border-radius: var(--radius);
-  background: linear-gradient(165deg, var(--accent-soft), rgba(255, 255, 255, 0.02) 70%);
+  background: var(--surface);
   color: var(--text);
   font: inherit;
   text-align: left;
@@ -4827,9 +4799,7 @@ body.is-sorting-active * {
   margin: 0 0 18px;
   border-color: color-mix(in srgb, var(--tone) 28%, transparent);
   border-left-color: var(--tone);
-  background:
-    linear-gradient(90deg, color-mix(in srgb, var(--tone) 12%, transparent), transparent 40%),
-    var(--surface);
+  background: var(--surface);
 }
 .version-panel.is-tab-hidden {
   display: none;
@@ -4927,7 +4897,7 @@ body.is-sorting-active * {
 .banner.is-warn {
   border-color: rgba(242, 184, 75, 0.35);
   border-left-color: var(--warn);
-  background: linear-gradient(90deg, var(--warn-soft), rgba(255, 255, 255, 0.02) 75%);
+  background: var(--warn-soft);
 }
 .banner.is-warn .banner-icon {
   background: var(--warn-soft);
@@ -4940,7 +4910,7 @@ body.is-sorting-active * {
 .banner.is-error {
   border-color: rgba(255, 135, 120, 0.35);
   border-left-color: var(--danger);
-  background: linear-gradient(90deg, var(--danger-soft), rgba(255, 255, 255, 0.02) 75%);
+  background: var(--danger-soft);
 }
 .banner.is-error .banner-icon {
   background: var(--danger-soft);
@@ -5079,7 +5049,7 @@ html {
 }
 .nav-item.active {
   color: var(--accent);
-  background: linear-gradient(90deg, rgba(229, 162, 9, 0.18), rgba(229, 162, 9, 0.08));
+  background: var(--accent-soft);
   box-shadow: none;
 }
 .button {
