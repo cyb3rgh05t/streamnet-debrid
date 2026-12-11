@@ -83,20 +83,39 @@ function xtreamInfoFromPlaylists(playlists: IptvPlaylistEntry[]): XtreamInfo | n
   return null;
 }
 
-async function loadVodCatalog(info: XtreamInfo, userAgent?: string) {
-  const cacheKey = `${info.baseUrl}|${info.username}`;
-  const cached = VOD_CACHE.get(cacheKey);
-  if (cached && Date.now() - cached.at < VOD_TTL_MS) return cached;
+const refreshing = new Set<string>();
+
+async function downloadVodCatalog(info: XtreamInfo, userAgent?: string) {
   const headers = playlistProxyHeaders(userAgent);
   const [movies, series] = await Promise.all([
     fetchXtreamJson<XtreamVodStream[]>(buildXtreamPlayerApiUrl(info.baseUrl, info.username, info.password, "get_vod_streams"), headers).catch(() => []),
     fetchXtreamJson<XtreamSeries[]>(buildXtreamPlayerApiUrl(info.baseUrl, info.username, info.password, "get_series"), headers).catch(() => [])
   ]);
-  const entry = {
+  return {
     at: Date.now(),
     movies: Array.isArray(movies) ? movies : [],
     series: Array.isArray(series) ? series : []
   };
+}
+
+// An expired catalog is returned right away and reloaded in the background; only a missing one waits for the download.
+async function loadVodCatalog(info: XtreamInfo, userAgent?: string) {
+  const cacheKey = `${info.baseUrl}|${info.username}`;
+  const cached = VOD_CACHE.get(cacheKey);
+  if (cached && Date.now() - cached.at < VOD_TTL_MS) return cached;
+  if (cached) {
+    if (!refreshing.has(cacheKey)) {
+      refreshing.add(cacheKey);
+      void downloadVodCatalog(info, userAgent)
+        .then((fresh) => {
+          if (fresh.movies.length || fresh.series.length) VOD_CACHE.set(cacheKey, fresh);
+          else VOD_CACHE.set(cacheKey, { ...cached, at: Date.now() });
+        })
+        .finally(() => refreshing.delete(cacheKey));
+    }
+    return cached;
+  }
+  const entry = await downloadVodCatalog(info, userAgent);
   VOD_CACHE.set(cacheKey, entry);
   return entry;
 }

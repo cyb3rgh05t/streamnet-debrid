@@ -5965,6 +5965,53 @@ class IptvRepository @Inject constructor(
         }
     }
 
+    // An expired catalog is still far better than waiting 15-28 s for a fresh download: lookups use it
+    // right away and the reload runs in the background. Only a missing catalog blocks on the network.
+    private val staleRefreshMinIntervalMs = 5 * 60_000L
+    private val vodStaleRefreshInFlight = AtomicBoolean(false)
+    @Volatile private var lastVodStaleRefreshAtMs = 0L
+    private val seriesStaleRefreshInFlight = AtomicBoolean(false)
+    @Volatile private var lastSeriesStaleRefreshAtMs = 0L
+
+    private fun refreshStaleVodCatalog(creds: XtreamCredentials) {
+        val now = System.currentTimeMillis()
+        if (now - lastVodStaleRefreshAtMs < staleRefreshMinIntervalMs) return
+        if (!vodStaleRefreshInFlight.compareAndSet(false, true)) return
+        lastVodStaleRefreshAtMs = now
+        iptvCacheScope.launch {
+            try {
+                System.err.println("[VOD-Cache] Movie catalog expired; serving it and refreshing in background")
+                val fresh = loadXtreamVodStreams(creds, forceNetwork = true)
+                if (fresh.isNotEmpty()) ensureVodCatalogIndex(fresh)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                System.err.println("[VOD-Cache] Background movie refresh failed: ${e.message}")
+            } finally {
+                vodStaleRefreshInFlight.set(false)
+            }
+        }
+    }
+
+    private fun refreshStaleSeriesCatalog(creds: XtreamCredentials) {
+        val now = System.currentTimeMillis()
+        if (now - lastSeriesStaleRefreshAtMs < staleRefreshMinIntervalMs) return
+        if (!seriesStaleRefreshInFlight.compareAndSet(false, true)) return
+        lastSeriesStaleRefreshAtMs = now
+        iptvCacheScope.launch {
+            try {
+                System.err.println("[VOD-Cache] Series catalog expired; serving it and refreshing in background")
+                loadXtreamSeriesList(creds, forceNetwork = true)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                System.err.println("[VOD-Cache] Background series refresh failed: ${e.message}")
+            } finally {
+                seriesStaleRefreshInFlight.set(false)
+            }
+        }
+    }
+
     private fun refreshSeriesCatalogAfterMiss(providerKey: String, creds: XtreamCredentials) {
         val now = System.currentTimeMillis()
         if (now - xtreamSeriesLoadedAtMs < catalogMissRefreshMinIntervalMs ||
@@ -6064,7 +6111,8 @@ class IptvRepository @Inject constructor(
             // 1. Fast check: in-memory cache (no lock needed, fields are @Volatile)
             ensureXtreamVodCacheOwnership(creds)
             val now = System.currentTimeMillis()
-            if (!forceNetwork && cachedXtreamVodStreams.isNotEmpty() && now - xtreamVodLoadedAtMs < xtreamVodCacheMs) {
+            if (!forceNetwork && cachedXtreamVodStreams.isNotEmpty()) {
+                if (now - xtreamVodLoadedAtMs >= xtreamVodCacheMs) refreshStaleVodCatalog(creds)
                 if (cachedVodIdIndex?.items !== cachedXtreamVodStreams) {
                     cachedVodIdIndex = buildVodIdIndex(cachedXtreamVodStreams)
                 }
@@ -6074,7 +6122,8 @@ class IptvRepository @Inject constructor(
             // 2. Check disk cache (fast — reading a file, not a network call)
             val diskFile = vodDiskCacheFile(creds)
             val diskCache: XtreamDiskCache<XtreamVodStream>? = readDiskCache(diskFile, vodDiskCacheType)
-            if (!forceNetwork && diskCache != null && diskCache.items.isNotEmpty() && now - diskCache.savedAtMs < xtreamVodCacheMs) {
+            if (!forceNetwork && diskCache != null && diskCache.items.isNotEmpty()) {
+                if (now - diskCache.savedAtMs >= xtreamVodCacheMs) refreshStaleVodCatalog(creds)
                 System.err.println("[VOD-Cache] Loaded ${diskCache.items.size} VOD streams from disk cache (age ${(now - diskCache.savedAtMs) / 1000}s)")
                 cachedXtreamVodStreams = diskCache.items
                 xtreamVodLoadedAtMs = diskCache.savedAtMs
@@ -6149,14 +6198,16 @@ class IptvRepository @Inject constructor(
             // 1. Fast check: in-memory cache
             ensureXtreamVodCacheOwnership(creds)
             val now = System.currentTimeMillis()
-            if (!forceNetwork && cachedXtreamSeries.isNotEmpty() && now - xtreamSeriesLoadedAtMs < xtreamVodCacheMs) {
+            if (!forceNetwork && cachedXtreamSeries.isNotEmpty()) {
+                if (now - xtreamSeriesLoadedAtMs >= xtreamVodCacheMs) refreshStaleSeriesCatalog(creds)
                 return@withContext cachedXtreamSeries
             }
 
             // 2. Check disk cache
             val diskFile = seriesDiskCacheFile(creds)
             val diskCache: XtreamDiskCache<XtreamSeriesItem>? = readDiskCache(diskFile, seriesDiskCacheType)
-            if (!forceNetwork && diskCache != null && diskCache.items.isNotEmpty() && now - diskCache.savedAtMs < xtreamVodCacheMs) {
+            if (!forceNetwork && diskCache != null && diskCache.items.isNotEmpty()) {
+                if (now - diskCache.savedAtMs >= xtreamVodCacheMs) refreshStaleSeriesCatalog(creds)
                 System.err.println("[VOD-Cache] Loaded ${diskCache.items.size} series from disk cache (age ${(now - diskCache.savedAtMs) / 1000}s)")
                 cachedXtreamSeries = diskCache.items
                 xtreamSeriesLoadedAtMs = diskCache.savedAtMs

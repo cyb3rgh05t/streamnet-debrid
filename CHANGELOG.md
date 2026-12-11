@@ -4,6 +4,14 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Web 2.6.050] - 2026-12-11
+
+- Web-Player: **Ein abgelaufener IPTV-VOD-Katalog blockiert die Quellensuche nicht mehr.** Nach 30 Minuten wurde der Katalog (Filme und Serien) beim nächsten Öffnen eines Titels komplett neu geladen, und die Suche wartete darauf. Jetzt wird der vorhandene Katalog sofort benutzt und im Hintergrund erneuert. Nur beim allerersten Laden muss weiter gewartet werden. Typprüfung und Tests sauber, im Browser nicht ausprobiert.
+
+## [2.6.057] - 2026-12-11
+
+- IPTV-VOD: **Ein abgelaufener Katalog blockiert die VOD-Suche nicht mehr.** Der Film- und Serienkatalog gilt 6 Stunden. Danach lud die nächste Suche (Quellensuche und IPTV-only-Modus) ihn erst komplett neu, bei großen Anbietern 15 bis 28 Sekunden, und die Quellen kamen entsprechend spät. Jetzt wird der vorhandene Katalog sofort verwendet und im Hintergrund erneuert (höchstens alle 5 Minuten). Nur wenn noch gar kein Katalog gespeichert ist, wird wie bisher gewartet. Kompiliert, bestehende Tests laufen; auf einem Gerät noch nicht ausprobiert.
+
 ## [2.6.057] - 2026-12-11
 
 - Android, Live-TV (Netflix-Layout): **Am Ende der Kategorie-Leiste stehen keine ausgeblendeten Kategorien mehr** (wie schon in der Touch-Leiste seit 2.6.055). Ausgeblendete Gruppen blendest du über die Einstellungen wieder ein.
