@@ -1,7 +1,7 @@
 {
   "name": "streamnet-backend-cloud",
   "private": true,
-  "version": "2.6.113",
+  "version": "2.6.114",
   "type": "module",
   "engines": {
     "node": ">=20"

@@ -5139,8 +5139,6 @@ nav > .nav-section:first-child {
 .nav-group {
   display: grid;
   gap: 4px;
-  margin-left: 12px;
-  border-left: 1px solid var(--line);
 }
 @media (max-width: 720px) {
   nav {
@@ -5148,7 +5146,5 @@ nav > .nav-section:first-child {
   }
   .nav-group {
     grid-template-columns: 1fr 1fr;
-    margin-left: 0;
-    border-left: 0;
   }
 }

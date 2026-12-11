@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.114] - 2026-12-11
+
+- Backend, Admin-Panel: **Die senkrechten Striche neben den Menüpunkten der Seitenleiste sind entfernt.** Keine Migration nötig, im Browser mit Strg+F5 neu laden.
+
 ## [Backend 2.6.113] - 2026-12-11
 
 - Backend, Admin-Panel: **Login und Seitenleiste im Stil von Komandorr.** Login: Logo und Satz „Geschützter Zugriff …“ stehen über der Karte; in der Karte stehen Benutzername und Passwort mit Symbol im Feld, ein Auge zum Anzeigen des Passworts und ein schlichter „Anmelden“-Knopf mit Schloss; darunter „© 2014–2026“. Die Überschriften „Control Room“ und „Admin Dashboard“ entfallen. Seitenleiste: Die Menüpunkte sind in Rubriken gruppiert (Übersicht, Cloud, Statistik, System). Die Rubrik-Überschriften stehen in der Akzentfarbe, ohne Symbol und ohne Auf-/Zuklappen, die Punkte darunter sind immer sichtbar. Keine Migration nötig, im Browser mit Strg+F5 neu laden.
