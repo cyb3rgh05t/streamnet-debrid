@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.121] - 2026-12-11
+
+- Backend: **Sync Stats, Version Stats und Remote Config-Übersicht in je zwei Karten.** Oben stehen die Kennzahlen, darunter in einer eigenen Karte die Tabelle(n). Bei Version Stats bleibt der Erklärungstext zu den Kennzahlen in der oberen Karte. Eine Tabellen-Karte ohne sichtbare Tabelle wird ausgeblendet. Keine Migration nötig.
+
 ## [Backend 2.6.120] - 2026-12-11
 
 - Backend: **Einstellungen-Karten mit dünnem Rand.** Die Karten auf der Seite Einstellungen hatten links einen dicken farbigen Rand. Der ist weg; sie haben jetzt einen dünnen Rand in der normalen Linienfarbe (`#3a3a3a`). Die anderen Seiten bleiben unverändert. Keine Migration nötig.

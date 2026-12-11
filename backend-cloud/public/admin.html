@@ -6,8 +6,8 @@
     <meta name="robots" content="noindex,nofollow,noarchive" />
     <title>StreamNet Admin</title>
     <link rel="icon" href="/assets/streamnet-icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet"                         href="/admin/admin.css?v=1.0.129" />
-      <script src="/admin/admin.js?v=1.0.129" defer></script>
+    <link rel="stylesheet"                         href="/admin/admin.css?v=1.0.130" />
+      <script src="/admin/admin.js?v=1.0.130" defer></script>
   </head>
   <body>
     <div id="page-loading"></div>
@@ -572,7 +572,7 @@
               </button>
             </div>
           </header>
-          <section class="version-panel sync-health-panel" aria-labelledby="sync-health-title">
+          <section class="version-panel sync-health-panel split-card" aria-labelledby="sync-health-title">
             <div class="section-heading">
               <div>
                 <p class="eyebrow">CLOUD-SYNC</p>
@@ -581,6 +581,8 @@
             </div>
             <p id="sync-health-status" role="status"></p>
             <div id="sync-health-facts" class="stat-tiles"></div>
+          </section>
+          <section class="version-panel sync-health-panel table-card" aria-label="Accounts mit den meisten Pushes">
             <div id="sync-health-table" class="table-wrap hidden">
               <table>
                 <thead>
@@ -632,7 +634,7 @@
             </div>
           </header>
 
-          <section class="version-panel version-status-panel" aria-labelledby="version-status-title">
+          <section class="version-panel version-status-panel split-card" aria-labelledby="version-status-title">
             <div class="device-activity-heading">
               <div>
                 <p class="eyebrow">VERSIONSSTAND</p>
@@ -650,6 +652,9 @@
             <p id="version-status-status" role="status"></p>
             <div id="version-status-tiles" class="stat-tiles"></div>
             <div id="version-spread" class="version-spread"></div>
+            <p id="version-status-note" class="dashboard-note"></p>
+          </section>
+          <section class="version-panel version-status-panel table-card" aria-label="Accounts mit älteren Versionen">
             <div id="version-outdated-table" class="table-wrap hidden">
               <table>
                 <thead>
@@ -673,7 +678,6 @@
                 <tbody id="version-none-body"></tbody>
               </table>
             </div>
-            <p id="version-status-note" class="dashboard-note"></p>
           </section>
 
           <section class="version-panel version-status-panel" aria-labelledby="web-usage-title">
@@ -1018,6 +1022,7 @@
             </nav>
 
             <div id="rc-overview" class="rc-panel" data-rc-panel="overview">
+              <div class="rc-card">
               <p class="rc-intro">
                 Collections und Home-Kataloge gelten für <strong>alle Geräte</strong> –
                 auch für Neuinstallationen und neue Accounts. Die Apps laden sie beim Start
@@ -1026,6 +1031,8 @@
                 nutzt die App die zuletzt geladene oder die eingebaute Fassung.
               </p>
               <div id="rc-metrics" class="stat-tiles"></div>
+              </div>
+              <div class="rc-card">
               <h3 class="rc-heading">Eigene und geänderte Franchise-Listen</h3>
               <div class="table-wrap">
                 <table>
@@ -1052,6 +1059,7 @@
                   </thead>
                   <tbody id="rc-override-rows"></tbody>
                 </table>
+              </div>
               </div>
             </div>
 

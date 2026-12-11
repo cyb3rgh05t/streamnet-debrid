@@ -5174,3 +5174,36 @@ nav > .nav-section:first-child {
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* Two cards per page: the figures on top, the table in its own card below. */
+.split-card {
+  margin-bottom: 18px;
+}
+.split-card > :last-child {
+  margin-bottom: 0;
+}
+.table-card:not(:has(.table-wrap:not(.hidden))) {
+  display: none;
+}
+.table-card > .table-wrap:last-child,
+.table-card > .dashboard-note:last-child {
+  margin-bottom: 0;
+}
+.rc-card {
+  margin: 0 0 18px;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid rgba(229, 162, 9, 0.24);
+  border-radius: var(--radius);
+}
+.rc-card > :last-child {
+  margin-bottom: 0;
+}
+.rc-card > .rc-heading {
+  margin: 0 0 10px;
+}
+.rc-card > .table-wrap + .rc-heading {
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
