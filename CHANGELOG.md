@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.113] - 2026-12-11
+
+- Backend, Admin-Panel: **Login und Seitenleiste im Stil von Komandorr.** Login: Logo und Satz „Geschützter Zugriff …“ stehen über der Karte; in der Karte stehen Benutzername und Passwort mit Symbol im Feld, ein Auge zum Anzeigen des Passworts und ein schlichter „Anmelden“-Knopf mit Schloss; darunter „© 2014–2026“. Die Überschriften „Control Room“ und „Admin Dashboard“ entfallen. Seitenleiste: Die Menüpunkte sind in Rubriken gruppiert (Übersicht, Cloud, Statistik, System). Die Rubrik-Überschriften stehen in der Akzentfarbe, ohne Symbol und ohne Auf-/Zuklappen, die Punkte darunter sind immer sichtbar. Keine Migration nötig, im Browser mit Strg+F5 neu laden.
+
 ## [Backend 2.6.112] - 2026-12-11
 
 - Backend, Admin-Panel, Remote Config: **Die Franchise-Tabelle der Übersicht zeigt jetzt echte Film- und Serienzahlen.** Bisher standen dort nur die von Hand eingetragenen Titel, bei Franchises aus TMDB-Collections oder MDBList-Listen also 0. Jetzt werden die Filme der TMDB-Collections (neu: `GET /admin-api/catalog-config/collection-info`, braucht den TMDB-Schlüssel aus den Einstellungen) und die Filme und Serien der MDBList-Listen dazugezählt. Lässt sich eine Quelle nicht lesen, steht die Zahl mit „+“ („mindestens“) und einem Hinweis beim Überfahren. Außerdem sehen die Kacheln der Übersicht und die Eingabefelder der Remote-Config-Seite jetzt aus wie auf den anderen Seiten (gleiche Kacheln, keine eigenen Amber-Rahmen mehr an den Feldern). Keine Migration nötig, im Browser mit Strg+F5 neu laden.

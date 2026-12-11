@@ -202,6 +202,15 @@ function showDashboard() {
 // The copyright line of the login page counts on by itself.
 byId("login-year").textContent = String(new Date().getFullYear());
 
+// The eye button in the password field shows or hides the password.
+byId("login-password-toggle").addEventListener("click", (event) => {
+  const input = byId("login-password");
+  const show = input.type === "password";
+  input.type = show ? "text" : "password";
+  event.currentTarget.setAttribute("aria-pressed", String(show));
+  event.currentTarget.setAttribute("aria-label", show ? "Passwort verbergen" : "Passwort anzeigen");
+});
+
 // The sidebar badge shows the running backend, not whatever was written into the page.
 async function loadBackendVersion() {
   const token = state.token;

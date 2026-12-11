@@ -6,45 +6,77 @@
     <meta name="robots" content="noindex,nofollow,noarchive" />
     <title>StreamNet Admin</title>
     <link rel="icon" href="/assets/streamnet-icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet"                 href="/admin/admin.css?v=1.0.124" />
-      <script src="/admin/admin.js?v=1.0.124" defer></script>
+    <link rel="stylesheet"                     href="/admin/admin.css?v=1.0.125" />
+      <script src="/admin/admin.js?v=1.0.125" defer></script>
   </head>
   <body>
     <div id="page-loading"></div>
     <main id="login-view" class="login-shell">
-      <section class="login-panel" aria-labelledby="login-title">
-        <img
-          src="/assets/streamnet-cloud-logo.svg"
-          alt="StreamNet Cloud"
-          class="login-logo"
-        />
-        <p class="eyebrow">CONTROL ROOM</p>
-        <h1 id="login-title">Admin Dashboard</h1>
-        <p class="muted">
-          Geschützter Zugriff auf Accounts und Cloud-Snapshots.
-        </p>
-        <form id="login-form" class="form-stack">
-          <label
-            >Benutzername<input
-              id="login-username"
-              type="text"
-              autocomplete="username"
-              autocapitalize="none"
-              spellcheck="false"
-              required
-          /></label>
-          <label
-            >Passwort<input
-              id="login-password"
-              type="password"
-              autocomplete="current-password"
-              required
-          /></label>
-          <button class="button primary" type="submit">Anmelden</button>
-          <p id="login-error" class="message error" role="alert"></p>
-        </form>
+      <div class="login-wrap">
+        <div class="login-head">
+          <img
+            src="/assets/streamnet-cloud-logo.svg"
+            alt="StreamNet Cloud"
+            class="login-logo"
+          />
+          <p class="muted">
+            Geschützter Zugriff auf Accounts und Cloud-Snapshots.
+          </p>
+        </div>
+        <section class="login-panel" aria-label="Anmeldung">
+          <form id="login-form" class="form-stack">
+            <div class="login-field">
+              <label for="login-username">Benutzername</label>
+              <span class="input-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                  <circle cx="12" cy="7" r="4" />
+                </svg>
+                <input
+                  id="login-username"
+                  type="text"
+                  placeholder="Benutzername eingeben"
+                  autocomplete="username"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  required
+                />
+              </span>
+            </div>
+            <div class="login-field">
+              <label for="login-password">Passwort</label>
+              <span class="input-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="11" width="18" height="11" rx="2" />
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </svg>
+                <input
+                  id="login-password"
+                  type="password"
+                  placeholder="Passwort eingeben"
+                  autocomplete="current-password"
+                  required
+                />
+                <button id="login-password-toggle" class="input-toggle" type="button" aria-label="Passwort anzeigen" aria-pressed="false">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z" />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                </button>
+              </span>
+            </div>
+            <button class="login-submit" type="submit">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="11" width="18" height="11" rx="2" />
+                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+              </svg>
+              <span>Anmelden</span>
+            </button>
+            <p id="login-error" class="message error" role="alert"></p>
+          </form>
+        </section>
         <p class="login-copyright">© 2014–<span id="login-year">2026</span></p>
-      </section>
+      </div>
     </main>
 
     <div id="dashboard-view" class="app-shell hidden">
@@ -79,6 +111,8 @@
         </div>
         <div id="sidebar-menu" class="sidebar-menu">
           <nav aria-label="Admin Navigation">
+            <p class="nav-section">Übersicht</p>
+            <div class="nav-group">
             <button class="nav-item active" data-view="dashboard">
               <svg
                 width="16"
@@ -98,6 +132,9 @@
               </svg>
               Dashboard
             </button>
+            </div>
+            <p class="nav-section">Cloud</p>
+            <div class="nav-group">
             <button class="nav-item" data-view="accounts">
               <svg
                 width="16"
@@ -134,6 +171,9 @@
               </svg>
               Remote Config
             </button>
+            </div>
+            <p class="nav-section">Statistik</p>
+            <div class="nav-group">
             <button class="nav-item" data-view="sync">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M21 12a9 9 0 1 1-3-6.7" />
@@ -155,6 +195,9 @@
               </svg>
               IPTV-Panel
             </button>
+            </div>
+            <p class="nav-section">System</p>
+            <div class="nav-group">
             <button class="nav-item" data-view="maintenance">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
@@ -194,6 +237,7 @@
               </svg>
               Audit-Protokoll
             </button>
+            </div>
           </nav>
           <div class="admin-session">
             <div class="admin-session-divider" aria-hidden="true"></div>

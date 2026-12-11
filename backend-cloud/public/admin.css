@@ -5007,22 +5007,148 @@ tbody tr:hover td {
   }
 }
 
-/* Login: a rounder card and a bigger button, on the plain page background. */
+/* Login, built like the Komandorr login: logo and tagline above a card with icon fields, an eye button
+   in the password field and a neutral sign-in button. */
 .login-shell {
   background: var(--bg);
 }
-.login-panel {
+.login-wrap {
+  width: min(448px, 100%);
+}
+.login-head {
+  margin-bottom: 28px;
+  text-align: center;
+}
+.login-head .login-logo {
+  width: 280px;
+  margin: 0 auto 16px;
+}
+.login-head .muted {
+  margin: 0;
+}
+.login-wrap .login-panel {
+  width: 100%;
+  padding: 32px;
+  text-align: left;
   border-radius: 16px;
   box-shadow: var(--shadow-md);
 }
-.login-panel .button.primary {
+.login-panel .form-stack {
+  margin-top: 0;
+  gap: 22px;
+}
+.login-field {
+  display: grid;
+  gap: 8px;
+}
+.login-field label {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+}
+.input-icon {
+  position: relative;
+  display: block;
+}
+.input-icon > svg {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  width: 20px;
+  height: 20px;
+  color: var(--muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.input-icon input {
+  padding: 13px 44px 13px 42px;
+  font-weight: 500;
+}
+.input-toggle {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  color: var(--muted);
+  background: transparent;
+  transform: translateY(-50%);
+}
+.input-toggle:hover,
+.input-toggle[aria-pressed="true"] {
+  color: var(--text);
+}
+.input-toggle svg {
+  width: 20px;
+  height: 20px;
+}
+.login-submit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
   min-height: 46px;
-  margin-top: 4px;
-  border-radius: 10px;
-  font-size: 15px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--surface);
+  font-size: 14px;
+  font-weight: 500;
+  transition:
+    background 0.15s var(--ease),
+    border-color 0.15s var(--ease);
+}
+.login-submit:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-raised);
+}
+.login-submit svg {
+  width: 20px;
+  height: 20px;
 }
 .login-copyright {
-  margin: 26px 0 0;
+  margin: 24px 0 0;
   color: var(--muted);
   font-size: 12px;
+  text-align: center;
+}
+@media (max-width: 720px) {
+  .login-wrap .login-panel {
+    padding: 24px 20px;
+  }
+}
+/* Sidebar sections: accent headers without icons or chevrons, the entries always shown below. */
+.nav-section {
+  margin: 14px 12px 4px;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+nav > .nav-section:first-child {
+  margin-top: 0;
+}
+.nav-group {
+  display: grid;
+  gap: 4px;
+  margin-left: 12px;
+  border-left: 1px solid var(--line);
+}
+@media (max-width: 720px) {
+  nav {
+    grid-template-columns: 1fr;
+  }
+  .nav-group {
+    grid-template-columns: 1fr 1fr;
+    margin-left: 0;
+    border-left: 0;
+  }
 }
