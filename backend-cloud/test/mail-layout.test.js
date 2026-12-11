@@ -54,17 +54,19 @@ test("the password mail and the confirmation mail carry their link and period in
   assert.match(verificationMail({ verifyUrl: "https://x.test/", hours: 24 }).text, /1 Tag\b/);
 });
 
-test("the mail to old apps keeps the admin's text and reason, split into paragraphs", () => {
+test("the mail to old apps keeps the admin's text, split into paragraphs, with no reason line and a 2014-to-now copyright", () => {
   const mail = outdatedAppMail({
     subject: "[Test] StreamNet: Bitte aktualisieren",
     body: "Hallo,\n\nbitte installiere die neue Version:\n1. Downloader öffnen\n2. Code 123 eingeben",
-    reason: "Du bekommst das, weil eine App unter 2.6.031 angemeldet war.",
   });
   assert.equal(mail.subject, "[Test] StreamNet: Bitte aktualisieren");
   assert.match(mail.html, /<h1[^>]*>StreamNet: Bitte aktualisieren<\/h1>/, "the test prefix is not part of the heading");
   assert.match(mail.html, /Downloader öffnen<br>2\. Code 123 eingeben/);
   assert.match(mail.text, /Hallo,\n\nbitte installiere/);
-  assert.match(mail.text, /unter 2\.6\.031/);
+  assert.ok(!/weil zu deinem Account|App-Version unter/.test(mail.html + mail.text));
+  const copyright = `© 2014–${new Date().getFullYear()}`;
+  assert.ok(mail.html.includes(`>${copyright}</p>`));
+  assert.ok(mail.text.trimEnd().endsWith(copyright));
 });
 
 test("with a base address the mail shows the PNG logos from the server's /assets, escaped, and the reset mail derives it from its link", () => {
@@ -75,5 +77,5 @@ test("with a base address the mail shows the PNG logos from the server's /assets
   assert.match(renderMail({ baseUrl: 'https://x.test/"><b>', blocks: [{ heading: "H" }] }).html, /&quot;&gt;&lt;b&gt;/);
   assert.match(passwordResetMail({ resetUrl: "https://cloud.test/?mode=recovery&token=t", minutes: 30 }).html, /https:\/\/cloud\.test\/assets\/streamnetcloud-logo\.png/);
   assert.match(verificationMail({ verifyUrl: "https://cloud.test/verify-email?token=t", hours: 72 }).html, /https:\/\/cloud\.test\/assets\/streamnetcloud-logo\.png/);
-  assert.match(outdatedAppMail({ subject: "S", body: "B", reason: "R", baseUrl: "https://cloud.test" }).html, /streamnetcloud-logo\.png/);
+  assert.match(outdatedAppMail({ subject: "S", body: "B", baseUrl: "https://cloud.test" }).html, /streamnetcloud-logo\.png/);
 });

@@ -77,13 +77,12 @@ export function verificationMail({ verifyUrl, hours }) {
 }
 
 /** The mail to accounts with an old app: the admin's text in the common layout, split into paragraphs at blank lines. */
-export function outdatedAppMail({ subject, body, reason, baseUrl = "" }) {
+export function outdatedAppMail({ subject, body, baseUrl = "" }) {
   const paragraphs = String(body).split(/\n{2,}/).map((part) => part.trim()).filter(Boolean);
   const { html, text } = renderMail({
     baseUrl,
     preheader: String(paragraphs[0] ?? "").replace(/\s+/g, " ").slice(0, 110),
     blocks: [{ heading: subject.replace(/^\[Test\]\s*/i, ""), paragraphs }],
-    footer: reason,
     lang: "de",
   });
   return { subject, text, html };

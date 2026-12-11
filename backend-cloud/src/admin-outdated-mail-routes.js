@@ -1,7 +1,7 @@
 // Admin routes for the mail to accounts with an old app (Einstellungen). Every send is logged without addresses.
 import crypto from "node:crypto";
 import {
-  clearDraft, defaultSubject, defaultText, mailReason, maxRecipients, outdatedRecipients, readDraft, saveDraft, sendMessages, summarize,
+  clearDraft, defaultSubject, defaultText, maxRecipients, outdatedRecipients, readDraft, saveDraft, sendMessages, summarize,
   validateMailInput,
 } from "./outdated-mail.js";
 import { outdatedAppMail } from "./mail-templates.js";
@@ -84,7 +84,7 @@ export function registerOutdatedMailRoutes(app, { pool, authenticateAdmin, runti
     if (!settings) return reply.code(400).send(notConfigured);
     const result = await sendMessages({
       fetchImpl, apiKey: settings.apiKey, from: settings.from, log: app.log,
-      messages: [{ to, ...outdatedAppMail({ subject: `[Test] ${input.subject}`, body: input.text, reason: mailReason(input.version), baseUrl }) }],
+      messages: [{ to, ...outdatedAppMail({ subject: `[Test] ${input.subject}`, body: input.text, baseUrl }) }],
     });
     await audit(admin, request, "catalog_outdated_mail_test", { version: input.version, sent: result.sent, failed: result.failed });
     if (result.failed) return reply.code(502).send({ error: "Die Testmail konnte nicht gesendet werden (Resend hat sie abgelehnt)." });
@@ -106,7 +106,7 @@ export function registerOutdatedMailRoutes(app, { pool, authenticateAdmin, runti
       return reply.code(409).send({ error: `Die Empfängerzahl hat sich geändert (jetzt ${recipients.length}). Bitte die Vorschau prüfen und erneut senden.`, accounts: recipients.length });
     }
     lastSendAt = now();
-    const mail = outdatedAppMail({ subject: input.subject, body: input.text, reason: mailReason(input.version), baseUrl });
+    const mail = outdatedAppMail({ subject: input.subject, body: input.text, baseUrl });
     const result = await sendMessages({
       fetchImpl, apiKey: settings.apiKey, from: settings.from, log: app.log,
       messages: recipients.map((recipient) => ({ to: recipient.email, ...mail })),

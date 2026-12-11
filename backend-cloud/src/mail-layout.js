@@ -81,6 +81,7 @@ function blockText(entry) {
  */
 export function renderMail({ blocks, preheader = "", footer = "", lang = "en", baseUrl = "" }) {
   const base = String(baseUrl || "").replace(/\/+$/, "");
+  const copyright = `© 2014–${new Date().getFullYear()}`;
   const body = blocks.map(blockHtml).join("\n        ");
   const footerHtml = footer
     ? `<p style="margin:0 0 6px;font-family:${font};font-size:12px;line-height:1.6;color:${colors.muted}">${paragraphHtml(footer)}</p>`
@@ -106,14 +107,17 @@ export function renderMail({ blocks, preheader = "", footer = "", lang = "en", b
         ${body}
         </td></tr>
         <tr><td align="center" style="padding:20px 12px 0">
-          ${clubLogo(base)}${footerHtml}<p style="margin:0;font-family:${font};font-size:12px;line-height:1.6;color:${colors.muted}">StreamNet Cloud</p>
+          ${clubLogo(base)}${footerHtml}<p style="margin:0;font-family:${font};font-size:12px;line-height:1.6;color:${colors.muted}">${copyright}</p>
         </td></tr>
       </table>
     </td></tr>
   </table>
 </body>
 </html>`;
-  const text = [blocks.map(blockText).join("\n\n----------------------------------------\n\n"), footer ? `\n-- \n${footer}` : ""]
+  const text = [
+    blocks.map(blockText).join("\n\n----------------------------------------\n\n"),
+    `\n-- \n${footer ? `${footer}\n` : ""}${copyright}`,
+  ]
     .join("\n")
     .trimEnd();
   return { html, text };

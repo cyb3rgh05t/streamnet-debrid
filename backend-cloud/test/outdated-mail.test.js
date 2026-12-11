@@ -90,7 +90,7 @@ test("routes: preview, test mail, and send with a confirmed count, cooldown and 
   const ok = await app.inject({ method: "POST", url: "/admin-api/mail/outdated/send", payload: { ...body, expectedAccounts: 2 } });
   assert.deepEqual(ok.json(), { total: 2, sent: 2, failed: 0 });
   assert.deepEqual(sent.map((mail) => mail.to[0]), ["a@example.com", "b@example.com"]);
-  assert.ok(sent[0].text.includes(goodText) && sent[0].text.includes("unter 2.6.031"));
+  assert.ok(sent[0].text.includes(goodText) && !sent[0].text.includes("unter 2.6.031"));
   assert.equal((await app.inject({ method: "POST", url: "/admin-api/mail/outdated/send", payload: { ...body, expectedAccounts: 2 } })).statusCode, 429);
   clock += 61_000;
   assert.equal((await app.inject({ method: "POST", url: "/admin-api/mail/outdated/send", payload: { ...body, expectedAccounts: 2 } })).statusCode, 200);

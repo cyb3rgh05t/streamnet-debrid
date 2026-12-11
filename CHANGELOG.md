@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.106] - 2026-12-11
+
+- Backend, E-Mails: **Mail-Fuß aufgeräumt.** Der Satz „Diese Nachricht kommt von StreamNet Cloud, weil zu deinem Account eine App-Version unter … angemeldet war.“ ist aus der Mail an alte Apps (Test und Versand) entfernt. Die letzte Zeile aller Mails lautet jetzt „© 2014–2026“ (das Jahr zählt automatisch weiter) statt „StreamNet Cloud“. Die Fußzeilen der Passwort- und Bestätigungsmail („Du bekommst diese Mail, weil …“) bleiben. Keine Migration nötig.
+
 ## [Web 2.6.050] - 2026-12-11
 
 - Web-Player: **Ein abgelaufener IPTV-VOD-Katalog blockiert die Quellensuche nicht mehr.** Nach 30 Minuten wurde der Katalog (Filme und Serien) beim nächsten Öffnen eines Titels komplett neu geladen, und die Suche wartete darauf. Jetzt wird der vorhandene Katalog sofort benutzt und im Hintergrund erneuert. Nur beim allerersten Laden muss weiter gewartet werden. Typprüfung und Tests sauber, im Browser nicht ausprobiert.

@@ -25,10 +25,6 @@ deine StreamNet-App ist veraltet und kann sich nicht mehr selbst aktualisieren. 
 
 Danach aktualisiert sich die App wieder von selbst. Deine Daten bleiben erhalten.`;
 
-export const mailReason = (version) =>
-  `Diese Nachricht kommt von StreamNet Cloud, weil zu deinem Account eine App-Version unter ${version} angemeldet war.`;
-export const mailFooter = (version) => `\n\n--\n${mailReason(version)}`;
-
 // The admin's draft (version, subject, text) is kept in catalog_config, so no migration is needed and it survives a
 // reload. Only the three fields are stored; nothing of it is sent anywhere before the admin presses a send button.
 export const draftSettingId = "outdated-mail-draft";
