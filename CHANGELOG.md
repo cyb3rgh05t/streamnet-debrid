@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.116] - 2026-12-11
+
+- Backend: **Vorseite `/panels` mit App-Icon und Club-Logo.** Das Favicon ist jetzt das App-Icon (`streamnet-icon.svg`), und oben auf der Seite steht das StreamNet-Club-Logo statt der kleinen Überschrift „StreamNet“. Keine Migration nötig.
+
 ## [Backend 2.6.115] - 2026-12-11
 
 - Backend: **Neue Vorseite unter `/panels`.** Eine Seite mit drei Karten (StreamNet Cloud, NZBStreamer, Komandorr), die auf `https://auth.mystreamnet.club/admin/`, `https://nzbstreamer.mystreamnet.club/admin/` und `https://komandorr.mystreamnet.club/` verlinken. Sie braucht keine Anmeldung und keine Daten vom Server (`public/panels.html`, auch mit `/panels/` erreichbar); die Logos der beiden anderen Panels liegen unter `/assets/panel-nzbstreamer.svg` und `/assets/panel-komandorr.svg`. Die Adressen stehen in den drei Links der Datei. Keine Migration nötig.
