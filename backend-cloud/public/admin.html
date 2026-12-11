@@ -6,8 +6,8 @@
     <meta name="robots" content="noindex,nofollow,noarchive" />
     <title>StreamNet Admin</title>
     <link rel="icon" href="/assets/streamnet-icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet"                         href="/admin/admin.css?v=1.0.130" />
-      <script src="/admin/admin.js?v=1.0.130" defer></script>
+    <link rel="stylesheet"                         href="/admin/admin.css?v=1.0.131" />
+      <script src="/admin/admin.js?v=1.0.131" defer></script>
   </head>
   <body>
     <div id="page-loading"></div>
@@ -968,6 +968,7 @@
             </div>
           </header>
           <section class="editor-panel" aria-labelledby="global-title">
+            <div class="rc-card">
             <p id="global-summary" class="filter-note" role="status"></p>
             <nav class="rc-tabs" aria-label="Remote-Config-Bereiche">
               <button type="button" class="global-category" data-rc-tab="overview" aria-pressed="true">
@@ -1020,6 +1021,7 @@
                 <span><strong>Anleitung</strong><small>Wie alles zusammenspielt</small></span>
               </button>
             </nav>
+            </div>
 
             <div id="rc-overview" class="rc-panel" data-rc-panel="overview">
               <div class="rc-card">
@@ -1064,6 +1066,7 @@
             </div>
 
             <div id="rc-franchises" class="rc-panel hidden" data-rc-panel="franchises">
+              <div class="rc-card">
               <p class="rc-intro">
                 Alle Collections der App mit dem Wert, der gerade gilt. Unter jedem Feld steht der
                 Default der App; leeres Feld oder „Auf Default“ stellt ihn wieder her.
@@ -1089,6 +1092,7 @@
                   <option value="MOVIE_GENRE">Film-Genres</option>
                   <option value="TV_GENRE">Serien-Genres</option>
                 </select>
+              </div>
               </div>
               <div class="rc-split">
                 <aside class="rc-franchise-list" aria-label="Collections">
@@ -1170,6 +1174,7 @@
             </div>
 
             <div id="rc-standards" class="rc-panel hidden" data-rc-panel="standards">
+              <div class="rc-card">
               <p class="rc-intro">
                 Alle Home-Kataloge (Reihen der Startseite) der App. Der Schalter bestimmt, ob die Reihe für
                 <strong>alle Geräte</strong> angezeigt wird (auch bei Neuinstallationen); ausgeschaltet verschwindet
@@ -1211,6 +1216,8 @@
                 </div>
                 <p id="rc-s-message" class="message" role="status"></p>
               </form>
+              </div>
+              <div class="rc-card">
               <h3 class="rc-heading">Bei bestehenden Accounts anpassen</h3>
               <p class="rc-intro">
                 Die Einstellungen oben gelten für alle Geräte. Diese Aktionen ändern zusätzlich die gespeicherten
@@ -1220,20 +1227,28 @@
                 werden aufgelistet; selbst angelegte Kataloge der Nutzer bleiben unberührt.
               </p>
               <div id="rc-slot-catalogs" class="rc-account-slot"></div>
+              </div>
             </div>
             <div id="rc-playlists" class="rc-panel hidden" data-rc-panel="playlists">
+              <div class="rc-card">
               <p class="rc-intro">
                 Die eigenen M3U-/Xtream-Playlists der Nutzer werden hier nicht aufgelistet und nie verändert.
                 Änderungen betreffen die <strong>bereits registrierten Accounts</strong>, nicht Neuinstallationen.
               </p>
               <h3 class="rc-heading">Default-Playlist der App</h3>
               <div id="rc-inventory-playlists" class="rc-inventory"></div>
+              </div>
+              <div class="rc-card">
               <h3 class="rc-heading">Weitere Playlists</h3>
               <div id="rc-extra-playlists" class="rc-extra"></div>
+              </div>
+              <div class="rc-card">
               <div id="rc-slot-playlists" class="rc-account-slot"></div>
+              </div>
             </div>
 
             <div id="rc-addons" class="rc-panel hidden" data-rc-panel="addons">
+              <div class="rc-card">
               <p class="rc-intro">
                 Add-ons, die Nutzer selbst installiert haben, werden hier nicht aufgelistet und nie verändert.
                 Ein Add-on „hinzufügen“ legt es bei allen <strong>bereits registrierten Accounts</strong> zusätzlich an;
@@ -1241,12 +1256,18 @@
               </p>
               <h3 class="rc-heading">Default-Add-on der App</h3>
               <div id="rc-inventory-addons" class="rc-inventory"></div>
+              </div>
+              <div class="rc-card">
               <h3 class="rc-heading">Weitere Add-ons</h3>
               <div id="rc-extra-addons" class="rc-extra"></div>
+              </div>
+              <div class="rc-card">
               <div id="rc-slot-addons" class="rc-account-slot"></div>
+              </div>
             </div>
 
             <div id="rc-appsettings" class="rc-panel hidden" data-rc-panel="appsettings">
+              <div class="rc-card">
               <p class="rc-intro">
                 App-Einstellungen für <strong>alle Accounts</strong>. Gesetzte Werte kannst du als Default für
                 <strong>neue Accounts</strong> speichern (gilt ab deren erstem Cloud-Abgleich; was ein Gerät selbst
@@ -1263,10 +1284,11 @@
                 <button id="rc-app-reset" class="button secondary" type="button">Alle zurücksetzen</button>
               </div>
               <p id="rc-app-message" class="message" role="status"></p>
+              </div>
             </div>
 
             <div id="rc-help" class="rc-panel hidden" data-rc-panel="help">
-              <div class="rc-help">
+              <div class="rc-help rc-card">
                 <h3 class="rc-heading">So funktioniert die Remote Config</h3>
                 <p>
                   Es gibt zwei Wege, die App von hier aus zu steuern. Sie unterscheiden sich darin, <strong>wer</strong> die

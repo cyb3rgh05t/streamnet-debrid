@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.122] - 2026-12-11
+
+- Backend: **Remote Config in einzelne Karten unterteilt.** Statt einer großen Box hat die Seite jetzt eine Karte für Status und Bereichsauswahl und darunter je Bereich eigene Karten: Übersicht (Kennzahlen, Tabellen), Collections (Bereich, Liste, Formular), Home-Kataloge (Standard-Reihen, „Bei bestehenden Accounts anpassen“), Playlists und Add-ons (Default, Weitere, Accounts), App-Einstellungen und Anleitung. Eine leere Karte wird ausgeblendet. Keine Migration nötig.
+
 ## [Backend 2.6.121] - 2026-12-11
 
 - Backend: **Sync Stats, Version Stats und Remote Config-Übersicht in je zwei Karten.** Oben stehen die Kennzahlen, darunter in einer eigenen Karte die Tabelle(n). Bei Version Stats bleibt der Erklärungstext zu den Kennzahlen in der oberen Karte. Eine Tabellen-Karte ohne sichtbare Tabelle wird ausgeblendet. Keine Migration nötig.

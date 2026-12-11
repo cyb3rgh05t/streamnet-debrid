@@ -2857,9 +2857,9 @@ pre {
   background: rgba(255, 135, 120, 0.035);
 }
 #global-view > .editor-panel {
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
+  padding: 0;
+  border: 0;
+  background: none;
 }
 #global-view > .editor-panel > .section-heading {
   padding-bottom: 12px;
@@ -5206,4 +5206,22 @@ nav > .nav-section:first-child {
   margin-top: 28px;
   padding-top: 20px;
   border-top: 1px solid var(--line);
+}
+
+/* Remote Config: every section is its own card instead of one big box. */
+.rc-split > .rc-franchise-list,
+.rc-split > .rc-franchise-form {
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid rgba(229, 162, 9, 0.24);
+  border-radius: var(--radius);
+}
+.rc-split {
+  margin-bottom: 18px;
+}
+.rc-card:has(> .rc-account-slot:only-child:empty) {
+  display: none;
+}
+.rc-card > .rc-account-slot {
+  margin-top: 0;
 }
