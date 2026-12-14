@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.124] - 2026-12-14
+
+- Backend, Admin-Panel: **Das Dashboard lässt sich auch auf Touch-Geräten per Drag & Drop umsortieren.** Auf Touch beginnt das Ziehen nur am Griff (⋮⋮) der Karte oder Box; der Rest scrollt wie gewohnt. Der Griff hat `touch-action: none`, ist auf Geräten mit grobem Zeiger größer und lässt keine Textauswahl zu. Mit der Maus ändert sich nichts. Keine Migration nötig, im Browser mit Strg+F5 neu laden.
+
 ## [2.6.058] - 2026-12-14
 
 - Android, Live-TV (klassisch und Netflix, TV): **Kategorien und Kanäle lassen sich im Anordnungsmodus verschieben.** Im Long-Press-Menü gibt es „Anordnen…“ (statt „Nach oben/unten“ bzw. „Nach links/rechts“, „Ganz nach oben/links“ bleibt). Danach bleibt der Fokus auf dem Element, das D-Pad verschiebt es (Hoch/Links = nach vorn, Runter/Rechts = nach hinten, auch bei gehaltener Taste), OK oder Zurück beendet den Modus. Unten steht ein Hinweis.

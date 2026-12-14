@@ -4246,6 +4246,10 @@ body.is-sorting-active * {
   background-clip: content-box;
   background-origin: content-box;
   cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   transition: opacity 0.15s var(--ease), color 0.15s var(--ease);
 }
 .sort-grip:not(.is-card) {
@@ -4263,6 +4267,16 @@ body.is-sorting-active * {
 .is-sorting > .sort-grip {
   opacity: 1;
   color: var(--accent);
+}
+/* A finger needs a bigger target than a mouse pointer. */
+@media (pointer: coarse) {
+  .sort-grip {
+    opacity: 0.85;
+    padding: 12px 18px;
+  }
+  .sort-grip.is-card {
+    padding: 12px;
+  }
 }
 
 /* "i" marker whose explanation appears as a tooltip. */

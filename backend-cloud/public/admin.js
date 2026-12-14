@@ -7612,13 +7612,15 @@ function addDashboardGrip(element, onCard) {
 }
 
 function startDashboardSort(event) {
-  if (event.button !== 0 || event.pointerType === "touch" || dashboardSortDrag) return;
+  if (event.button !== 0 || dashboardSortDrag) return;
   const item = event.target.closest?.("[data-sort-id]");
   const container = item?.parentElement;
   if (!item || !container?.dataset.sortContainer) return;
   const handle = item.dataset.sortHandle;
-  if (handle !== "self") {
-    const grip = event.target.closest(".sort-grip") || (handle ? event.target.closest(handle) : null);
+  // A finger also scrolls the page, so on touch only the grip starts a drag (it has touch-action: none).
+  const touch = event.pointerType === "touch";
+  if (touch || handle !== "self") {
+    const grip = event.target.closest(".sort-grip") || (!touch && handle ? event.target.closest(handle) : null);
     if (!grip || !item.contains(grip) || event.target.closest("button, a, input, select, textarea, label")) return;
   }
   dashboardSortDrag = { item, container, startX: event.clientX, startY: event.clientY, active: false, grabX: 0, grabY: 0 };
