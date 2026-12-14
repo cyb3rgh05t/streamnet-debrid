@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SportsSoccer
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.MusicNote
@@ -110,6 +111,9 @@ fun CategorySidebar(
     onMoveCategoryUp: (String?, String) -> Unit = { _, _ -> },
     onMoveCategoryToTop: (String?, String) -> Unit = { _, _ -> },
     onMoveCategoryDown: (String?, String) -> Unit = { _, _ -> },
+    // Rearrange mode: the category being moved keeps the focus; the menu entry starts it.
+    reorderCategoryId: String? = null,
+    onStartReorder: ((String, String?, String) -> Unit)? = null,
     onFocusEnter: () -> Unit = {},
     onFocusStateChanged: (Boolean) -> Unit = {},
     onMoveRight: () -> Unit = {},
@@ -136,6 +140,17 @@ fun CategorySidebar(
     var sidebarHasFocus by remember { mutableStateOf(false) }
     val searchFocusRequester = remember { FocusRequester() }
     val selectedCategoryFocusRequester = remember { FocusRequester() }
+    val reorderFocusRequester = remember { FocusRequester() }
+    val reorderIndex = reorderCategoryId?.let { id -> tree.global.categories.indexOfFirst { it.id == id } } ?: -1
+    // Entering the rearrange mode and every step in it: put the focus back on the moved row (its key
+    // changes with the position, so the row is composed anew).
+    LaunchedEffect(reorderCategoryId, reorderIndex) {
+        if (reorderIndex < 0) return@LaunchedEffect
+        repeat(20) {
+            if (runCatching { reorderFocusRequester.requestFocus() }.isSuccess) return@LaunchedEffect
+            delay(50L)
+        }
+    }
     val focusManager = LocalFocusManager.current
 
     fun openCategoryMenu(category: LiveCategory, hidden: Boolean) {
@@ -175,6 +190,12 @@ fun CategorySidebar(
             onMoveDown = {
                 activeMenu = null
                 onMoveCategoryDown(menu.playlistId, menu.groupName)
+            },
+            onReorder = onStartReorder?.takeIf { menu.canMove }?.let { start ->
+                {
+                    activeMenu = null
+                    start(menu.id, menu.playlistId, menu.groupName)
+                }
             },
         )
     }.orEmpty()
@@ -398,7 +419,11 @@ fun CategorySidebar(
                         icon = iconFor(cat),
                         active = selectedId == cat.id,
                         expanded = expanded,
-                        focusRequester = if (selectedId == cat.id) selectedCategoryFocusRequester else null,
+                        focusRequester = when {
+                            cat.id == reorderCategoryId -> reorderFocusRequester
+                            selectedId == cat.id -> selectedCategoryFocusRequester
+                            else -> null
+                        },
                         onFocused = { onTopBoundaryFocusChanged(false) },
                         onLongClick = {
                             openCategoryMenu(cat, hidden = false)
@@ -788,11 +813,16 @@ private fun buildCategoryMenuActions(
     onMoveUp: () -> Unit,
     onMoveToTop: () -> Unit,
     onMoveDown: () -> Unit,
+    onReorder: (() -> Unit)? = null,
 ): List<CategoryMenuAction> = buildList {
     if (canMove) {
         add(CategoryMenuAction(R.string.live_menu_move_top, Icons.Filled.KeyboardArrowUp, onMoveToTop))
-        add(CategoryMenuAction(R.string.live_menu_move_up, Icons.Filled.KeyboardArrowUp, onMoveUp))
-        add(CategoryMenuAction(R.string.live_menu_move_down, Icons.Filled.KeyboardArrowDown, onMoveDown))
+        if (onReorder != null) {
+            add(CategoryMenuAction(R.string.live_menu_reorder, Icons.Filled.SwapVert, onReorder))
+        } else {
+            add(CategoryMenuAction(R.string.live_menu_move_up, Icons.Filled.KeyboardArrowUp, onMoveUp))
+            add(CategoryMenuAction(R.string.live_menu_move_down, Icons.Filled.KeyboardArrowDown, onMoveDown))
+        }
     }
     if (canHide) {
         add(CategoryMenuAction(R.string.live_menu_hide_category, Icons.Filled.VisibilityOff, onHide))

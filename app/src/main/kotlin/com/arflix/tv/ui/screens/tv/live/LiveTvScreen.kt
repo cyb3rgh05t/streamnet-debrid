@@ -1144,6 +1144,9 @@ fun LiveTvScreen(
     // Channels of the loaded window that the user hid; keeps the paging total in step with what is shown.
     var hiddenRemovedCount by remember { mutableIntStateOf(0) }
     var channelMenuTarget by remember { mutableStateOf<EnrichedChannel?>(null) }
+    val reorderState = remember { LiveReorderState() }
+    // True while a channel row of the classic layout holds the focus: it then handles Up/Down itself.
+    var classicGridHasFocus by remember { mutableStateOf(false) }
     val displayTree = remember(visibleEnrichedState.value.tree, hiddenChannelSet.size) {
         visibleEnrichedState.value.tree.withHiddenChannelsCategory(hiddenChannelSet.size)
     }
@@ -1341,6 +1344,15 @@ fun LiveTvScreen(
     var focusedChannelId by rememberSaveable { mutableStateOf<String?>(resumeChannelId) }
     var epgPrefetchAnchorId by rememberSaveable { mutableStateOf<String?>(resumeChannelId) }
     var startupChannelApplied by rememberSaveable(selectedProviderId) { mutableStateOf(false) }
+    // A reused Live TV entry (restored state) must follow a new channel chosen on Home, also from another playlist.
+    var handledInitialChannelId by rememberSaveable { mutableStateOf(initialChannelId) }
+    LaunchedEffect(initialChannelId) {
+        if (initialChannelId != null && initialChannelId != handledInitialChannelId) {
+            handledInitialChannelId = initialChannelId
+            selectedProviderId = "all"
+            startupChannelApplied = false
+        }
+    }
     var playingCatchupProgram by remember { mutableStateOf<IptvProgram?>(null) }
     var catchupPlaybackOffsetMs by remember { mutableLongStateOf(0L) }
     val focusCommitScope = rememberCoroutineScope()
@@ -3343,6 +3355,19 @@ fun LiveTvScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(LiveColors.Bg)
+            .liveReorderKeys(reorderState) { delta ->
+                when (val moved = reorderState.target) {
+                    is LiveReorderTarget.Category ->
+                        if (delta < 0) viewModel.moveGroupUp(moved.playlistId, moved.groupName)
+                        else viewModel.moveGroupDown(moved.playlistId, moved.groupName)
+                    is LiveReorderTarget.Channel -> {
+                        val ids = filteredChannels.map { it.id }
+                        if (delta < 0) viewModel.moveChannelUp(moved.channelId, ids)
+                        else viewModel.moveChannelDown(moved.channelId, ids)
+                    }
+                    null -> Unit
+                }
+            }
             .then(
                 if (!isTouchDevice) {
                     Modifier.onPreviewKeyEvent { event ->
@@ -3437,7 +3462,9 @@ fun LiveTvScreen(
                             } else false
                             LiveTvFocusZone.CHANNEL_LIST -> if (useClassicLayout) {
                                 when (event.key) {
-                                    Key.DirectionUp -> {
+                                    // The focused row moves the focus itself: going through screen state on every
+                                    // key press recomposed the whole screen and made held scrolling stutter.
+                                    Key.DirectionUp -> if (classicGridHasFocus) false else {
                                         val anchorId = focusedChannelId ?: selectedDisplayChannelId ?: playingChannelId
                                         val anchorIndex = guideDisplayChannels.indexOfFirst { it.id == anchorId }
                                             .takeIf { it >= 0 }
@@ -3453,7 +3480,7 @@ fun LiveTvScreen(
                                         // category sidebar here; Left/Back still goes there on purpose.
                                         true
                                     }
-                                    Key.DirectionDown -> {
+                                    Key.DirectionDown -> if (classicGridHasFocus) false else {
                                         val anchorId = focusedChannelId ?: selectedDisplayChannelId ?: playingChannelId
                                         val anchorIndex = guideDisplayChannels.indexOfFirst { it.id == anchorId }
                                             .takeIf { it >= 0 }
@@ -3705,6 +3732,12 @@ fun LiveTvScreen(
                     onRequestNextChannels = ::requestGuideWindowAfter,
                     contentTopPadding = contentTopPadding,
                     onChannelMenu = { channel -> channelMenuTarget = channel },
+                    reorderCategoryId = reorderState.categoryId,
+                    reorderChannelId = reorderState.channelId,
+                    onStartReorderCategory = { id, playlistId, groupName ->
+                        reorderState.target = LiveReorderTarget.Category(id, playlistId, groupName)
+                    },
+                    onGridFocusChanged = { classicGridHasFocus = it },
                 )
             } else {
                 LiveTvNetflixLayout(
@@ -3793,6 +3826,11 @@ fun LiveTvScreen(
                     focusSelectedChannelSignal = focusSelectedChannelSignal,
                     focusSelectedCategorySignal = focusSelectedCategorySignal,
                     categoryFocusRequester = sidebarFocus,
+                    reorderCategoryId = reorderState.categoryId,
+                    reorderChannelId = reorderState.channelId,
+                    onStartReorderCategory = { id, playlistId, groupName ->
+                        reorderState.target = LiveReorderTarget.Category(id, playlistId, groupName)
+                    },
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(top = contentTopPadding),
@@ -4277,8 +4315,17 @@ fun LiveTvScreen(
                     onMoveDown = { viewModel.moveChannelDown(target.id, filteredChannels.map { it.id }) },
                     onToggleHidden = { viewModel.toggleHiddenChannel(target.id) },
                     onDismiss = { channelMenuTarget = null },
+                    onReorder = { reorderState.target = LiveReorderTarget.Channel(target.id) },
                 )
             }
+        }
+
+        if (reorderState.target != null) {
+            LiveReorderHint(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 28.dp),
+            )
         }
 
         ChannelNumberOverlay(

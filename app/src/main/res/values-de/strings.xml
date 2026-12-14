@@ -1520,6 +1520,8 @@
     <string name="live_menu_move_start">Ganz nach links</string>
     <string name="live_menu_move_left">Nach links</string>
     <string name="live_menu_move_right">Nach rechts</string>
+    <string name="live_menu_reorder">Anordnen…</string>
+    <string name="live_reorder_hint">Anordnen: mit dem D-Pad verschieben, mit OK oder Zurück beenden</string>
     <string name="live_menu_hide_category">Kategorie ausblenden</string>
     <string name="live_menu_unhide_category">Kategorie einblenden</string>
     <string name="live_menu_hide_channel">Sender ausblenden</string>

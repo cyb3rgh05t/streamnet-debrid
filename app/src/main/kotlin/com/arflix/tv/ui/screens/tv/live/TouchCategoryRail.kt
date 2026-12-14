@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Icon
@@ -73,6 +74,8 @@ internal fun GroupCategoryMenuDialog(
     onMoveToTop: (String?, String) -> Unit,
     onMoveDown: (String?, String) -> Unit,
     onDismiss: () -> Unit,
+    // Starts the rearrange mode, which replaces the single-step moves.
+    onReorder: ((String?, String) -> Unit)? = null,
 ) {
     val entries = if (hidden) {
         listOf(
@@ -82,24 +85,31 @@ internal fun GroupCategoryMenuDialog(
             },
         )
     } else {
-        listOf(
-            ArvioMenuEntry(stringResource(R.string.live_menu_move_start), Icons.Filled.KeyboardArrowLeft) {
+        buildList {
+            add(ArvioMenuEntry(stringResource(R.string.live_menu_move_start), Icons.Filled.KeyboardArrowLeft) {
                 onDismiss()
                 onMoveToTop(playlistId, groupName)
-            },
-            ArvioMenuEntry(stringResource(R.string.live_menu_move_left), Icons.Filled.KeyboardArrowLeft) {
-                onDismiss()
-                onMoveUp(playlistId, groupName)
-            },
-            ArvioMenuEntry(stringResource(R.string.live_menu_move_right), Icons.Filled.KeyboardArrowRight) {
-                onDismiss()
-                onMoveDown(playlistId, groupName)
-            },
-            ArvioMenuEntry(stringResource(R.string.live_menu_hide_category), Icons.Filled.VisibilityOff) {
+            })
+            if (onReorder != null) {
+                add(ArvioMenuEntry(stringResource(R.string.live_menu_reorder), Icons.Filled.SwapHoriz) {
+                    onDismiss()
+                    onReorder(playlistId, groupName)
+                })
+            } else {
+                add(ArvioMenuEntry(stringResource(R.string.live_menu_move_left), Icons.Filled.KeyboardArrowLeft) {
+                    onDismiss()
+                    onMoveUp(playlistId, groupName)
+                })
+                add(ArvioMenuEntry(stringResource(R.string.live_menu_move_right), Icons.Filled.KeyboardArrowRight) {
+                    onDismiss()
+                    onMoveDown(playlistId, groupName)
+                })
+            }
+            add(ArvioMenuEntry(stringResource(R.string.live_menu_hide_category), Icons.Filled.VisibilityOff) {
                 onDismiss()
                 onHide(playlistId, groupName)
-            },
-        )
+            })
+        }
     }
     ArvioMenuDialog(title = label, entries = entries, onDismiss = onDismiss)
 }

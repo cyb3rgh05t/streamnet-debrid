@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Icon
@@ -72,6 +73,8 @@ internal fun ChannelContextMenu(
     onMoveDown: () -> Unit,
     onToggleHidden: () -> Unit,
     onDismiss: () -> Unit,
+    // Starts the rearrange mode, which replaces the single-step moves below.
+    onReorder: (() -> Unit)? = null,
 ) {
     fun entry(label: String, icon: ImageVector, action: () -> Unit) = ArvioMenuEntry(label, icon) {
         onDismiss()
@@ -98,8 +101,12 @@ internal fun ChannelContextMenu(
                     Triple(R.string.live_menu_move_top, R.string.live_menu_move_up, R.string.live_menu_move_down)
                 }
                 add(entry(stringResource(topLabel), if (horizontal) Icons.Filled.KeyboardArrowLeft else Icons.Filled.KeyboardArrowUp, onMoveToTop))
-                add(entry(stringResource(upLabel), if (horizontal) Icons.Filled.KeyboardArrowLeft else Icons.Filled.KeyboardArrowUp, onMoveUp))
-                add(entry(stringResource(downLabel), if (horizontal) Icons.Filled.KeyboardArrowRight else Icons.Filled.KeyboardArrowDown, onMoveDown))
+                if (onReorder != null) {
+                    add(entry(stringResource(R.string.live_menu_reorder), if (horizontal) Icons.Filled.SwapHoriz else Icons.Filled.SwapVert, onReorder))
+                } else {
+                    add(entry(stringResource(upLabel), if (horizontal) Icons.Filled.KeyboardArrowLeft else Icons.Filled.KeyboardArrowUp, onMoveUp))
+                    add(entry(stringResource(downLabel), if (horizontal) Icons.Filled.KeyboardArrowRight else Icons.Filled.KeyboardArrowDown, onMoveDown))
+                }
             }
             add(entry(stringResource(R.string.live_menu_hide_channel), Icons.Filled.VisibilityOff, onToggleHidden))
         }

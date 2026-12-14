@@ -120,6 +120,7 @@ private fun channelCardSpacing() =
 private val HeroCornerRadius = 18.dp
 private val CardCornerRadius = 14.dp
 private const val HeroUpcomingMax = 2
+private const val SearchChipId = "@search"
 
 /**
  * Channel the rail should anchor on for the open category: the playing channel if it is listed here,
@@ -217,6 +218,9 @@ internal fun LiveTvNetflixLayout(
     focusSelectedChannelSignal: Int,
     focusSelectedCategorySignal: Int,
     categoryFocusRequester: FocusRequester,
+    reorderCategoryId: String? = null,
+    reorderChannelId: String? = null,
+    onStartReorderCategory: ((String, String?, String) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     // Cancel the global TV UI size so this layout keeps its 100 % proportions
@@ -378,6 +382,8 @@ internal fun LiveTvNetflixLayout(
             onMoveCategoryUp = onMoveCategoryUp,
             onMoveCategoryToTop = onMoveCategoryToTop,
             onMoveCategoryDown = onMoveCategoryDown,
+            reorderCategoryId = reorderCategoryId,
+            onStartReorder = onStartReorderCategory,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(CategoryRowHeight),
@@ -409,6 +415,7 @@ internal fun LiveTvNetflixLayout(
             onRailFocusSettled = { railFocusPending = false },
             emptyMessage = emptyCategoryMessage,
             isLoading = showChannelsLoading,
+            reorderChannelId = reorderChannelId,
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
@@ -791,6 +798,8 @@ private fun NetflixCategoryChipRow(
     onMoveCategoryUp: (String?, String) -> Unit = { _, _ -> },
     onMoveCategoryToTop: (String?, String) -> Unit = { _, _ -> },
     onMoveCategoryDown: (String?, String) -> Unit = { _, _ -> },
+    reorderCategoryId: String? = null,
+    onStartReorder: ((String, String?, String) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val items = rememberNetflixCategoryItems(tree, hiddenGroups, groupOrder)
@@ -809,6 +818,7 @@ private fun NetflixCategoryChipRow(
                 onMoveToTop = onMoveCategoryToTop,
                 onMoveDown = onMoveCategoryDown,
                 onDismiss = { menuItem = null },
+                onReorder = onStartReorder?.let { start -> { playlistId, group -> start(target.id, playlistId, group) } },
             )
         }
     }
@@ -828,6 +838,20 @@ private fun NetflixCategoryChipRow(
     var focusedChipIndex by remember { mutableIntStateOf(-1) }
     // Set while focus is handed to the active chip from outside; a chip already in view must not slide then.
     var entryFocusPending by remember { mutableStateOf(false) }
+    // Rearrange mode: the moved chip keeps the focus; the focus effect below slides it into the first slot.
+    val reorderChipRequester = remember { FocusRequester() }
+    // Chip that held the focus when it went down to the channels; Up returns there so the row stays put.
+    var lastChipId by remember { mutableStateOf<String?>(null) }
+    val returnChipRequester = remember { FocusRequester() }
+    val reorderChipIndex = reorderCategoryId?.let { id -> items.indexOfFirst { it.id == id } } ?: -1
+    LaunchedEffect(reorderCategoryId, reorderChipIndex) {
+        if (reorderChipIndex < 0) return@LaunchedEffect
+        focusedChipIndex = reorderChipIndex + 1
+        repeat(20) {
+            if (runCatching { reorderChipRequester.requestFocus() }.isSuccess) return@LaunchedEffect
+            delay(50L)
+        }
+    }
     // Fokussierten Chip in den ersten Slot schieben, damit links und rechts sichtbar weitergeht.
     LaunchedEffect(focusedChipIndex) {
         val target = focusedChipIndex
@@ -899,7 +923,22 @@ private fun NetflixCategoryChipRow(
     LaunchedEffect(chipEntrySignal) {
         if (chipEntrySignal != handledChipEntry) {
             handledChipEntry = chipEntrySignal
-            focusSelectedChip()
+            val returnIndex = when (val id = lastChipId) {
+                null -> -1
+                SearchChipId -> 0
+                else -> items.indexOfFirst { it.id == id }.let { if (it >= 0) it + 1 else -1 }
+            }
+            // Only a chip that is still composed can take the focus without scrolling the row.
+            if (returnIndex >= 0 && listState.layoutInfo.visibleItemsInfo.any { it.index == returnIndex }) {
+                entryFocusPending = true
+                repeat(20) {
+                    if (runCatching { returnChipRequester.requestFocus() }.isSuccess) return@LaunchedEffect
+                    delay(50L)
+                }
+                entryFocusPending = false
+            } else {
+                focusSelectedChip()
+            }
         }
     }
     // When focus leaves the chip row, bring the active chip back into view so the row does not
@@ -919,16 +958,14 @@ private fun NetflixCategoryChipRow(
         } else if (rowWasFocused) {
             rowWasFocused = false
             if (selectedCategoryIndex < 0) return@LaunchedEffect
-            val target = selectedCategoryIndex + 1
-            val item = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == target }
             if (leavingDownward) {
                 leavingDownward = false
-                // Down into the rail: never animate here (it collided with the rail focus and made the
-                // pills jump). A visible active chip stays where the user left the row; only a chip
-                // that scrolled out of view is snapped back.
-                if (item == null) runCatching { listState.scrollToItem(target) }
+                // Down into the rail: the row must not move at all; any scroll here made the pills jump
+                // sideways on every Down press, and Up returns to the chip that was left.
                 return@LaunchedEffect
             }
+            val target = selectedCategoryIndex + 1
+            val item = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == target }
             if (item == null) {
                 runCatching { listState.animateScrollToItem(target) }
             } else {
@@ -960,10 +997,11 @@ private fun NetflixCategoryChipRow(
                 NetflixChip(
                     label = stringResource(R.string.live_label_search_channels),
                     count = null, isSelected = false,
-                    onFocused = { focusedChipIndex = 0; onFocused() }, onClick = onOpenSearch,
+                    onFocused = { focusedChipIndex = 0; lastChipId = SearchChipId; onFocused() }, onClick = onOpenSearch,
                     onKeyMoveUp = { leavingDownward = false; onMoveUp() },
                     onKeyMoveDown = { leavingDownward = true; onMoveDown() },
                     focusRequester = if (selectedCategoryIndex < 0) focusRequester else null,
+                    extraFocusRequester = if (lastChipId == SearchChipId) returnChipRequester else null,
                     iconContent = {
                         Icon(imageVector = Icons.Filled.Search, contentDescription = null,
                             tint = LiveColors.FgDim, modifier = Modifier.size(13.dp))
@@ -973,7 +1011,7 @@ private fun NetflixCategoryChipRow(
             itemsIndexed(items, key = { _, item -> item.id }) { index, item ->
                 NetflixChip(
                     label = item.label, count = item.count, isSelected = item.id == selectedId,
-                    onFocused = { focusedChipIndex = index + 1; onFocused() },
+                    onFocused = { focusedChipIndex = index + 1; lastChipId = item.id; onFocused() },
                     onClick = {
                         val groupName = item.groupName
                         if (item.hidden && groupName != null) onUnhideCategory(item.playlistId, groupName)
@@ -987,6 +1025,11 @@ private fun NetflixCategoryChipRow(
                     onKeyMoveUp = { leavingDownward = false; onMoveUp() },
                     onKeyMoveDown = { leavingDownward = true; onMoveDown() },
                     focusRequester = if (item.id == selectedId) focusRequester else null,
+                    extraFocusRequester = when (item.id) {
+                        reorderCategoryId -> reorderChipRequester
+                        lastChipId -> returnChipRequester
+                        else -> null
+                    },
                     iconContent = when {
                         item.id == "fav" -> {
                             {
@@ -1017,6 +1060,7 @@ private fun NetflixChip(
     focusRequester: FocusRequester?,
     iconContent: (@Composable () -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
+    extraFocusRequester: FocusRequester? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
     var centerLongPressHandled by remember { mutableStateOf(false) }
@@ -1035,6 +1079,7 @@ private fun NetflixChip(
                 color = if (focused) LiveColors.Accent else LiveColors.Accent.copy(alpha = 0.42f),
                 shape = RoundedCornerShape(999.dp))
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .then(if (extraFocusRequester != null) Modifier.focusRequester(extraFocusRequester) else Modifier)
             .onFocusChanged { focused = it.hasFocus; if (it.hasFocus) onFocused() }
             // Held OK / Menu opens the category menu; the click then fires on key release instead.
             .then(
@@ -1153,6 +1198,7 @@ private fun NetflixChannelRail(
     onRailFocusSettled: () -> Unit,
     emptyMessage: String?,
     isLoading: Boolean = false,
+    reorderChannelId: String? = null,
     modifier: Modifier = Modifier,
 ) {
     if (channels.isEmpty()) {
@@ -1183,6 +1229,8 @@ private fun NetflixChannelRail(
     val density = LocalDensity.current
     val cardSpanPx = with(density) { (channelCardWidth() + channelCardSpacing()).toPx().coerceAtLeast(1f) }
     LaunchedEffect(channelWindowKey) {
+        // While a channel is being moved, the rail follows it instead of jumping back to the playing one.
+        if (reorderChannelId != null) return@LaunchedEffect
         runCatching { listState.scrollToItem(latestAnchorIndex.coerceAtLeast(0)) }
     }
     // Fokussierte Karte immer in den ersten Slot schieben, damit links und rechts sichtbar weitergeht.
@@ -1228,6 +1276,16 @@ private fun NetflixChannelRail(
     }
     LaunchedEffect(focusSelectedChannelSignal) {
         if (focusSelectedChannelSignal > 0) requestAnchorFocus()
+    }
+    val reorderIndex = reorderChannelId?.let { id -> channels.indexOfFirst { it.id == id } } ?: -1
+    LaunchedEffect(reorderChannelId, reorderIndex) {
+        if (reorderIndex < 0) return@LaunchedEffect
+        focusedIndex = reorderIndex
+        repeat(20) {
+            val requester = reorderChannelId?.let { focusRequesters[it] }
+            if (requester != null && runCatching { requester.requestFocus() }.isSuccess) return@LaunchedEffect
+            delay(50L)
+        }
     }
     LaunchedEffect(railEntrySignal, railFocusPending, channelWindowKey) {
         if (railFocusPending && requestAnchorFocus(keepRailPosition = true)) {

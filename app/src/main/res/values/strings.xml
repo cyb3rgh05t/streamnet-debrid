@@ -1667,6 +1667,8 @@
     <string name="live_menu_move_start">Move to start</string>
     <string name="live_menu_move_left">Move left</string>
     <string name="live_menu_move_right">Move right</string>
+    <string name="live_menu_reorder">Rearrange…</string>
+    <string name="live_reorder_hint">Rearranging: move with the D-pad, finish with OK or Back</string>
     <string name="live_menu_hide_category">Hide category</string>
     <string name="live_menu_unhide_category">Unhide category</string>
     <string name="live_menu_hide_channel">Hide channel</string>

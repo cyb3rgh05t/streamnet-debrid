@@ -187,7 +187,8 @@ fun AppNavigation(
         navController.navigate(route) {
             popUpTo(Screen.Home.route) { saveState = true }
             launchSingleTop = true
-            restoreState = true
+            // A restored Live TV entry would keep its old channel and ignore the one that was just chosen.
+            restoreState = !route.startsWith("tv?channelId=")
         }
     }
 

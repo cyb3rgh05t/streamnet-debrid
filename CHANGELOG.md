@@ -4,6 +4,14 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [2.6.058] - 2026-12-14
+
+- Android, Live-TV (klassisch und Netflix, TV): **Kategorien und Kanäle lassen sich im Anordnungsmodus verschieben.** Im Long-Press-Menü gibt es „Anordnen…“ (statt „Nach oben/unten“ bzw. „Nach links/rechts“, „Ganz nach oben/links“ bleibt). Danach bleibt der Fokus auf dem Element, das D-Pad verschiebt es (Hoch/Links = nach vorn, Runter/Rechts = nach hinten, auch bei gehaltener Taste), OK oder Zurück beendet den Modus. Unten steht ein Hinweis.
+- Android, Live-TV (Touch, Vollbild): **Die Senderliste (Knopf „SENDER“) lässt sich scrollen.** Sie ist ein Blatt mit den Kategorien als Chips und einer scrollbaren Liste (Logo, Sendung, Fortschritt); ein Tipp spielt den Sender, das X schließt. Vorher war es die D-Pad-Ansicht, die auf dem Handy abgeschnitten war und nicht auf Berührung reagierte.
+- Android, Home: **Ein TV-Favorit von Home startet jetzt immer seinen Sender in Live TV.** Vorher blieb manchmal der alte Sender stehen, wenn Live TV schon einmal offen war (wiederhergestellter Zustand) oder ein anderer Anbieter gewählt war. Ein Aufruf mit Kanal stellt keinen alten Zustand mehr her und setzt den Anbieterfilter auf „Alle“.
+- Android, Live-TV (Netflix-Layout): **Die Kategorie-Chips springen beim Wechsel zwischen Kategorien und Kanälen nicht mehr seitlich.** Runter lässt die Leiste stehen, Hoch bringt den Fokus auf die Kategorie zurück, bei der man weggegangen ist (vorher auf die gewählte, mit einem Sprung).
+- Android, Live-TV (klassisches Layout, TV): **Die Kanalliste scrollt mit gehaltenem D-Pad flüssiger und springt nicht mehr.** Die fokussierte Zeile bewegt den Fokus selbst (statt über den ganzen Screen), die Nachbarzeile ist am Rand des Bildausschnitts schon aufgebaut, bei gehaltener Taste scrollt die Liste ohne Animation, und nach dem Nachladen eines neuen Kanalfensters bleibt der Fokus auf der Zeile, auf der man war (vorher sprang er auf die oberste sichtbare). Nur die fokussierte Zeile ist markiert. Auf einem Emulator mit D-Pad-Eingaben geprüft, auf dem Shield nicht.
+
 ## [Backend 2.6.123] - 2026-12-11
 
 - Backend: **Remote Config: neu angelegter Home-Katalog zeigt Typ und Inhalt sofort.** Eine gerade hinzugefügte Reihe stand auf „Typ unbekannt“ und „Wird geladen…“, bis man die Seite aktualisiert hat, weil die Zeile nach dem Laden der Listen-Infos nicht neu gezeichnet wurde. Das passiert jetzt von selbst (nicht, solange man gerade in einem Feld der neuen Reihen tippt). Außerdem klarer benannt: „Eigene oder umgebaute Franchises“ (Art: „Eigenes Franchise“ oder „App-Franchise, Liste umgebaut“) und „Kleine Anpassungen an App-Collections“ (z. B. einzelne Titel ergänzt, anderes Cover). Keine Migration nötig.

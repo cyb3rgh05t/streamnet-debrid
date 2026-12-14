@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.media3.exoplayer.ExoPlayer
@@ -91,6 +92,10 @@ internal fun LiveTvClassicLayout(
     onRequestNextChannels: () -> Unit,
     contentTopPadding: Dp,
     onChannelMenu: ((EnrichedChannel) -> Unit)? = null,
+    reorderCategoryId: String? = null,
+    reorderChannelId: String? = null,
+    onStartReorderCategory: ((String, String?, String) -> Unit)? = null,
+    onGridFocusChanged: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -216,6 +221,8 @@ internal fun LiveTvClassicLayout(
                     onMoveCategoryUp = onMoveCategoryUp,
                     onMoveCategoryToTop = onMoveCategoryToTop,
                     onMoveCategoryDown = onMoveCategoryDown,
+                    reorderCategoryId = reorderCategoryId,
+                    onStartReorder = onStartReorderCategory,
                     onFocusEnter = onCategoryFocusEnter,
                     onFocusStateChanged = onSidebarFocusChanged,
                     onMoveRight = onMoveCategoryRight,
@@ -244,6 +251,7 @@ internal fun LiveTvClassicLayout(
                     compact = false,
                     gridFocused = gridFocused,
                     backHandlingEnabled = backHandlingEnabled,
+                    reorderChannelId = reorderChannelId,
                     onChannelSelect = onChannelSelect,
                     onProgramSelect = onProgramSelect,
                     onChannelFocused = onChannelFocused,
@@ -257,7 +265,10 @@ internal fun LiveTvClassicLayout(
                     onExitEpg = onExitEpg,
                     onRequestPreviousChannels = onRequestPreviousChannels,
                     onRequestNextChannels = onRequestNextChannels,
-                    modifier = Modifier.weight(1f).fillMaxSize(),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxSize()
+                        .onFocusChanged { onGridFocusChanged(it.hasFocus) },
                 )
             }
         }

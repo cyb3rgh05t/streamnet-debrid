@@ -5,6 +5,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -142,6 +143,8 @@ fun EpgGrid(
     compact: Boolean = false,
     gridFocused: Boolean = false,
     backHandlingEnabled: Boolean = true,
+    // Rearrange mode: this channel keeps the focus while the list reorders under it.
+    reorderChannelId: String? = null,
     onMoveLeftFromChannels: () -> Unit = {},
     onEnterEpg: (EnrichedChannel) -> Unit = {},
     onExitEpg: (EnrichedChannel?) -> Unit = {},
@@ -174,9 +177,34 @@ fun EpgGrid(
     }
     val selectedChannel = selectedChannelId?.let { id -> channelIndexById[id]?.let { index -> channels.getOrNull(index) } }
     val safeTotalChannelCount = totalChannelCount.coerceAtLeast(channels.size)
+    // A single LazyListState handles vertical scrolling for both channels and EPG.
+    val channelListState = rememberLazyListState()
+    // The committed selection lags a held D-pad key, so a sliding window must keep the focus where the user is.
+    // Only D-pad moves set this id: after a slide Compose parks the focus on the first row, and that stray
+    // focus event must not become the anchor.
+    val lastFocusedId = remember { arrayOfNulls<String>(1) }
+    val shiftFocusId = remember { arrayOfNulls<String>(1) }
+    val shiftRequestedAt = remember { longArrayOf(0L) }
+    // Rows above the focused one in the viewport; the slid window is scrolled so the focus stays on that line.
+    val shiftRowsAbove = remember { intArrayOf(0) }
+    fun noteWindowShift() {
+        shiftFocusId[0] = lastFocusedId[0]
+        shiftRequestedAt[0] = android.os.SystemClock.uptimeMillis()
+        val firstVisible = channelListState.layoutInfo.visibleItemsInfo.firstOrNull()?.index ?: 0
+        val focusedRow = lastFocusedId[0]?.let(channelIndexById::get) ?: firstVisible
+        shiftRowsAbove[0] = (focusedRow - firstVisible).coerceAtLeast(0)
+    }
+    val requestPrevious = {
+        noteWindowShift()
+        onRequestPreviousChannels()
+    }
+    val requestNext = {
+        noteWindowShift()
+        onRequestNextChannels()
+    }
     fun requestMoreRowsIfNeeded(rowIdx: Int) {
         if (rowIdx <= ChannelWindowPrefetchThreshold && channelWindowOffset > 0) {
-            onRequestPreviousChannels()
+            requestPrevious()
         }
         val absoluteAfter = channelWindowOffset + rowIdx
         if (
@@ -184,7 +212,7 @@ fun EpgGrid(
             channels.lastIndex - rowIdx <= ChannelWindowPrefetchThreshold &&
             absoluteAfter < safeTotalChannelCount - 1
         ) {
-            onRequestNextChannels()
+            requestNext()
         }
     }
 
@@ -206,19 +234,37 @@ fun EpgGrid(
     // Scroll-dependent visuals read the offset in layout/placement through this provider; reading
     // hScroll.value in composition recomposed every visible row on each scroll step.
     val hScrollPx = remember(hScroll) { { hScroll.value } }
-    // A single LazyListState handles vertical scrolling for both channels and EPG.
-    val channelListState = rememberLazyListState()
     var didPositionInitialSelection by remember(scrollResetKey) { mutableStateOf(false) }
-    var activeChannelFocusId by remember(scrollResetKey) { mutableStateOf(selectedChannelId) }
+    var activeChannelFocusId by remember(scrollResetKey) {
+        mutableStateOf(
+            lastFocusedId[0]?.takeIf { shiftFocusId[0] != null && it in channelIndexById } ?: selectedChannelId
+        )
+    }
     var activeChannelFocusIndex by remember(scrollResetKey) { mutableIntStateOf(0) }
     var pendingChannelFocusId by remember(scrollResetKey) { mutableStateOf<String?>(null) }
     var focusJob by remember { mutableStateOf<Job?>(null) }
+    val refocusAfterShift = remember { booleanArrayOf(false) }
+    val refocusTargetId = remember { arrayOfNulls<String>(1) }
+    val shiftGuardUntil = remember { longArrayOf(0L) }
 
     LaunchedEffect(scrollResetKey, channelWindowIdentity) {
-        if (channels.isEmpty()) return@LaunchedEffect
-        val selectedIndex = selectedChannelId?.let(channelIndexById::get) ?: 0
-        channelListState.scrollToItem(selectedIndex)
-        activeChannelFocusId = selectedChannelId
+        if (channels.isEmpty() || reorderChannelId != null) return@LaunchedEffect
+        // A window that slid because of our own request keeps the row the user is on now, not the lagging selection.
+        val shiftId = lastFocusedId[0]?.takeIf {
+            shiftFocusId[0] != null && it in channelIndexById &&
+                android.os.SystemClock.uptimeMillis() - shiftRequestedAt[0] < 1500L
+        }
+        shiftFocusId[0] = null
+        refocusAfterShift[0] = shiftId != null
+        // Rows are keyed anew after a slide and Compose parks the focus on the first one; the target is set before
+        // the scroll below suspends, and focus events on other rows are redirected for a moment.
+        refocusTargetId[0] = shiftId
+        shiftGuardUntil[0] = if (shiftId != null) android.os.SystemClock.uptimeMillis() + 800L else 0L
+        val anchorId = shiftId ?: selectedChannelId
+        val selectedIndex = anchorId?.let(channelIndexById::get) ?: 0
+        // After a slide the focused row keeps its line in the viewport instead of jumping to the top.
+        channelListState.scrollToItem(if (shiftId != null) (selectedIndex - shiftRowsAbove[0]).coerceAtLeast(0) else selectedIndex)
+        activeChannelFocusId = anchorId
             ?.takeIf { it in channelIndexById }
             ?: channels.firstOrNull()?.id
         activeChannelFocusIndex = selectedIndex.coerceIn(0, channels.lastIndex)
@@ -241,8 +287,13 @@ fun EpgGrid(
         // step past the viewport edge look like the whole list jumping by one row.
         val delta: Float? = when {
             row != null -> {
-                val hiddenAbove = layout.viewportStartOffset - row.offset
-                val hiddenBelow = row.offset + row.size - layout.viewportEndOffset
+                // Keep one row of margin on both sides so the neighbour is already composed: focus can only
+                // move to a composed row, and a row that first has to be scrolled in made every step at the
+                // viewport edge take several frames longer than the steps inside it.
+                val above = if (rowIdx > 0) row.size else 0
+                val below = if (rowIdx < channels.lastIndex) row.size else 0
+                val hiddenAbove = layout.viewportStartOffset - (row.offset - above)
+                val hiddenBelow = (row.offset + row.size + below) - layout.viewportEndOffset
                 when {
                     hiddenAbove > 0 -> -hiddenAbove.toFloat()
                     hiddenBelow > 0 -> hiddenBelow.toFloat()
@@ -261,9 +312,11 @@ fun EpgGrid(
         }
         when {
             delta == null -> channelListState.scrollToItem(rowIdx)
+            // Held key: one instant step per row; an animation per step restarted before it finished and felt slow.
+            delta != 0f && fastRepeat -> channelListState.scrollBy(delta)
             delta != 0f -> channelListState.animateScrollBy(
                 value = delta,
-                animationSpec = tween(durationMillis = if (fastRepeat) 60 else 110, easing = FastOutSlowInEasing),
+                animationSpec = tween(durationMillis = 80, easing = FastOutSlowInEasing),
             )
         }
     }
@@ -307,6 +360,7 @@ fun EpgGrid(
         val channel = channels.getOrNull(rowIdx) ?: return true
         requestMoreRowsIfNeeded(rowIdx)
         activeChannelFocusId = channel.id
+        lastFocusedId[0] = channel.id
         activeChannelFocusIndex = rowIdx
         pendingChannelFocusId = channel.id
         onChannelFocused(channel)
@@ -338,15 +392,32 @@ fun EpgGrid(
         val targetIdx = anchorIdx + delta
         return when {
             targetIdx < 0 -> {
-                onRequestPreviousChannels()
+                requestPrevious()
                 true
             }
             targetIdx >= channels.size -> {
-                onRequestNextChannels()
+                requestNext()
                 true
             }
             else -> keepChannelFocus(targetIdx)
         }
+    }
+
+    // After a window slide the rows are keyed anew and the focus is gone; put it back on the row it was on.
+    LaunchedEffect(scrollResetKey, channelWindowIdentity) {
+        if (!refocusAfterShift[0]) return@LaunchedEffect
+        refocusAfterShift[0] = false
+        val target = refocusTargetId[0]?.let(channelIndexById::get)
+        if (target == null || !gridFocused || focusMode != EpgGridFocusMode.ChannelList) {
+            pendingChannelFocusId = null
+            return@LaunchedEffect
+        }
+        keepChannelFocus(target)
+    }
+
+    val reorderIndex = reorderChannelId?.let { channelIndexById[it] }
+    LaunchedEffect(reorderChannelId, reorderIndex) {
+        if (reorderIndex != null) keepChannelFocus(reorderIndex)
     }
 
     // Scroll the grid to the active channel whenever the selection changes
@@ -436,14 +507,14 @@ fun EpgGrid(
             .distinctUntilChanged()
             .collect { (first, last) ->
                 if (first <= ChannelWindowPrefetchThreshold && channelWindowOffset > 0) {
-                    onRequestPreviousChannels()
+                    requestPrevious()
                 }
                 if (
                     channels.isNotEmpty() &&
                     channels.lastIndex - last <= ChannelWindowPrefetchThreshold &&
                     channelWindowOffset + last < safeTotalChannelCount - 1
                 ) {
-                    onRequestNextChannels()
+                    requestNext()
                 }
             }
     }
@@ -595,7 +666,9 @@ fun EpgGrid(
                             // 1. Channel item (fixed width, doesn't scroll horizontally)
                             ChannelRow(
                                 channel = ch,
-                                isActive = ch.id == selectedChannelId || (gridFocused && locallyFocused),
+                                // While the list has the focus only the focused row is highlighted; the selection
+                                // lags a held key and would leave a second highlighted row behind.
+                                isActive = if (gridFocused && focusMode == EpgGridFocusMode.ChannelList) locallyFocused else ch.id == selectedChannelId,
                                 isPlaying = ch.id == playingChannelId,
                                 clockTickMillis = clockTickMillis,
                                 nowNext = nowNext[ch.id],
@@ -603,6 +676,15 @@ fun EpgGrid(
                                 stripe = idx % 2 == 1,
                                 onClick = { onChannelSelect(ch, null) },
                                 onFocused = {
+                                    val guardId = refocusTargetId[0]
+                                    if (guardId != null) {
+                                        if (ch.id == guardId || android.os.SystemClock.uptimeMillis() >= shiftGuardUntil[0]) {
+                                            refocusTargetId[0] = null
+                                        } else {
+                                            channelIndexById[guardId]?.let { keepChannelFocus(it) }
+                                            return@ChannelRow
+                                        }
+                                    }
                                     val pendingId = pendingChannelFocusId
                                     if (pendingId != null && pendingId != ch.id) {
                                         return@ChannelRow
