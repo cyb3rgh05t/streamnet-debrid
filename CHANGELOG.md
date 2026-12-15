@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [2.6.059] - 2026-12-15
+
+- Android, Live-TV (Netflix, TV): **Kategorie-Pillen scrollen mit dem D-Pad ruhig und erreichen alle Pillen.** Die Zeile scrollt nur noch, wenn die fokussierte Pille den Rand verlassen würde, und dann nur um das fehlende Stück (vorher sprang sie bei Links/Rechts zum Anfang). Pillen rechts außerhalb des Bildes werden vor dem Fokuswechsel eingescrollt und sind damit erreichbar; die Ränder werden korrekt berechnet.
+
 ## [Backend 2.6.124] - 2026-12-14
 
 - Backend, Admin-Panel: **Das Dashboard lässt sich auch auf Touch-Geräten per Drag & Drop umsortieren.** Auf Touch beginnt das Ziehen nur am Griff (⋮⋮) der Karte oder Box; der Rest scrollt wie gewohnt. Der Griff hat `touch-action: none`, ist auf Geräten mit grobem Zeiger größer und lässt keine Textauswahl zu. Mit der Maus ändert sich nichts. Keine Migration nötig, im Browser mit Strg+F5 neu laden.

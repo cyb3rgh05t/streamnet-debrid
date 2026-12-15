@@ -51,11 +51,14 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -69,7 +72,9 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -95,6 +100,7 @@ import com.arflix.tv.ui.components.SkeletonBox
 import com.arflix.tv.ui.focus.arvioManualBringIntoViewBoundary
 import com.arflix.tv.ui.screens.home.animateHomeScrollDelta
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 import kotlin.math.abs
@@ -826,14 +832,6 @@ private fun NetflixCategoryChipRow(
     val selectedCategoryIndex = remember(items, selectedId) {
         items.indexOfFirst { it.id == selectedId }
     }
-    // Nur Chips ab dem ersten Slot zählen als sichtbar; der im Rand herauslugende Nachbar nicht.
-    fun chipInView(target: Int): Boolean {
-        val info = listState.layoutInfo
-        return info.visibleItemsInfo.any {
-            it.index == target && it.offset >= info.beforeContentPadding - 1 &&
-                it.offset + it.size <= info.viewportEndOffset
-        }
-    }
     // Index des fokussierten Chips (0 = Suche); beim Verlassen der Leiste wieder offen.
     var focusedChipIndex by remember { mutableIntStateOf(-1) }
     // Set while focus is handed to the active chip from outside; a chip already in view must not slide then.
@@ -852,23 +850,67 @@ private fun NetflixCategoryChipRow(
             delay(50L)
         }
     }
-    // Fokussierten Chip in den ersten Slot schieben, damit links und rechts sichtbar weitergeht.
+    // The row only scrolls when the focused chip would leave the screen, and then by the missing part.
+    // Sliding every focused chip into the first slot made the first step to the right and the second step to
+    // the left shift the whole row by several chips.
+    // Full width of the row; the layout info's viewport size leaves out the (very wide) end padding.
+    var rowWidthPx by remember { mutableIntStateOf(0) }
+    val focusManager = LocalFocusManager.current
+    val chipScope = rememberCoroutineScope()
+    // Item offsets are relative to the padded content start, not to the row's edge.
+    val edgeMarginPx = with(LocalDensity.current) { ChannelRailStartPadding.roundToPx() }
+    var stepping by remember { mutableStateOf(false) }
+    // Focus search cannot reach a chip that is not composed yet: scroll it in first, then move focus.
+    val stepChip: (Int) -> Boolean = step@{ dir ->
+        val current = focusedChipIndex
+        val target = current + dir
+        if (current < 0 || target < 0 || target > items.size) return@step false
+        if (stepping) return@step true
+        val info = listState.layoutInfo
+        if (info.visibleItemsInfo.any { it.index == target }) return@step false
+        val currentItem = info.visibleItemsInfo.firstOrNull { it.index == current }
+        val step = ((currentItem?.size ?: 200) + info.mainAxisItemSpacing).toFloat()
+        stepping = true
+        chipScope.launch {
+            try {
+                listState.animateHomeScrollDelta(deltaPx = if (dir > 0) step else -step, durationMillis = 120)
+                withFrameNanos { }
+                focusManager.moveFocus(if (dir > 0) FocusDirection.Right else FocusDirection.Left)
+            } finally {
+                stepping = false
+            }
+        }
+        true
+    }
     LaunchedEffect(focusedChipIndex) {
         val target = focusedChipIndex
         if (target < 0) return@LaunchedEffect
-        val entry = entryFocusPending
         entryFocusPending = false
-        if (entry && chipInView(target)) return@LaunchedEffect
-        val info = listState.layoutInfo
-        val item = info.visibleItemsInfo.firstOrNull { it.index == target }
-        if (item == null) {
-            runCatching { listState.scrollToItem(target) }
-            return@LaunchedEffect
+        if (rowWidthPx <= 0) return@LaunchedEffect
+        repeat(3) {
+            val info = listState.layoutInfo
+            val visible = info.visibleItemsInfo
+            val item = visible.firstOrNull { it.index == target }
+            val minEdge = 0
+            val maxEdge = rowWidthPx - 2 * edgeMarginPx
+            val delta = when {
+                item != null && item.offset < minEdge -> (item.offset - minEdge).toFloat()
+                item != null && item.offset + item.size > maxEdge -> (item.offset + item.size - maxEdge).toFloat()
+                item != null -> 0f
+                visible.isEmpty() -> {
+                    runCatching { listState.scrollToItem(target) }
+                    return@LaunchedEffect
+                }
+                // Focus can reach a chip that is not laid out yet: step by the neighbour's width, or snap back.
+                target > visible.last().index -> (visible.last().size + info.mainAxisItemSpacing).toFloat()
+                else -> {
+                    runCatching { listState.scrollToItem(target) }
+                    return@LaunchedEffect
+                }
+            }
+            if (delta == 0f) return@LaunchedEffect
+            listState.animateHomeScrollDelta(deltaPx = delta, durationMillis = 150)
         }
-        listState.animateHomeScrollDelta(
-            deltaPx = (item.offset - info.beforeContentPadding).toFloat(),
-            durationMillis = 150,
-        )
     }
     // The active chip always sits in the first slot when the layout appears (home, fullscreen
     // return, settings) or the selection changes. While the user browses the row (a chip has
@@ -888,7 +930,7 @@ private fun NetflixCategoryChipRow(
                 runCatching { listState.scrollToItem(target) }
             } else {
                 listState.animateHomeScrollDelta(
-                    deltaPx = (item.offset - listState.layoutInfo.beforeContentPadding).toFloat(),
+                    deltaPx = item.offset.toFloat(),
                     durationMillis = 150,
                 )
             }
@@ -970,7 +1012,7 @@ private fun NetflixCategoryChipRow(
                 runCatching { listState.animateScrollToItem(target) }
             } else {
                 listState.animateHomeScrollDelta(
-                    deltaPx = (item.offset - listState.layoutInfo.beforeContentPadding).toFloat(),
+                    deltaPx = item.offset.toFloat(),
                     durationMillis = 150,
                 )
             }
@@ -981,6 +1023,7 @@ private fun NetflixCategoryChipRow(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
+                .onSizeChanged { rowWidthPx = it.width }
                 .onFocusChanged {
                     rowFocused = it.hasFocus
                     if (!it.hasFocus) focusedChipIndex = -1
@@ -1000,6 +1043,7 @@ private fun NetflixCategoryChipRow(
                     onFocused = { focusedChipIndex = 0; lastChipId = SearchChipId; onFocused() }, onClick = onOpenSearch,
                     onKeyMoveUp = { leavingDownward = false; onMoveUp() },
                     onKeyMoveDown = { leavingDownward = true; onMoveDown() },
+                    onKeyMoveSide = stepChip,
                     focusRequester = if (selectedCategoryIndex < 0) focusRequester else null,
                     extraFocusRequester = if (lastChipId == SearchChipId) returnChipRequester else null,
                     iconContent = {
@@ -1024,6 +1068,7 @@ private fun NetflixCategoryChipRow(
                     onLongClick = if (item.groupName != null) ({ menuItem = item }) else null,
                     onKeyMoveUp = { leavingDownward = false; onMoveUp() },
                     onKeyMoveDown = { leavingDownward = true; onMoveDown() },
+                    onKeyMoveSide = stepChip,
                     focusRequester = if (item.id == selectedId) focusRequester else null,
                     extraFocusRequester = when (item.id) {
                         reorderCategoryId -> reorderChipRequester
@@ -1057,6 +1102,7 @@ private fun NetflixChip(
     label: String, count: Int?, isSelected: Boolean,
     onFocused: () -> Unit, onClick: () -> Unit,
     onKeyMoveUp: () -> Unit, onKeyMoveDown: () -> Unit,
+    onKeyMoveSide: (Int) -> Boolean,
     focusRequester: FocusRequester?,
     iconContent: (@Composable () -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
@@ -1109,6 +1155,8 @@ private fun NetflixChip(
                 when (ev.key) {
                     Key.DirectionUp -> { onKeyMoveUp(); true }
                     Key.DirectionDown -> { onKeyMoveDown(); true }
+                    Key.DirectionRight -> onKeyMoveSide(1)
+                    Key.DirectionLeft -> onKeyMoveSide(-1)
                     Key.DirectionCenter, Key.Enter -> { onClick(); true }
                     else -> false
                 }
