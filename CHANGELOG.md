@@ -20,6 +20,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 - Android, Live-TV (Netflix-Layout): **Die Kategorie-Chips springen beim Wechsel zwischen Kategorien und Kanälen nicht mehr seitlich.** Runter lässt die Leiste stehen, Hoch bringt den Fokus auf die Kategorie zurück, bei der man weggegangen ist (vorher auf die gewählte, mit einem Sprung).
 - Android, Live-TV (klassisches Layout, TV): **Die Kanalliste scrollt mit gehaltenem D-Pad flüssiger und springt nicht mehr.** Die fokussierte Zeile bewegt den Fokus selbst (statt über den ganzen Screen), die Nachbarzeile ist am Rand des Bildausschnitts schon aufgebaut, bei gehaltener Taste scrollt die Liste ohne Animation, und nach dem Nachladen eines neuen Kanalfensters bleibt der Fokus auf der Zeile, auf der man war (vorher sprang er auf die oberste sichtbare). Nur die fokussierte Zeile ist markiert. Auf einem Emulator mit D-Pad-Eingaben geprüft, auf dem Shield nicht.
 
+## [Backend 2.6.124] - 2026-12-15
+
+- Backend: **Zahnrad-Icon für „Einstellungen“.** Der Eintrag in der Sidebar hat jetzt dasselbe Zahnrad wie die Überschrift der Einstellungen-Seite. Keine Migration nötig.
+
 ## [Backend 2.6.123] - 2026-12-11
 
 - Backend: **Remote Config: neu angelegter Home-Katalog zeigt Typ und Inhalt sofort.** Eine gerade hinzugefügte Reihe stand auf „Typ unbekannt“ und „Wird geladen…“, bis man die Seite aktualisiert hat, weil die Zeile nach dem Laden der Listen-Infos nicht neu gezeichnet wurde. Das passiert jetzt von selbst (nicht, solange man gerade in einem Feld der neuen Reihen tippt). Außerdem klarer benannt: „Eigene oder umgebaute Franchises“ (Art: „Eigenes Franchise“ oder „App-Franchise, Liste umgebaut“) und „Kleine Anpassungen an App-Collections“ (z. B. einzelne Titel ergänzt, anderes Cover). Keine Migration nötig.
