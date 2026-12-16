@@ -1003,6 +1003,9 @@ const syncSectionLabels = {
 };
 
 function syncSectionLabel(name) {
+  // "iptvByProfile.tvSession": a field inside a per-profile section.
+  const [section, field] = name.split(".");
+  if (field !== undefined) return `${syncSectionLabel(section)}: ${field === "*" ? "Profil neu/entfernt" : field}`;
   return syncSectionLabels[name] ?? name.replace(/ByProfile$/, "");
 }
 

@@ -141,7 +141,7 @@ export async function readSyncHealth(pool) {
       liveTvPushLoop: hasLiveTvPushLoop(accountDevices),
       changedSections: changed.rows
         .filter((item) => item.account_id === row.account_id)
-        .slice(0, 4)
+        .slice(0, 6)
         .map((item) => ({ name: item.key, pushes: number(item.pushes) })),
       level: classifyPushRate(peakPerHour),
     };

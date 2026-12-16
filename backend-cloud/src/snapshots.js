@@ -61,12 +61,37 @@ export function payloadUpdatedAtMillis(payload) {
  * Whether two snapshots hold the same data. Only the top-level `updatedAt` is ignored: every device stamps
  * it with the push time, so it differs even when nothing else changed. Key order does not matter.
  */
-/** Names of the top-level sections whose value differs between two payloads (the timestamp `updatedAt` is ignored). */
-export function changedTopLevelKeys(before, after, limit = 8) {
+// Sections keyed by profile: when one differs, the field inside the profile entry is named too ("iptvByProfile.tvSession"),
+// so a push loop between two devices shows which setting they keep overwriting. Only names are kept, never values.
+const detailedSections = ["iptvByProfile", "profileSettingsById"];
+
+/**
+ * Names of the top-level sections whose value differs between two payloads (the timestamp `updatedAt` is ignored),
+ * followed by the changed fields of the per-profile sections in [detailedSections].
+ */
+export function changedTopLevelKeys(before, after, limit = 16) {
   if (!isPlainObject(before) || !isPlainObject(after)) return [];
   const names = new Set([...Object.keys(before), ...Object.keys(after)]);
   names.delete("updatedAt");
-  return [...names].filter((name) => !isDeepStrictEqual(before[name], after[name])).sort().slice(0, limit);
+  const changed = [...names].filter((name) => !isDeepStrictEqual(before[name], after[name])).sort();
+  const details = [];
+  for (const section of detailedSections) {
+    if (!changed.includes(section) || !isPlainObject(before[section]) || !isPlainObject(after[section])) continue;
+    const fields = new Set();
+    for (const profileId of new Set([...Object.keys(before[section]), ...Object.keys(after[section])])) {
+      const left = before[section][profileId];
+      const right = after[section][profileId];
+      if (!isPlainObject(left) || !isPlainObject(right)) {
+        fields.add("*");
+        continue;
+      }
+      for (const field of new Set([...Object.keys(left), ...Object.keys(right)])) {
+        if (!isDeepStrictEqual(left[field], right[field])) fields.add(field);
+      }
+    }
+    for (const field of [...fields].sort()) details.push(`${section}.${field}`);
+  }
+  return [...changed, ...details].slice(0, limit);
 }
 
 export function payloadsEquivalent(left, right) {

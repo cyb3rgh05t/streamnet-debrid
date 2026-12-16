@@ -285,6 +285,15 @@ test("finished titles do not use up the 50 slots and push valid older entries ou
   assert.deepEqual(merged.localContinueWatchingByProfile.ivory.map((item) => item.id).sort(), valid.map((item) => item.id).sort());
 });
 
+test("changedTopLevelKeys also names the changed fields inside per-profile sections, never their values", () => {
+  const before = { updatedAt: 1, iptvByProfile: { a: { tvSession: { x: 1 }, sortOrder: "p" }, b: { tvSession: { x: 1 } } } };
+  const after = { updatedAt: 2, iptvByProfile: { a: { tvSession: { x: 2 }, sortOrder: "p" }, b: { tvSession: { x: 2 } } } };
+  assert.deepEqual(changedTopLevelKeys(before, after), ["iptvByProfile", "iptvByProfile.tvSession"]);
+  // Key order inside a field does not count as a change.
+  assert.deepEqual(changedTopLevelKeys({ iptvByProfile: { a: { s: { x: 1, y: 2 } } } }, { iptvByProfile: { a: { s: { y: 2, x: 1 } } } }), []);
+  assert.deepEqual(changedTopLevelKeys({ iptvByProfile: { a: {} } }, { iptvByProfile: { a: {}, b: { s: 1 } } }), ["iptvByProfile", "iptvByProfile.*"]);
+});
+
 test("changedTopLevelKeys names the sections that differ and ignores the update time", () => {
   assert.deepEqual(
     changedTopLevelKeys({ updatedAt: 1, a: 1, b: { x: 1 }, c: [1] }, { updatedAt: 2, a: 1, b: { x: 2 }, c: [1], d: 0 }),
@@ -292,5 +301,5 @@ test("changedTopLevelKeys names the sections that differ and ignores the update 
   );
   assert.deepEqual(changedTopLevelKeys({ updatedAt: 1, a: 1 }, { updatedAt: 9, a: 1 }), []);
   assert.deepEqual(changedTopLevelKeys(null, { a: 1 }), []);
-  assert.equal(changedTopLevelKeys({}, Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`k${i}`, i]))).length, 8);
+  assert.equal(changedTopLevelKeys({}, Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`k${i}`, i]))).length, 16);
 });
