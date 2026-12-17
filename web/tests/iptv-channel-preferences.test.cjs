@@ -47,3 +47,16 @@ test("moving a channel re-ranks the channels up to its position at the front", a
   assert.deepEqual(reorderChannelOrder(["x"], visible, "pl:a", "up"), ["x"]);
   assert.deepEqual(reorderChannelOrder(["x"], visible, "missing", "top"), ["x"]);
 });
+
+test("a channel change alone is held back for five minutes, any other change goes out at once", async () => {
+  const { onlyTvSessionChanged, tvSessionUploadDelayMs, TV_SESSION_UPLOAD_MIN_INTERVAL_MS, recordTvPlayback } = await load();
+  const baseline = { defaultPlayer: "browser", iptvTvSession: { lastChannelId: "pl:a", lastGroupName: "G", lastFocusedZone: "GUIDE", lastOpenedAt: 1, recentChannelIds: ["pl:a"] } };
+  const zapped = { ...baseline, iptvTvSession: recordTvPlayback(baseline.iptvTvSession, channel("b", "pl:b"), 5) };
+  assert.equal(onlyTvSessionChanged(zapped, baseline), true);
+  assert.equal(onlyTvSessionChanged(baseline, baseline), false);
+  assert.equal(onlyTvSessionChanged({ ...zapped, defaultPlayer: "vlc" }, baseline), false);
+  const now = 1_000_000;
+  assert.equal(tvSessionUploadDelayMs(now, 0, 1200), 1200);
+  assert.equal(tvSessionUploadDelayMs(now, now - 60_000, 1200), TV_SESSION_UPLOAD_MIN_INTERVAL_MS - 60_000);
+  assert.equal(tvSessionUploadDelayMs(now, now, 1200), TV_SESSION_UPLOAD_MIN_INTERVAL_MS);
+});

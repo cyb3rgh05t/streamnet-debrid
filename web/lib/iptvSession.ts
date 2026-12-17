@@ -1,4 +1,4 @@
-import type { IptvChannel, IptvSnapshot, IptvTvSession } from "./types";
+import type { AppSettings, IptvChannel, IptvSnapshot, IptvTvSession } from "./types";
 
 export function isCurrentIptvSnapshot(snapshot: IptvSnapshot, scopeKey: string, signature: string) {
   return snapshot.scopeKey === scopeKey && snapshot.signature === signature;
@@ -105,4 +105,22 @@ export function mergeTvSessions(remote: unknown, local: unknown): IptvTvSession 
   // Preserve plays made on another device while this browser was offline.
   return { ...newer, recentChannelIds: [...older.recentChannelIds.filter(id => !newer.recentChannelIds.includes(id)),
     ...newer.recentChannelIds].slice(-40) };
+}
+
+// Every channel change rewrites the Live TV session, and every settings change is a full cloud upload that wakes the
+// account's other devices: zapping through the guide pushed about every 9 s. Like the Android app, a change that
+// only touches the session is uploaded at most once per this interval (leaving the page uploads it at once).
+export const TV_SESSION_UPLOAD_MIN_INTERVAL_MS = 5 * 60_000;
+
+/** Whether the live session is the only thing that differs from what the cloud has acknowledged. */
+export function onlyTvSessionChanged(settings: AppSettings, baseline: AppSettings): boolean {
+  const { iptvTvSession: current, ...currentRest } = settings;
+  const { iptvTvSession: acknowledged, ...baselineRest } = baseline;
+  return JSON.stringify(currentRest) === JSON.stringify(baselineRest)
+    && JSON.stringify(normalizeTvSession(current)) !== JSON.stringify(normalizeTvSession(acknowledged));
+}
+
+/** How long to hold back an upload: the usual short debounce, or until the interval since the last upload is over. */
+export function tvSessionUploadDelayMs(nowMs: number, lastUploadAtMs: number, debounceMs: number): number {
+  return Math.max(debounceMs, lastUploadAtMs + TV_SESSION_UPLOAD_MIN_INTERVAL_MS - nowMs);
 }

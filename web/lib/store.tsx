@@ -87,7 +87,12 @@ import {
   loadPlaylists,
   savePlaylists,
 } from "./iptv";
-import { isCurrentIptvSnapshot, recordTvPlayback } from "./iptvSession";
+import {
+  isCurrentIptvSnapshot,
+  onlyTvSessionChanged,
+  recordTvPlayback,
+  tvSessionUploadDelayMs,
+} from "./iptvSession";
 import {
   dedupeMedia,
   historyToItem,
@@ -1057,6 +1062,7 @@ export function AppProvider({
   // effect can skip pushing settings that just CAME from the cloud (an echo
   // write every app boot = a wasted account-sync-push per user per session).
   const lastSyncedSettingsRef = useRef<string | null>(null);
+  const lastSettingsUploadAtRef = useRef(0);
   const sourceGeneration = useRef(0);
   // Saved position of the episode picked in the details list, so playing it continues there.
   const episodeResumeRef = useRef<{
@@ -2533,6 +2539,55 @@ export function AppProvider({
     if (!baseline) return;
     const accountId = authClient.session?.userId;
     const submitted = { settings, activeProfileId };
+    const flush = () => {
+      void flushSettingsOutbox(authClient)
+        .then(() => {
+          if (
+            authClient.session?.userId !== accountId ||
+            activeProfileIdRef.current !== activeProfileId
+          )
+            return;
+          lastSettingsUploadAtRef.current = Date.now();
+          markSyncTimestamp("pushAt");
+          lastSyncedSettingsRef.current = JSON.stringify(submitted);
+          setSettingsSyncState(
+            hasPendingSettings(authClient) ? "pending" : "saved",
+          );
+        })
+        .catch(() => setSettingsSyncState("error"));
+    };
+    const delay = onlyTvSessionChanged(settings, baseline)
+      ? tvSessionUploadDelayMs(Date.now(), lastSettingsUploadAtRef.current, 1200)
+      : 1200;
+    if (delay > 1200) {
+      // Only the Live TV session changed (channel zapping): hold the upload back, nothing is queued or shown
+      // as pending until then. Hiding the page uploads it right away.
+      const upload = () => {
+        setSettingsSyncState("pending");
+        try {
+          queueSettings(authClient, activeProfileId, settings, baseline);
+        } catch (error) {
+          setSettingsSyncState("error");
+          setToast(
+            error instanceof Error ? error.message : "Could not save settings",
+          );
+          return;
+        }
+        flush();
+      };
+      const handle = setTimeout(upload, delay);
+      const onVisibility = () => {
+        if (document.visibilityState !== "hidden") return;
+        clearTimeout(handle);
+        document.removeEventListener("visibilitychange", onVisibility);
+        upload();
+      };
+      document.addEventListener("visibilitychange", onVisibility);
+      return () => {
+        clearTimeout(handle);
+        document.removeEventListener("visibilitychange", onVisibility);
+      };
+    }
     setSettingsSyncState("pending");
     try {
       queueSettings(authClient, activeProfileId, settings, baseline);
@@ -2543,22 +2598,7 @@ export function AppProvider({
       );
       return;
     }
-    const handle = setTimeout(() => {
-      void flushSettingsOutbox(authClient)
-        .then(() => {
-          if (
-            authClient.session?.userId !== accountId ||
-            activeProfileIdRef.current !== activeProfileId
-          )
-            return;
-          markSyncTimestamp("pushAt");
-          lastSyncedSettingsRef.current = JSON.stringify(submitted);
-          setSettingsSyncState(
-            hasPendingSettings(authClient) ? "pending" : "saved",
-          );
-        })
-        .catch(() => setSettingsSyncState("error"));
-    }, 1200);
+    const handle = setTimeout(flush, 1200);
     return () => clearTimeout(handle);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
