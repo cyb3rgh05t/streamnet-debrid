@@ -20,6 +20,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 - Android, Live-TV (Netflix-Layout): **Die Kategorie-Chips springen beim Wechsel zwischen Kategorien und Kanälen nicht mehr seitlich.** Runter lässt die Leiste stehen, Hoch bringt den Fokus auf die Kategorie zurück, bei der man weggegangen ist (vorher auf die gewählte, mit einem Sprung).
 - Android, Live-TV (klassisches Layout, TV): **Die Kanalliste scrollt mit gehaltenem D-Pad flüssiger und springt nicht mehr.** Die fokussierte Zeile bewegt den Fokus selbst (statt über den ganzen Screen), die Nachbarzeile ist am Rand des Bildausschnitts schon aufgebaut, bei gehaltener Taste scrollt die Liste ohne Animation, und nach dem Nachladen eines neuen Kanalfensters bleibt der Fokus auf der Zeile, auf der man war (vorher sprang er auf die oberste sichtbare). Nur die fokussierte Zeile ist markiert. Auf einem Emulator mit D-Pad-Eingaben geprüft, auf dem Shield nicht.
 
+## [Backend 2.6.126] - 2026-12-17
+
+- Backend: **Sync-Tabelle übersichtlicher (Dashboard und Sync Stats).** Die „Geändert“-Chips haben jetzt eine eigene Spalte neben den Geräten, statt unter den Geräte-Chips zu stehen. Die Zahlen stehen rechtsbündig unter ihren Überschriften mit gleich breiten Ziffern, Nullen sind gedämpft, und auffällige Werte (hohe Spitze pro Stunde, Konflikte) sind farbig. Keine Migration nötig.
+
 ## [Backend 2.6.125] - 2026-12-16
 
 - Backend: **Sync Stats nennt das geänderte Feld.** Bei „Geändert“ stand bisher nur der Abschnitt (z. B. „IPTV“). Jetzt steht für IPTV-Einstellungen und Profil-Einstellungen auch das Feld dabei, z. B. „IPTV: tvSession“ (nur der Name, nie der Inhalt). So zeigt sich bei zwei Geräten, die sich gegenseitig überschreiben, welche Einstellung sie hin- und herschieben. Pro Account werden jetzt bis zu sechs Einträge gezeigt. Gilt für neue Pushes, ältere Einträge bleiben wie sie waren. Keine Migration nötig.

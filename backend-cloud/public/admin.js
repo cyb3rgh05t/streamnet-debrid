@@ -1125,12 +1125,6 @@ async function renderSyncHealth(ids, onlyConspicuous) {
       chip.title = `${section.pushes} Pushes der letzten 24 Stunden haben den Abschnitt „${section.name}“ des Snapshots verändert. Steht derselbe Abschnitt bei sehr vielen Pushes, überschreiben sich zwei Geräte gegenseitig.`;
       sections.append(chip);
     }
-    if (sections.hasChildNodes()) {
-      const caption = document.createElement("span");
-      caption.className = "sync-sections-caption";
-      caption.textContent = "Geändert";
-      sections.prepend(caption);
-    }
     if (account.withoutDevice) {
       const chip = document.createElement("span");
       chip.className = "sync-device is-anonymous";
@@ -1141,16 +1135,21 @@ async function renderSyncHealth(ids, onlyConspicuous) {
     if (!devices.hasChildNodes()) devices.textContent = "—";
     const devicesCell = document.createElement("td");
     devicesCell.append(devices);
-    if (sections.hasChildNodes()) devicesCell.append(sections);
+    const sectionsCell = document.createElement("td");
+    if (sections.hasChildNodes()) sectionsCell.append(sections);
+    else sectionsCell.textContent = "—";
+    // Numbers are right-aligned; a zero is dimmed and the figures that matter get a colour.
+    const figure = (value, text, tone = "") => textCell(text, `num${value ? "" : " is-zero"}${tone ? ` ${tone}` : ""}`);
     row.append(
       textCell(account.email || account.accountId, "account-primary"),
       level,
-      textCell(account.pushes.toLocaleString("de-DE")),
-      textCell(account.peakPerHour.toLocaleString("de-DE")),
-      textCell(account.unchanged.toLocaleString("de-DE")),
-      textCell(account.conflicts.toLocaleString("de-DE")),
-      textCell(formatBytes(account.bytes)),
+      figure(account.pushes, account.pushes.toLocaleString("de-DE")),
+      figure(account.peakPerHour, account.peakPerHour.toLocaleString("de-DE"), account.level !== "ok" ? "is-hot" : ""),
+      figure(account.unchanged, account.unchanged.toLocaleString("de-DE")),
+      figure(account.conflicts, account.conflicts.toLocaleString("de-DE"), account.conflicts ? "is-hot" : ""),
+      figure(account.bytes, formatBytes(account.bytes)),
       devicesCell,
+      sectionsCell,
     );
     return makeAccountRow(row, account.accountId);
   });

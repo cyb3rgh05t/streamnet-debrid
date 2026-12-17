@@ -873,9 +873,34 @@ button.metric {
   padding-left: 10px;
   padding-right: 10px;
 }
-.sync-health-panel td:nth-child(8) {
-  min-width: 300px;
+.sync-health-panel td:nth-child(8),
+.sync-health-panel td:nth-child(9) {
   white-space: normal;
+  vertical-align: middle;
+}
+.sync-health-panel td:nth-child(8) {
+  min-width: 230px;
+}
+.sync-health-panel td:nth-child(9) {
+  min-width: 240px;
+}
+/* Figures: right-aligned under their headings, aligned digits, zeros dimmed, the ones to watch in colour. */
+.sync-health-panel th:nth-child(n + 3):nth-child(-n + 7),
+.sync-health-panel td.num {
+  text-align: right;
+}
+.sync-health-panel td.num {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.sync-health-panel td.num.is-zero {
+  color: var(--muted);
+  font-weight: 400;
+  opacity: 0.6;
+}
+.sync-health-panel td.num.is-hot {
+  color: var(--warn);
 }
 .sync-devices {
   display: flex;
@@ -908,15 +933,6 @@ button.metric {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  margin-top: 8px;
-}
-.sync-sections-caption {
-  margin-right: 2px;
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 .sync-section {
   display: inline-flex;
