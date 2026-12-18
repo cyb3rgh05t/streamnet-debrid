@@ -11,8 +11,12 @@ import urllib.request
 from pathlib import Path
 
 MAX_BODY_LENGTH = 3_200
+MAX_SOURCE_LINE_LENGTH = 1_500
 SECTION_HEADING = re.compile(r"^## \[([^]]+)](?:\s+-.*)?$")
-INLINE_CODE = re.compile(r"`([^`]+)`")
+# Code spans first so ** or [..](..) inside backticks stay literal.
+INLINE_TOKEN = re.compile(
+    r"`([^`]+)`|\*\*(.+?)\*\*|\[([^\]]+)\]\((https?://[^)\s]+)\)"
+)
 
 
 def required_environment(name: str) -> str:
@@ -81,15 +85,31 @@ def read_changelog_section(path: Path, version: str) -> str:
     return text
 
 
-def render_inline_markdown(text: str) -> str:
-    """Escape HTML and turn markdown `code` spans into Telegram <code> tags."""
+def render_inline_markdown(text: str, bold: bool = False) -> str:
+    """Escape HTML and turn markdown `code`, **bold** and [links](url) into Telegram HTML.
+
+    Telegram does not allow <code> inside <b>, so bold is closed around code spans.
+    """
+
+    def wrap(segment: str) -> str:
+        return f"<b>{segment}</b>" if bold and segment else segment
+
     parts: list[str] = []
     last_end = 0
-    for match in INLINE_CODE.finditer(text):
-        parts.append(html.escape(text[last_end : match.start()]))
-        parts.append(f"<code>{html.escape(match.group(1))}</code>")
+    for match in INLINE_TOKEN.finditer(text):
+        parts.append(wrap(html.escape(text[last_end : match.start()])))
+        code, bold_text, link_text, link_url = match.groups()
+        if code is not None:
+            parts.append(f"<code>{html.escape(code)}</code>")
+        elif bold_text is not None:
+            parts.append(render_inline_markdown(bold_text, bold=True))
+        else:
+            parts.append(
+                f'<a href="{html.escape(link_url, quote=True)}">'
+                f"{render_inline_markdown(link_text, bold)}</a>"
+            )
         last_end = match.end()
-    parts.append(html.escape(text[last_end:]))
+    parts.append(wrap(html.escape(text[last_end:])))
     return "".join(parts)
 
 
@@ -100,7 +120,7 @@ def format_changelog_line(line: str) -> str:
 
     heading = re.match(r"^#{1,6}\s+(.+)$", stripped)
     if heading:
-        return f"<b>{render_inline_markdown(heading.group(1))}</b>"
+        return render_inline_markdown(heading.group(1), bold=True)
 
     bullet = re.match(r"^[-*]\s+(.+)$", stripped)
     if bullet:
@@ -109,15 +129,31 @@ def format_changelog_line(line: str) -> str:
     return render_inline_markdown(stripped)
 
 
+def split_long_line(line: str) -> list[str]:
+    """Split an overlong line at sentence ends, never inside a **bold** or `code` span."""
+    if len(line) <= MAX_SOURCE_LINE_LENGTH:
+        return [line]
+
+    pieces: list[str] = []
+    current = ""
+    for sentence in re.split(r"(?<=[.!?])\s+", line):
+        candidate = f"{current} {sentence}".strip() if current else sentence
+        balanced = current.count("**") % 2 == 0 and current.count("`") % 2 == 0
+        if current and balanced and len(candidate) > MAX_SOURCE_LINE_LENGTH:
+            pieces.append(current)
+            current = sentence
+        else:
+            current = candidate
+    if current:
+        pieces.append(current)
+    return pieces
+
+
 def split_changelog(changelog: str) -> list[str]:
     blocks: list[str] = []
     for source_line in changelog.splitlines():
-        if len(source_line) <= 600:
-            blocks.append(format_changelog_line(source_line))
-            continue
-
-        for start in range(0, len(source_line), 600):
-            blocks.append(format_changelog_line(source_line[start : start + 600]))
+        for piece in split_long_line(source_line):
+            blocks.append(format_changelog_line(piece))
 
     chunks: list[str] = []
     current: list[str] = []

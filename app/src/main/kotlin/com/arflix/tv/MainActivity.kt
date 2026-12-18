@@ -1053,9 +1053,7 @@ fun ArflixApp(
                 if (cloudNoticeVisible && cloudNotice != null && currentRoute?.contains("player") != true) {
                     com.arflix.tv.ui.components.CloudConnectionNotice(
                         kind = cloudNotice,
-                        modifier = Modifier
-                            .align(androidx.compose.ui.Alignment.BottomEnd)
-                            .padding(16.dp),
+                        modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter),
                     )
                 }
                 if (showCloudSetupDialog) {

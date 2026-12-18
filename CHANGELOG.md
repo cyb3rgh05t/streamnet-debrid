@@ -4,6 +4,14 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [2.6.061] - 2026-12-18
+
+- Android, Details: **Regie und Team stehen in einer eigenen Reihe.** „Besetzung“ zeigt nur noch Darsteller, darunter folgt „Regie & Team“ mit Regie, Drehbuch, Produktion, Musik und Kamera (eine Kachel pro Person mit ihren Rollen, bis zu 12). Die Reihe lässt sich per D-Pad und auf dem Handy bedienen, und ein Klick öffnet die Personen-Karte. Besetzung und Team kommen aus derselben TMDB-Abfrage.
+- Android, Details: **„Fortsetzen“ springt nach dem Schauen auf die nächste Episode.** Beim Zurückkommen vom Player blieb der Button auf der zuletzt gespielten Episode stehen, auch wenn sie fertig geschaut war. Eine fertige Episode wird jetzt nicht mehr festgehalten, und das Ziel wird nach dem Player-Ausstieg einmal neu berechnet, sobald Cloud-Verlauf und „nächste Episode“ gespeichert sind.
+- Android, Live-TV (Netflix-Layout, TV): **Kategorie-Pillen und Kanal-Kacheln scrollen nicht mehr doppelt.** Compose scrollte beim Fokuswechsel zusätzlich mit einer Feder auf eine feste Position. Dadurch sprang die aktive Kategorie beim Wechsel von den Kanälen nach oben, und die Kacheln schwangen beim Anhalten vor und zurück. Beide Reihen positionieren sich jetzt nur noch selbst. Auf dem TV nicht geprüft.
+- Android: **Der Cloud-Hinweis (Sitzung verloren, nicht erreichbar, Verbindung wird wiederhergestellt) sitzt unten mittig** wie die anderen Meldungen, mit demselben Abstand zur unteren Leiste, statt rechts unten.
+- Telegram-Changelog: **Fettdruck und Links werden korrekt dargestellt.** `**fett**` erschien mit Sternchen; es wird jetzt zu Telegram-Fettdruck, `[Text](URL)` zu einem Link, und lange Zeilen werden nur noch an Satzenden geteilt, nie mitten in Fett oder Code.
+
 ## [2.6.060] - 2026-12-18
 
 - Android, Heimserver: **Plex, Emby und Jellyfin haben jeweils eine eigene Anmeldung.** „Server hinzufügen“ und „Mit Code verbinden“ fragen zuerst den Servertyp ab (mit Logo) und zeigen danach einen Dialog mit passenden Feldern und Hilfetext. Passt die URL nicht zum gewählten Typ, kommt eine klare Meldung. Die Code-Anmeldung gibt es für Plex und Jellyfin, Emby unterstützt sie nicht.

@@ -452,6 +452,7 @@ class MediaRepository @Inject constructor(
         synchronized(detailsCache) { detailsCache.clear() }
         synchronized(fullDetailsCacheKeys) { fullDetailsCacheKeys.clear() }
         synchronized(castCache) { castCache.clear() }
+        synchronized(crewCache) { crewCache.clear() }
         synchronized(similarCache) { similarCache.clear() }
         synchronized(logoCache) { logoCache.clear() }
         homeServerLogoRefCache.clear()
@@ -468,6 +469,7 @@ class MediaRepository @Inject constructor(
     private val fullDetailsInFlight = ConcurrentHashMap<String, CompletableDeferred<MediaItem>>()
     private val imdbRatingInFlight = ConcurrentHashMap<String, CompletableDeferred<String?>>()
     private val castCache = mutableMapOf<String, CacheEntry<List<CastMember>>>()
+    private val crewCache = mutableMapOf<String, CacheEntry<List<CastMember>>>()
     private val similarCache = mutableMapOf<String, CacheEntry<List<MediaItem>>>()
     private val logoCache = ConcurrentHashMap<String, CacheEntry<String?>>()
     private val logoInFlight = ConcurrentHashMap<String, CompletableDeferred<String?>>()
@@ -3219,30 +3221,37 @@ class MediaRepository @Inject constructor(
     }
 
     /**
-     * Get cast members (cached)
+     * Get cast members (cached). Crew such as the director is returned separately by [getCrew].
      */
     suspend fun getCast(mediaType: MediaType, mediaId: Int): List<CastMember> {
         val cacheKey = "${mediaType}_cast_$mediaId"
         getFromCache(castCache, cacheKey)?.let { return it }
+        return loadCredits(mediaType, mediaId).first
+    }
 
+    /**
+     * Get the key crew (director, writers, producers, composer...) with one entry per person (cached).
+     */
+    suspend fun getCrew(mediaType: MediaType, mediaId: Int): List<CastMember> {
+        val cacheKey = "${mediaType}_crew_$mediaId"
+        getFromCache(crewCache, cacheKey)?.let { return it }
+        return loadCredits(mediaType, mediaId).second
+    }
+
+    private suspend fun loadCredits(mediaType: MediaType, mediaId: Int): Pair<List<CastMember>, List<CastMember>> {
         val type = if (mediaType == MediaType.TV) "tv" else "movie"
         val credits = tmdbApi.getCredits(type, mediaId, apiKey, language = contentLanguage)
-
-        // Find the director from crew and prepend as the first cast member
-        val director = credits.crew.firstOrNull { it.job == "Director" }
 
         val castMembers = credits.cast
             .distinctBy { it.id } // TMDB can occasionally return duplicate cast IDs.
             .take(15)
             .map { it.toCastMember() }
+        val crewMembers = credits.crew.toKeyCrewMembers()
 
-        val result = if (director != null) {
-            listOf(director.toDirectorCastMember()) + castMembers
-        } else {
-            castMembers
-        }
-        castCache[cacheKey] = CacheEntry(result, System.currentTimeMillis())
-        return result
+        val now = System.currentTimeMillis()
+        castCache["${mediaType}_cast_$mediaId"] = CacheEntry(castMembers, now)
+        crewCache["${mediaType}_crew_$mediaId"] = CacheEntry(crewMembers, now)
+        return castMembers to crewMembers
     }
 
     /**
@@ -4274,13 +4283,39 @@ private fun TmdbCastMember.toCastMember(): CastMember {
     )
 }
 
-private fun TmdbCrewMember.toDirectorCastMember(): CastMember {
-    return CastMember(
-        id = id,
-        name = name,
-        character = job,
-        profilePath = profilePath?.let { "${Constants.IMAGE_BASE}$it" }
-    )
+private val KEY_CREW_JOBS = listOf(
+    "Director",
+    "Writer",
+    "Screenplay",
+    "Story",
+    "Creator",
+    "Executive Producer",
+    "Producer",
+    "Original Music Composer",
+    "Director of Photography"
+)
+private const val MAX_CREW_MEMBERS = 12
+private const val MAX_CREW_JOBS_PER_PERSON = 2
+
+/** One entry per person for the key jobs, ordered by the importance of their most important job. */
+private fun List<TmdbCrewMember>.toKeyCrewMembers(): List<CastMember> {
+    return filter { it.job in KEY_CREW_JOBS }
+        .groupBy { it.id }
+        .values
+        .map { jobs ->
+            val ordered = jobs.map { it.job }.distinct().sortedBy { KEY_CREW_JOBS.indexOf(it) }
+            ordered to jobs.first()
+        }
+        .sortedBy { (ordered, _) -> KEY_CREW_JOBS.indexOf(ordered.first()) }
+        .take(MAX_CREW_MEMBERS)
+        .map { (ordered, person) ->
+            CastMember(
+                id = person.id,
+                name = person.name,
+                character = ordered.take(MAX_CREW_JOBS_PER_PERSON).joinToString(", "),
+                profilePath = person.profilePath?.let { "${Constants.IMAGE_BASE}$it" }
+            )
+        }
 }
 
 private fun TmdbPersonDetails.toPersonDetails(): PersonDetails {

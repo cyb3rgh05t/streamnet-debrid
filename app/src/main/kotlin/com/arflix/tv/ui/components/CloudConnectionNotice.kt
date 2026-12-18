@@ -2,7 +2,11 @@ package com.arflix.tv.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -48,8 +52,12 @@ fun resolveCloudNotice(
 fun CloudConnectionNotice(kind: CloudNoticeKind, modifier: Modifier = Modifier) {
     val problem = kind != CloudNoticeKind.RECONNECTING
     val tint = if (problem) Color(0xFFFF8778) else Color(0xFFF2B84B)
+    // Same inset and distance as Toast, so every notification sits at the same spot above the bottom bar.
+    val bottomBarOffset = appBottomBarOverlayOffset()
     AppNotificationSurface(
-        modifier = modifier,
+        modifier = modifier
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(start = 16.dp, end = 16.dp, bottom = 20.dp + bottomBarOffset),
         leadingContent = {
             Box(
                 modifier = Modifier

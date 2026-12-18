@@ -261,6 +261,7 @@ fun DetailsScreen(
     var ratingsIndex by rememberSaveable { mutableIntStateOf(0) }
     var seasonIndex by rememberSaveable { mutableIntStateOf(0) }
     var castIndex by remember { mutableIntStateOf(0) }
+    var crewIndex by remember { mutableIntStateOf(0) }
     var reviewIndex by remember { mutableIntStateOf(0) }
     var similarIndex by remember { mutableIntStateOf(0) }
     var collectionIndex by remember { mutableIntStateOf(0) }
@@ -372,13 +373,14 @@ fun DetailsScreen(
         ratingsIndex = 0
         seasonIndex = 0
         castIndex = 0
+        crewIndex = 0
         reviewIndex = 0
         similarIndex = 0
         isSidebarFocused = false
         viewModel.loadDetails(mediaType, mediaId, initialSeason, initialEpisode)
     }
 
-    LaunchedEffect(uiState.episodes.size, uiState.totalSeasons, uiState.cast.size, uiState.reviews.size, uiState.similar.size) {
+    LaunchedEffect(uiState.episodes.size, uiState.totalSeasons, uiState.cast.size, uiState.crew.size, uiState.reviews.size, uiState.similar.size) {
         if (episodeIndex >= uiState.episodes.size) {
             episodeIndex = (uiState.episodes.size - 1).coerceAtLeast(0)
         }
@@ -387,6 +389,9 @@ fun DetailsScreen(
         }
         if (castIndex >= uiState.cast.size) {
             castIndex = (uiState.cast.size - 1).coerceAtLeast(0)
+        }
+        if (crewIndex >= uiState.crew.size) {
+            crewIndex = (uiState.crew.size - 1).coerceAtLeast(0)
         }
         if (reviewIndex >= uiState.reviews.size) {
             reviewIndex = (uiState.reviews.size - 1).coerceAtLeast(0)
@@ -580,6 +585,15 @@ fun DetailsScreen(
         }
     }
 
+    val onCrewClickRemembered = remember {
+        { idx: Int ->
+            val member = currentUiState.value.crew.getOrNull(idx)
+            if (member != null) {
+                viewModel.loadPerson(member.id)
+            }
+        }
+    }
+
     val onSimilarClickRemembered = remember {
         { idx: Int ->
             val sim = currentUiState.value.similar.getOrNull(idx)
@@ -669,6 +683,7 @@ fun DetailsScreen(
                                     FocusSection.RATINGS -> ratingsIndex == 0
                                     FocusSection.SEASONS -> seasonIndex == 0
                                     FocusSection.CAST -> castIndex == 0
+                                    FocusSection.CREW -> crewIndex == 0
                                     FocusSection.REVIEWS -> reviewIndex == 0
                                     FocusSection.SIMILAR -> similarIndex == 0
                                     FocusSection.COLLECTION -> collectionIndex == 0
@@ -678,9 +693,9 @@ fun DetailsScreen(
                                     true
                                 } else {
                                     handleLeft(
-                                        focusedSection, buttonIndex, episodeIndex, ratingsIndex, seasonIndex, castIndex, reviewIndex, similarIndex, collectionIndex,
+                                        focusedSection, buttonIndex, episodeIndex, ratingsIndex, seasonIndex, castIndex, crewIndex, reviewIndex, similarIndex, collectionIndex,
                                         { buttonIndex = it }, { episodeIndex = it }, { ratingsIndex = it }, { seasonIndex = it },
-                                        { castIndex = it }, { reviewIndex = it }, { similarIndex = it },
+                                        { castIndex = it }, { crewIndex = it }, { reviewIndex = it }, { similarIndex = it },
                                         { collectionIndex = it }
                                     )
                                 }
@@ -699,7 +714,7 @@ fun DetailsScreen(
                                     return@onPreviewKeyEvent true
                                 }
                                 handleRight(
-                                    focusedSection, buttonIndex, episodeIndex, ratingsIndex, seasonIndex, castIndex, reviewIndex, similarIndex, collectionIndex,
+                                    focusedSection, buttonIndex, episodeIndex, ratingsIndex, seasonIndex, castIndex, crewIndex, reviewIndex, similarIndex, collectionIndex,
                                     uiState,
                                     showPlayFromBeginning = uiState.playPositionMs?.let { it > 0L } == true &&
                                         (mediaType == MediaType.MOVIE || (
@@ -707,7 +722,7 @@ fun DetailsScreen(
                                                 uiState.episodes.getOrNull(episodeIndex)?.episodeNumber == uiState.playEpisode
                                             )),
                                     { buttonIndex = it }, { episodeIndex = it }, { ratingsIndex = it }, { seasonIndex = it },
-                                    { castIndex = it }, { reviewIndex = it }, { similarIndex = it },
+                                    { castIndex = it }, { crewIndex = it }, { reviewIndex = it }, { similarIndex = it },
                                     { collectionIndex = it }
                                 )
                             }
@@ -867,6 +882,12 @@ fun DetailsScreen(
                                         viewModel.loadPerson(member.id)
                                     }
                                 }
+                                FocusSection.CREW -> {
+                                    val member = uiState.crew.getOrNull(crewIndex)
+                                    if (member != null) {
+                                        viewModel.loadPerson(member.id)
+                                    }
+                                }
                                 FocusSection.REVIEWS -> {
                                     // Reviews don't have an action on Enter, just focus
                                 }
@@ -960,6 +981,7 @@ fun DetailsScreen(
                     totalSeasons = uiState.totalSeasons,
                     currentSeason = uiState.currentSeason,
                     cast = uiState.cast,
+                    crew = uiState.crew,
                     reviews = uiState.reviews,
                     similar = uiState.similar,
                     similarLogoUrls = uiState.similarLogoUrls,
@@ -980,6 +1002,7 @@ fun DetailsScreen(
                     ratingsIndex = ratingsIndex,
                     seasonIndex = seasonIndex,
                     castIndex = castIndex,
+                    crewIndex = crewIndex,
                     reviewIndex = reviewIndex,
                     similarIndex = similarIndex,
                     isInWatchlist = uiState.isInWatchlist,
@@ -1007,6 +1030,7 @@ fun DetailsScreen(
                     onEpisodeClick = onEpisodeClickRemembered,
                     onEpisodeLongClick = onEpisodeLongClickRemembered,
                     onCastClick = onCastClickRemembered,
+                    onCrewClick = onCrewClickRemembered,
                     onSimilarClick = onSimilarClickRemembered,
                     onCollectionClick = onCollectionClickRemembered
                 )
@@ -1195,7 +1219,7 @@ fun DetailsScreen(
 }
 
 internal enum class FocusSection {
-    BUTTONS, EPISODES, SEASONS, RATINGS, DESCRIPTION, CAST, REVIEWS, SIMILAR, COLLECTION
+    BUTTONS, EPISODES, SEASONS, RATINGS, DESCRIPTION, CAST, CREW, REVIEWS, SIMILAR, COLLECTION
 }
 
 internal fun detailsFocusSections(state: DetailsUiState): List<FocusSection> = buildList {
@@ -1210,6 +1234,7 @@ internal fun detailsFocusSections(state: DetailsUiState): List<FocusSection> = b
         }
     }
     if (state.cast.isNotEmpty()) add(FocusSection.CAST)
+    if (state.crew.isNotEmpty()) add(FocusSection.CREW)
     if (state.reviews.isNotEmpty()) add(FocusSection.REVIEWS)
     if (state.collectionItems.isNotEmpty()) add(FocusSection.COLLECTION)
     if (state.similar.isNotEmpty()) add(FocusSection.SIMILAR)
@@ -1243,10 +1268,10 @@ internal fun descriptionPageScrollDistance(
 
 private fun handleLeft(
     section: FocusSection,
-    buttonIdx: Int, episodeIdx: Int, ratingsIdx: Int, seasonIdx: Int, castIdx: Int, reviewIdx: Int, similarIdx: Int,
+    buttonIdx: Int, episodeIdx: Int, ratingsIdx: Int, seasonIdx: Int, castIdx: Int, crewIdx: Int, reviewIdx: Int, similarIdx: Int,
     collectionIdx: Int,
     setButton: (Int) -> Unit, setEpisode: (Int) -> Unit, setRatings: (Int) -> Unit, setSeason: (Int) -> Unit,
-    setCast: (Int) -> Unit, setReview: (Int) -> Unit, setSimilar: (Int) -> Unit,
+    setCast: (Int) -> Unit, setCrew: (Int) -> Unit, setReview: (Int) -> Unit, setSimilar: (Int) -> Unit,
     setCollection: (Int) -> Unit
 ): Boolean {
     when (section) {
@@ -1255,6 +1280,7 @@ private fun handleLeft(
         FocusSection.RATINGS -> if (ratingsIdx > 0) setRatings(ratingsIdx - 1)
         FocusSection.SEASONS -> if (seasonIdx > 0) setSeason(seasonIdx - 1)
         FocusSection.CAST -> if (castIdx > 0) setCast(castIdx - 1)
+        FocusSection.CREW -> if (crewIdx > 0) setCrew(crewIdx - 1)
         FocusSection.REVIEWS -> if (reviewIdx > 0) setReview(reviewIdx - 1)
         FocusSection.SIMILAR -> if (similarIdx > 0) setSimilar(similarIdx - 1)
         FocusSection.COLLECTION -> if (collectionIdx > 0) setCollection(collectionIdx - 1)
@@ -1265,12 +1291,12 @@ private fun handleLeft(
 
 private fun handleRight(
     section: FocusSection,
-    buttonIdx: Int, episodeIdx: Int, ratingsIdx: Int, seasonIdx: Int, castIdx: Int, reviewIdx: Int, similarIdx: Int,
+    buttonIdx: Int, episodeIdx: Int, ratingsIdx: Int, seasonIdx: Int, castIdx: Int, crewIdx: Int, reviewIdx: Int, similarIdx: Int,
     collectionIdx: Int,
     uiState: DetailsUiState,
     showPlayFromBeginning: Boolean,
     setButton: (Int) -> Unit, setEpisode: (Int) -> Unit, setRatings: (Int) -> Unit, setSeason: (Int) -> Unit,
-    setCast: (Int) -> Unit, setReview: (Int) -> Unit, setSimilar: (Int) -> Unit,
+    setCast: (Int) -> Unit, setCrew: (Int) -> Unit, setReview: (Int) -> Unit, setSimilar: (Int) -> Unit,
     setCollection: (Int) -> Unit
 ): Boolean {
     when (section) {
@@ -1290,6 +1316,7 @@ private fun handleRight(
         }
         FocusSection.SEASONS -> if (seasonIdx < uiState.totalSeasons - 1) setSeason(seasonIdx + 1)
         FocusSection.CAST -> if (castIdx < uiState.cast.size - 1) setCast(castIdx + 1)
+        FocusSection.CREW -> if (crewIdx < uiState.crew.size - 1) setCrew(crewIdx + 1)
         FocusSection.REVIEWS -> if (reviewIdx < uiState.reviews.size - 1) setReview(reviewIdx + 1)
         FocusSection.SIMILAR -> if (similarIdx < uiState.similar.size - 1) setSimilar(similarIdx + 1)
         FocusSection.COLLECTION -> if (collectionIdx < uiState.collectionItems.size - 1) setCollection(collectionIdx + 1)
@@ -1309,6 +1336,7 @@ internal fun DetailsContent(
     totalSeasons: Int,
     currentSeason: Int,
     cast: List<CastMember>,
+    crew: List<CastMember> = emptyList(),
     reviews: List<Review>,
     similar: List<MediaItem>,
     similarLogoUrls: Map<String, String>,
@@ -1326,6 +1354,7 @@ internal fun DetailsContent(
     ratingsIndex: Int,
     seasonIndex: Int,
     castIndex: Int,
+    crewIndex: Int = 0,
     reviewIndex: Int,
     similarIndex: Int,
     isInWatchlist: Boolean,
@@ -1350,6 +1379,7 @@ internal fun DetailsContent(
     onEpisodeClick: (Int) -> Unit = {},
     onEpisodeLongClick: (Int) -> Unit = {},
     onCastClick: (Int) -> Unit = {},
+    onCrewClick: (Int) -> Unit = {},
     spoilerBlurEnabled: Boolean = false,
     onSimilarClick: (Int) -> Unit = {},
     onCollectionClick: (Int) -> Unit = {}
@@ -1758,6 +1788,40 @@ internal fun DetailsContent(
                                 castMember = castMember,
                                 isFocused = false,
                                 onClick = { onCastClick(index) }
+                            )
+                        }
+                    }
+                }
+
+                // Crew section (director, writers, producers...)
+                if (crew.isNotEmpty()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                    ) {
+                        Spacer(modifier = Modifier.height(24.dp))
+                        Text(
+                            text = stringResource(R.string.crew),
+                            style = ArvioSkin.typography.sectionTitle.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold),
+                            color = Color.White.copy(alpha = 0.9f)
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+                    LazyRow(
+                        modifier = Modifier.arvioDpadFocusGroup(),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        standardItemsIndexed(
+                            crew,
+                            key = { index, c -> "mob_crew_${c.id}_$index" },
+                            contentType = { _, _ -> "crew" }
+                        ) { index, crewMember ->
+                            CircularCastCard(
+                                castMember = crewMember,
+                                isFocused = false,
+                                onClick = { onCrewClick(index) }
                             )
                         }
                     }
@@ -2248,6 +2312,7 @@ internal fun DetailsContent(
                 totalSeasons = totalSeasons,
                 currentSeason = currentSeason,
                 cast = cast,
+                crew = crew,
                 reviews = reviews,
                 similar = similar,
                 similarLogoUrls = similarLogoUrls,
@@ -2262,6 +2327,7 @@ internal fun DetailsContent(
                 ratingsIndex = ratingsIndex,
                 seasonIndex = seasonIndex,
                 castIndex = castIndex,
+                crewIndex = crewIndex,
                 reviewIndex = reviewIndex,
                 similarIndex = similarIndex,
                 seasonProgress = seasonProgress,
@@ -2276,6 +2342,7 @@ internal fun DetailsContent(
                 onSeasonClick = onSeasonClick,
                 onEpisodeClick = onEpisodeClick,
                 onCastClick = onCastClick,
+                onCrewClick = onCrewClick,
                 onSimilarClick = onSimilarClick,
                 onCollectionClick = onCollectionClick
             )
@@ -2292,6 +2359,7 @@ private fun DetailsTvRows(
     totalSeasons: Int,
     currentSeason: Int,
     cast: List<CastMember>,
+    crew: List<CastMember> = emptyList(),
     reviews: List<Review>,
     similar: List<MediaItem>,
     similarLogoUrls: Map<String, String>,
@@ -2306,6 +2374,7 @@ private fun DetailsTvRows(
     ratingsIndex: Int,
     seasonIndex: Int,
     castIndex: Int,
+    crewIndex: Int = 0,
     reviewIndex: Int,
     similarIndex: Int,
     seasonProgress: Map<Int, Pair<Int, Int>>,
@@ -2320,6 +2389,7 @@ private fun DetailsTvRows(
     onSeasonClick: (Int) -> Unit,
     onEpisodeClick: (Int) -> Unit,
     onCastClick: (Int) -> Unit,
+    onCrewClick: (Int) -> Unit = {},
     onSimilarClick: (Int) -> Unit,
     onCollectionClick: (Int) -> Unit = {}
 ) {
@@ -2338,6 +2408,7 @@ private fun DetailsTvRows(
     val hasRatings = hasEpisodes && showEpisodeRatings && hasAnyValidRating
     val hasSeasons = hasEpisodes && totalSeasons >= 1
     val hasCast = cast.isNotEmpty()
+    val hasCrew = crew.isNotEmpty()
     val hasReviews = reviews.isNotEmpty()
     val hasSimilar = similar.isNotEmpty()
     val hasCollection = collectionItems.isNotEmpty()
@@ -2349,6 +2420,8 @@ private fun DetailsTvRows(
     val ratingsIdx = if (hasRatings) idx.also { idx++ } else -1
     if (hasCast) idx++
     val castIdx = if (hasCast) idx.also { idx++ } else -1
+    if (hasCrew) idx++
+    val crewIdx = if (hasCrew) idx.also { idx++ } else -1
     if (hasReviews) idx++
     val reviewsIdx = if (hasReviews) idx.also { idx++ } else -1
     if (hasCollection) idx++
@@ -2361,7 +2434,7 @@ private fun DetailsTvRows(
 
     // Last measured heights of the column rows. Rows scrolled out of the viewport are not composed,
     // so the distance back up to them can only be derived from remembered sizes.
-    val itemSizeCache = remember(item.id, seasonsIdx, episodesIdx, ratingsIdx, castIdx, reviewsIdx, collectionIdx, similarIdx) {
+    val itemSizeCache = remember(item.id, seasonsIdx, episodesIdx, ratingsIdx, castIdx, crewIdx, reviewsIdx, collectionIdx, similarIdx) {
         mutableMapOf<Int, Int>()
     }
     LaunchedEffect(contentScrollState, itemSizeCache) {
@@ -2390,7 +2463,7 @@ private fun DetailsTvRows(
             first.offset - between
         }
     }
-    LaunchedEffect(item.id, currentSeason, focusedSection, contentHasFocus, descriptionScrollRequest, seasonsIdx, episodesIdx, ratingsIdx, castIdx, reviewsIdx, collectionIdx, similarIdx) {
+    LaunchedEffect(item.id, currentSeason, focusedSection, contentHasFocus, descriptionScrollRequest, seasonsIdx, episodesIdx, ratingsIdx, castIdx, crewIdx, reviewsIdx, collectionIdx, similarIdx) {
         if (!contentHasFocus) return@LaunchedEffect
         val delta = descriptionScrollRequest - lastDescriptionScrollRequest
         val wasDescriptionFocused = lastFocusedSection == FocusSection.DESCRIPTION
@@ -2418,6 +2491,7 @@ private fun DetailsTvRows(
             FocusSection.RATINGS -> ratingsIdx
             FocusSection.DESCRIPTION -> descriptionIdx
             FocusSection.CAST -> castIdx
+            FocusSection.CREW -> crewIdx
             FocusSection.REVIEWS -> reviewsIdx
             FocusSection.COLLECTION -> collectionIdx
             FocusSection.SIMILAR -> similarIdx
@@ -2590,6 +2664,22 @@ private fun DetailsTvRows(
                     contentStartPadding = contentStartPadding,
                     contentOuterStartPadding = contentOuterStartPadding,
                     onCastClick = onCastClick
+                )
+            }
+        }
+
+        if (crew.isNotEmpty()) {
+            item { Spacer(modifier = Modifier.height(4.dp)) }
+            item {
+                DetailsCastRail(
+                    cast = crew,
+                    castIndex = crewIndex,
+                    focusSectionForUi = focusSectionForUi,
+                    contentStartPadding = contentStartPadding,
+                    contentOuterStartPadding = contentOuterStartPadding,
+                    onCastClick = onCrewClick,
+                    title = stringResource(R.string.crew),
+                    section = FocusSection.CREW
                 )
             }
         }
@@ -3067,12 +3157,14 @@ private fun DetailsCastRail(
     focusSectionForUi: FocusSection?,
     contentStartPadding: Dp,
     contentOuterStartPadding: Dp,
-    onCastClick: (Int) -> Unit
+    onCastClick: (Int) -> Unit,
+    title: String = stringResource(R.string.cast),
+    section: FocusSection = FocusSection.CAST
 ) {
     val castRowState = rememberLazyListState()
     HomeStyleRowAutoScroll(
         rowState = castRowState,
-        isCurrentRow = focusSectionForUi == FocusSection.CAST,
+        isCurrentRow = focusSectionForUi == section,
         focusedItemIndex = castIndex,
         totalItems = cast.size,
         itemWidth = 90.dp,
@@ -3083,7 +3175,7 @@ private fun DetailsCastRail(
 
     Column {
         Text(
-            text = stringResource(R.string.cast),
+            text = title,
             style = ArvioSkin.typography.sectionTitle.copy(
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold
@@ -3117,7 +3209,7 @@ private fun DetailsCastRail(
                 }
                 CircularCastCard(
                     castMember = castMember,
-                    isFocused = focusSectionForUi == FocusSection.CAST && index == castIndex,
+                    isFocused = focusSectionForUi == section && index == castIndex,
                     onClick = onClickForCast
                 )
             }

@@ -67,6 +67,7 @@ data class DetailsUiState(
     val totalSeasons: Int = 1,
     val currentSeason: Int = 1,
     val cast: List<CastMember> = emptyList(),
+    val crew: List<CastMember> = emptyList(),
     val similar: List<MediaItem> = emptyList(),
     val similarLogoUrls: Map<String, String> = emptyMap(),
     val reviews: List<Review> = emptyList(),
@@ -446,12 +447,29 @@ class DetailsViewModel @Inject constructor(
                 val playedIdentity = lastPlayedIdentity?.takeIf { lastPlayedMediaId == mediaId }
                 val playedSeason = playedIdentity?.tmdbSeason
                 val playedEpisode = playedIdentity?.tmdbEpisode
+                // A finished episode must not stay pinned as the Continue target; the next unwatched
+                // episode (or the saved resume point) decides instead.
+                val playedEpisodeWatched = reentry && mediaType == MediaType.TV &&
+                    playedSeason != null && playedEpisode != null &&
+                    runCatching {
+                        val key = "show_tmdb:$mediaId:$playedSeason:$playedEpisode"
+                        traktRepository.getWatchedEpisodesFromCache().contains(key) ||
+                            traktRepository.getWatchedEpisodesForShow(mediaId).contains(key)
+                    }.getOrDefault(false)
+                if (reentry) {
+                    // Leaving the player still finishes the cloud history and the next-episode entry in
+                    // the background; re-derive the Continue target once those have landed.
+                    viewModelScope.launch {
+                        delay(2_500L)
+                        refreshAfterPlayerReturn()
+                    }
+                }
                 val initialSeason = when {
-                    reentry -> playedSeason
+                    reentry -> playedSeason.takeUnless { playedEpisodeWatched }
                     else -> initialSeason
                 }
                 val initialEpisode = when {
-                    reentry -> playedEpisode
+                    reentry -> playedEpisode.takeUnless { playedEpisodeWatched }
                     else -> initialEpisode
                 }
                 val seasonToLoad = when {
@@ -792,6 +810,11 @@ class DetailsViewModel @Inject constructor(
                     val cast = runCatching { mediaRepository.getCast(mediaType, mediaId) }.getOrNull()
                     if (!cast.isNullOrEmpty()) {
                         updateState { state -> state.copy(cast = cast) }
+                    }
+                    // Served from the credits request above, no second network call.
+                    val crew = runCatching { mediaRepository.getCrew(mediaType, mediaId) }.getOrNull()
+                    if (!crew.isNullOrEmpty()) {
+                        updateState { state -> state.copy(crew = crew) }
                     }
                 }
 

@@ -5,6 +5,8 @@ package com.arflix.tv.ui.screens.tv.live
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -115,6 +117,14 @@ private const val HomeCardWidthDp = 210f
 private const val HomeCardSpacingDp = 14f
 // Wie die Home-Rail: die fokussierte Karte sitzt im ersten Slot, die vorige lugt links im Rand heraus.
 private val ChannelRailStartPadding = 40.dp
+
+// Both rows position themselves (focus effects + animateHomeScrollDelta). Compose's default bring-into-view
+// would additionally spring-scroll every focused item towards a fixed pivot, which made the active category jump
+// when focus returned from the channels and made the channel tiles settle back and forth after a stop.
+@OptIn(ExperimentalFoundationApi::class)
+private object NoAutoScrollBringIntoViewSpec : BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = 0f
+}
 
 @Composable
 private fun channelCardWidth() =
@@ -784,7 +794,7 @@ private fun collectUpcoming(nowNext: IptvNowNext?): List<IptvProgram> {
     return list.distinctBy { it.startUtcMillis to it.title }
 }
 
-@OptIn(ExperimentalTvMaterial3Api::class)
+@OptIn(ExperimentalTvMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 private fun NetflixCategoryChipRow(
     tree: LiveCategoryTree,
@@ -1018,6 +1028,7 @@ private fun NetflixCategoryChipRow(
             }
         }
     }
+    CompositionLocalProvider(LocalBringIntoViewSpec provides NoAutoScrollBringIntoViewSpec) {
     BoxWithConstraints(modifier = modifier.arvioManualBringIntoViewBoundary()) {
         LazyRow(
             state = listState,
@@ -1093,6 +1104,7 @@ private fun NetflixCategoryChipRow(
                 )
             }
         }
+    }
     }
 }
 
@@ -1221,7 +1233,7 @@ private fun rememberNetflixCategoryItems(
     }
 }
 
-@OptIn(ExperimentalTvMaterial3Api::class)
+@OptIn(ExperimentalTvMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 private fun NetflixChannelRail(
     channels: List<EnrichedChannel>,
@@ -1341,6 +1353,7 @@ private fun NetflixChannelRail(
         }
     }
 
+    CompositionLocalProvider(LocalBringIntoViewSpec provides NoAutoScrollBringIntoViewSpec) {
     BoxWithConstraints(modifier = modifier.arvioManualBringIntoViewBoundary()) {
         // Ende so breit, dass auch die letzte Karte in den ersten Slot rutschen kann.
         val railEndPadding = (maxWidth - ChannelRailStartPadding - channelCardWidth())
@@ -1378,6 +1391,7 @@ private fun NetflixChannelRail(
                 )
             }
         }
+    }
     }
 }
 
