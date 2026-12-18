@@ -621,8 +621,8 @@ private fun DisconnectConfirmDialog(onConfirm: () -> Unit, onDismiss: () -> Unit
         Column(
             modifier = Modifier
                 .widthIn(max = 360.dp)
-                .background(BackgroundElevated, RoundedCornerShape(16.dp))
-                .border(1.dp, accentColor.copy(alpha = 0.24f), RoundedCornerShape(16.dp))
+                .background(com.arflix.tv.ui.skin.ArvioSkin.colors.surfaceRaised, RoundedCornerShape(com.arflix.tv.ui.skin.ArvioSkin.radius.lg))
+                .border(1.dp, accentColor.copy(alpha = 0.22f), RoundedCornerShape(com.arflix.tv.ui.skin.ArvioSkin.radius.lg))
                 .clickable(enabled = false) {}
                 .focusRequester(focusRequester)
                 .focusable()

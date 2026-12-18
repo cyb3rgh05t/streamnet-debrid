@@ -41,6 +41,7 @@ import com.arflix.tv.data.repository.CatalogRepository
 import com.arflix.tv.data.repository.CollectionTemplateManifest
 import com.arflix.tv.data.repository.CloudSyncRepository
 import com.arflix.tv.data.repository.HomeServerConnection
+import com.arflix.tv.data.repository.HomeServerKind
 import com.arflix.tv.data.repository.HomeServerCodeAuthPhase
 import com.arflix.tv.data.repository.HomeServerRepository
 import com.arflix.tv.data.repository.PlexPinAuthSession
@@ -3516,7 +3517,13 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun connectHomeServer(serverUrl: String, username: String, password: String, displayName: String = "") {
+    fun connectHomeServer(
+        serverUrl: String,
+        username: String,
+        password: String,
+        displayName: String = "",
+        expectedKind: HomeServerKind = HomeServerKind.UNKNOWN
+    ) {
         if (_uiState.value.isHomeServerConnecting) return
         viewModelScope.launch {
             cancelPlexHomeServerAuth(updateState = false)
@@ -3527,7 +3534,7 @@ class SettingsViewModel @Inject constructor(
                     toastMessage = context.getString(R.string.toast_connecting_home_server),
                 toastType = ToastType.INFO
             )
-            val result = homeServerRepository.connect(serverUrl, username, password, displayName)
+            val result = homeServerRepository.connect(serverUrl, username, password, displayName, expectedKind)
             result.onSuccess { connection ->
                 iptvRepository.reconcileIptvOnlyModeWithHomeServer(
                     hasHomeServer = true,
@@ -3557,7 +3564,11 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun startPlexHomeServerAuth(serverUrl: String, displayName: String = "") {
+    fun startPlexHomeServerAuth(
+        serverUrl: String,
+        displayName: String = "",
+        expectedKind: HomeServerKind = HomeServerKind.UNKNOWN
+    ) {
         if (_uiState.value.isHomeServerConnecting || _uiState.value.isPlexHomeServerPolling) return
         val trimmedUrl = serverUrl.trim()
 
@@ -3574,7 +3585,7 @@ class SettingsViewModel @Inject constructor(
                     toastMessage = context.getString(R.string.toast_starting_code_sign_in),
                 toastType = ToastType.INFO
             )
-            val result = homeServerRepository.startHomeServerCodeAuth(trimmedUrl)
+            val result = homeServerRepository.startHomeServerCodeAuth(trimmedUrl, expectedKind)
             result.onSuccess { session ->
                 _uiState.value = _uiState.value.copy(
                     isHomeServerConnecting = false,
@@ -3734,6 +3745,32 @@ class SettingsViewModel @Inject constructor(
                     homeServerConnections = connections,
                     homeServerError = null,
                     toastMessage = context.getString(R.string.toast_home_server_reachable),
+                    toastType = ToastType.SUCCESS
+                )
+                syncLocalStateToCloud(silent = true)
+            }.onFailure { error ->
+                _uiState.value = _uiState.value.copy(
+                    isHomeServerConnecting = false,
+                    homeServerError = error.message ?: context.getString(R.string.homeserver_test_failed),
+                    toastMessage = error.message ?: context.getString(R.string.homeserver_test_failed),
+                    toastType = ToastType.ERROR
+                )
+            }
+        }
+    }
+
+    fun reloadHomeServerLibraries() {
+        if (_uiState.value.isHomeServerConnecting) return
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isHomeServerConnecting = true, homeServerError = null)
+            homeServerRepository.refreshLibraries().onSuccess { connections ->
+                syncHomeServerCatalogsFromConnections()
+                _uiState.value = _uiState.value.copy(
+                    isHomeServerConnecting = false,
+                    homeServerConnection = connections.firstOrNull(),
+                    homeServerConnections = connections,
+                    homeServerError = null,
+                    toastMessage = context.getString(R.string.toast_libraries_reloaded),
                     toastType = ToastType.SUCCESS
                 )
                 syncLocalStateToCloud(silent = true)

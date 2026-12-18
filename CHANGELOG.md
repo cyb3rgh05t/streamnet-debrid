@@ -4,6 +4,15 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [2.6.060] - 2026-12-18
+
+- Android, Heimserver: **Plex, Emby und Jellyfin haben jeweils eine eigene Anmeldung.** „Server hinzufügen“ und „Mit Code verbinden“ fragen zuerst den Servertyp ab (mit Logo) und zeigen danach einen Dialog mit passenden Feldern und Hilfetext. Passt die URL nicht zum gewählten Typ, kommt eine klare Meldung. Die Code-Anmeldung gibt es für Plex und Jellyfin, Emby unterstützt sie nicht.
+- Android, Plex: **Anmeldung mit Benutzername und Passwort.** Neben dem X-Plex-Token kann man sich mit dem Plex-Konto anmelden; bei geteilten Servern wird automatisch der Server-Token aus der Kontoliste verwendet. Lehnt der Server die Anmeldung ab (401/403), wird das jetzt gemeldet, statt „verbunden“ ohne Mediatheken anzuzeigen. Konten mit Zwei-Faktor-Authentifizierung bekommen einen Hinweis auf Token oder Code.
+- Android, Heimserver: **Mediatheken sind nach dem Verbinden sofort da** (PIN, URL und Token). Vorher wurden sie nur im Hintergrund geladen, sodass die Kataloge zunächst 0 Mediatheken sahen, und „Verbindung testen“ konnte geladene Mediatheken leeren. Im Dialog „Mediatheken verwalten“ gibt es „Mediatheken neu laden“, und „Neu laden“ und „Fertig“ sind per D-Pad erreichbar.
+- Android, Plex: **Verbindungsaufbau robuster.** Adressen werden mit kurzen Timeouts geprüft (6 s statt 30 s), lokale Server haben zusätzlich `http://IP:Port` als Rückfall, und schlägt die System-DNS für plex.tv oder plex.direct fehl, wird per DNS-over-HTTPS (Cloudflare, Google) nachgefragt. Der Plex-Token steht nicht mehr in der URL der Ressourcenabfrage.
+- Android, Einstellungen: **Discord hat eine eigene Rubrik unter „Konten“.** Trakt, MDBList, Simkl, Discord und die Heimserver zeigen ihre Logos.
+- Android, Dialoge: **Einheitliches Design.** Der Akzent-Verlauf im Hintergrund und die kleinen Striche vor den Feldnamen sind weg, Feldnamen stehen in der Akzentfarbe, und alle Dialoge nutzen dieselbe Hintergrundfarbe, denselben Eckradius und denselben Akzentrahmen.
+
 ## [2.6.059] - 2026-12-15
 
 - Android, Live-TV (Netflix, TV): **Kategorie-Pillen scrollen mit dem D-Pad ruhig und erreichen alle Pillen.** Die Zeile scrollt nur noch, wenn die fokussierte Pille den Rand verlassen würde, und dann nur um das fehlende Stück (vorher sprang sie bei Links/Rechts zum Anfang). Pillen rechts außerhalb des Bildes werden vor dem Fokuswechsel eingescrollt und sind damit erreichbar; die Ränder werden korrekt berechnet.

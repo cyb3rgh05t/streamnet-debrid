@@ -29,6 +29,7 @@ import java.io.IOException
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.UnknownHostException
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 import java.util.zip.GZIPInputStream
 import okhttp3.MediaType.Companion.toMediaType
@@ -163,6 +164,18 @@ object OkHttpProvider {
                 selectedDns(provider).lookup(hostname)
             } catch (selectedFailure: UnknownHostException) {
                 if (provider == AppDnsProvider.SYSTEM) {
+                    // Some resolvers/routers fail on plex.tv or block plex.direct (DNS-rebind protection).
+                    if (isPlexHost(hostname)) {
+                        for (fallbackDns in listOf(cloudflareDns, googleDns)) {
+                            try {
+                                val fallback = fallbackDns.lookup(hostname)
+                                Log.w(TAG, "System DNS failed for $hostname, using DoH fallback")
+                                return fallback
+                            } catch (_: UnknownHostException) {
+                                // Try the next resolver, then report the original system DNS error.
+                            }
+                        }
+                    }
                     throw selectedFailure
                 }
 
@@ -263,6 +276,11 @@ object OkHttpProvider {
             .removeHeader("Content-Length")
             .body(body)
             .build()
+    }
+
+    private fun isPlexHost(hostname: String): Boolean {
+        val host = hostname.lowercase(Locale.US)
+        return host == "plex.tv" || host.endsWith(".plex.tv") || host.endsWith(".plex.direct")
     }
 
     private fun selectedDns(provider: AppDnsProvider): Dns {

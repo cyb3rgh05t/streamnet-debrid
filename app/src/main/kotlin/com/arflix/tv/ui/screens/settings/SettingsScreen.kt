@@ -59,6 +59,7 @@ import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -292,7 +293,7 @@ private val tvGeneralSectionIds = setOf(
 )
 
 internal fun settingsSectionOrder(): List<String> = listOf(
-    "appearance", "profiles", "cloud_sync", "accounts", "playback", "language",
+    "appearance", "profiles", "cloud_sync", "accounts", "discord", "playback", "language",
     "subtitles", "ai_subtitles", "iptv", "stremio", "offline_downloads",
     "catalogs", "home_server", "network", "info_updates"
 )
@@ -588,6 +589,10 @@ fun SettingsScreen(
     var showCustomUserAgentDialog by remember { mutableStateOf(false) }
     var qualityFilterRegexPattern by remember { mutableStateOf("") }
     var showHomeServerInput by remember { mutableStateOf(false) }
+    var showHomeServerProviderPicker by remember { mutableStateOf(false) }
+    var showCodeProviderPicker by remember { mutableStateOf(false) }
+    var homeServerCodeKind by remember { mutableStateOf(HomeServerKind.PLEX) }
+    var homeServerKind by remember { mutableStateOf(HomeServerKind.PLEX) }
     var showPlexHomeServerInput by remember { mutableStateOf(false) }
     var homeServerUrl by remember { mutableStateOf("") }
     var homeServerDisplayName by remember { mutableStateOf("") }
@@ -620,7 +625,8 @@ fun SettingsScreen(
             "catalogs" -> uiState.catalogs.size + 1 // Add + Import + catalogs
             "stremio" -> stremioAddons.size + 1 // rows + refresh + add button
             "offline_downloads" -> uiState.offlineDownloads.size.coerceAtLeast(1) - 1
-            "accounts" -> 8 // Accounts, tracking routing and Discord
+            "accounts" -> 7 // Accounts and tracking routing
+            "discord" -> 0 // Discord Rich Presence
             "cloud_sync" -> 3 // Cloud account, sync, pull and account deletion
             "info_updates" -> 2 // App update, privacy policy and diagnostics sharing
             else -> 0
@@ -860,6 +866,8 @@ fun SettingsScreen(
         showCustomAddonInput ||
         showIptvInput ||
         showHomeServerInput ||
+        showHomeServerProviderPicker ||
+        showCodeProviderPicker ||
         showPlexHomeServerInput ||
         showCatalogInput ||
         showCatalogRename ||
@@ -1337,12 +1345,12 @@ fun SettingsScreen(
                                            homeServerDisplayName = ""
                                            homeServerUsername = ""
                                            homeServerPassword = ""
-                                           showHomeServerInput = true
+                                           showHomeServerProviderPicker = true
                                        }
                                        1 -> {
                                            plexHomeServerDisplayName = ""
                                            plexHomeServerUrl = ""
-                                           showPlexHomeServerInput = true
+                                           showCodeProviderPicker = true
                                        }
                                        in 2..(homeServerSettingsEntries.size + 1) -> {
                                            val entry = homeServerSettingsEntries.getOrNull(contentFocusIndex - 2)
@@ -1353,6 +1361,7 @@ fun SettingsScreen(
                                                    homeServerDisplayName = connection.displayName
                                                    homeServerUsername = connection.userName
                                                    homeServerPassword = ""
+                                                   homeServerKind = connection.serverKind
                                                    showHomeServerInput = true
                                                }
                                                HomeServerSettingsAction.LIBRARIES -> {
@@ -1477,14 +1486,14 @@ fun SettingsScreen(
                                                         !uiState.trackingWriteToSimkl
                                                     )
                                                 }
-                                                8 -> {
-                                                    if (com.arflix.tv.ui.screens.details.discord.DiscordRpcManager.isSupported) {
-                                                        if (com.arflix.tv.ui.screens.details.discord.DiscordRpcManager.isLoggedInFlow.value) {
-                                                            com.arflix.tv.ui.screens.details.discord.DiscordRpcManager.logout()
-                                                        } else {
-                                                            com.arflix.tv.ui.screens.details.discord.DiscordRpcManager.login(context)
-                                                        }
-                                                    }
+                                            }
+                                        }
+                                        "discord" -> {
+                                            if (com.arflix.tv.ui.screens.details.discord.DiscordRpcManager.isSupported) {
+                                                if (com.arflix.tv.ui.screens.details.discord.DiscordRpcManager.isLoggedInFlow.value) {
+                                                    com.arflix.tv.ui.screens.details.discord.DiscordRpcManager.logout()
+                                                } else {
+                                                    com.arflix.tv.ui.screens.details.discord.DiscordRpcManager.login(context)
                                                 }
                                             }
                                         }
@@ -1574,19 +1583,20 @@ fun SettingsScreen(
                     homeServerDisplayName = ""
                     homeServerUsername = ""
                     homeServerPassword = ""
-                    showHomeServerInput = true
+                    showHomeServerProviderPicker = true
                 },
                 onEditHomeServerConnection = { connection ->
                     homeServerUrl = connection.serverUrl
                     homeServerDisplayName = connection.displayName
                     homeServerUsername = connection.userName
                     homeServerPassword = ""
+                    homeServerKind = connection.serverKind
                     showHomeServerInput = true
                 },
                 onConnectPlexHomeServerClick = {
                     plexHomeServerDisplayName = ""
                     plexHomeServerUrl = ""
-                    showPlexHomeServerInput = true
+                    showCodeProviderPicker = true
                 },
                 onOpenHomeServerLibraries = { connection ->
                     homeServerLibrariesConnectionId = connection.connectionId
@@ -1659,6 +1669,7 @@ fun SettingsScreen(
                                     "catalogs" -> Icons.Default.Widgets
                                     "stremio" -> Icons.Default.Extension
                                     "accounts" -> Icons.Default.Person
+                                    "discord" -> Icons.Default.Link
                                     "cloud_sync" -> Icons.Default.Cloud
                                     "info_updates" -> Icons.Default.SystemUpdate
                                     else -> Icons.Default.Settings
@@ -1677,6 +1688,7 @@ fun SettingsScreen(
                                     "catalogs" -> stringResource(R.string.catalogs)
                                     "stremio" -> stringResource(R.string.addons)
                                     "accounts" -> stringResource(R.string.accounts)
+                                    "discord" -> stringResource(R.string.discord_rpc_title)
                                     "cloud_sync" -> stringResource(R.string.settings_cloud_sync_title)
                                     "info_updates" -> stringResource(R.string.settings_info_updates_title)
                                     else -> section.replaceFirstChar { it.uppercase() }
@@ -1789,18 +1801,19 @@ fun SettingsScreen(
                                 homeServerDisplayName = ""
                                 homeServerUsername = ""
                                 homeServerPassword = ""
-                                showHomeServerInput = true
+                                showHomeServerProviderPicker = true
                             },
                             onConnectPlex = {
                                 plexHomeServerDisplayName = ""
                                 plexHomeServerUrl = ""
-                                showPlexHomeServerInput = true
+                                showCodeProviderPicker = true
                             },
                             onEditConnection = { connection ->
                                 homeServerUrl = connection.serverUrl
                                 homeServerDisplayName = connection.displayName
                                 homeServerUsername = connection.userName
                                 homeServerPassword = ""
+                                homeServerKind = connection.serverKind
                                 showHomeServerInput = true
                             },
                             onOpenLibraries = { connection ->
@@ -1873,6 +1886,9 @@ fun SettingsScreen(
                             onTrackingWriteTarget = viewModel::setTrackingWriteTarget,
                             onNavigateToTelegram = onNavigateToTelegramSettings
                         )
+                        "discord" -> DiscordSettings(
+                            focusedIndex = if (activeZone == Zone.CONTENT) contentFocusIndex else -1
+                        )
                         "cloud_sync" -> CloudSyncSettings(
                             isCloudAuthenticated = uiState.isLoggedIn,
                             cloudEmail = uiState.accountEmail,
@@ -1942,10 +1958,41 @@ fun SettingsScreen(
             )
         }
 
+        if (showHomeServerProviderPicker) {
+            HomeServerProviderDialog(
+                onSelect = { kind ->
+                    homeServerKind = kind
+                    showHomeServerProviderPicker = false
+                    showHomeServerInput = true
+                },
+                onDismiss = { showHomeServerProviderPicker = false }
+            )
+        }
+
         if (showHomeServerInput) {
+            val activeKind = homeServerKind.takeUnless { it == HomeServerKind.UNKNOWN } ?: HomeServerKind.JELLYFIN
+            val isPlex = activeKind == HomeServerKind.PLEX
+            val providerName = when (activeKind) {
+                HomeServerKind.PLEX -> "Plex"
+                HomeServerKind.EMBY -> "Emby"
+                else -> "Jellyfin"
+            }
             InputModal(
-                title = stringResource(R.string.settings_home_server),
+                title = stringResource(R.string.homeserver_login_title, providerName),
+                headerLogo = when (activeKind) {
+                    HomeServerKind.PLEX -> R.drawable.logo_plex
+                    HomeServerKind.EMBY -> R.drawable.logo_emby
+                    else -> R.drawable.logo_jellyfin
+                },
+                headerLogoFillsTile = isPlex,
                 supportingText = stringResource(R.string.settings_home_server_https_note),
+                helpText = stringResource(
+                    when (activeKind) {
+                        HomeServerKind.PLEX -> R.string.homeserver_login_help_plex
+                        HomeServerKind.EMBY -> R.string.homeserver_login_help_emby
+                        else -> R.string.homeserver_login_help_jellyfin
+                    }
+                ),
                 fields = listOf(
                     InputField(
                         label = stringResource(R.string.settings_label_server_name),
@@ -1956,29 +2003,42 @@ fun SettingsScreen(
                     InputField(
                         label = stringResource(R.string.settings_label_server_url),
                         value = homeServerUrl,
-                        placeholder = stringResource(R.string.settings_ph_server_url),
+                        placeholder = when (activeKind) {
+                            HomeServerKind.PLEX -> "http://server:32400"
+                            HomeServerKind.EMBY -> "http://server:8096"
+                            else -> "http://server:8096"
+                        },
                         onValueChange = { homeServerUrl = it }
                     ),
                     InputField(
-                        label = stringResource(R.string.settings_label_username),
+                        label = stringResource(
+                            if (isPlex) R.string.settings_label_plex_username else R.string.settings_label_username
+                        ),
                         value = homeServerUsername,
-                        placeholder = stringResource(R.string.settings_ph_username_token),
+                        placeholder = if (isPlex) stringResource(R.string.settings_ph_plex_username) else "",
                         onValueChange = { homeServerUsername = it }
                     ),
                     InputField(
-                        label = stringResource(R.string.settings_label_password_token),
+                        label = stringResource(
+                            if (isPlex) R.string.settings_label_plex_password_token else R.string.settings_label_password
+                        ),
                         value = homeServerPassword,
                         isSecret = true,
                         onValueChange = { homeServerPassword = it }
                     )
                 ),
                 onConfirm = {
-                    if (homeServerUrl.isNotBlank() && homeServerPassword.isNotBlank()) {
+                    val needsUsername = !isPlex
+                    if (homeServerUrl.isNotBlank() &&
+                        homeServerPassword.isNotBlank() &&
+                        (!needsUsername || homeServerUsername.isNotBlank())
+                    ) {
                         viewModel.connectHomeServer(
                             serverUrl = homeServerUrl.trim(),
                             username = homeServerUsername.trim(),
                             password = homeServerPassword,
-                            displayName = homeServerDisplayName.trim()
+                            displayName = homeServerDisplayName.trim(),
+                            expectedKind = activeKind
                         )
                         homeServerDisplayName = ""
                         homeServerPassword = ""
@@ -1992,11 +2052,30 @@ fun SettingsScreen(
                 }
             )
         }
+        if (showCodeProviderPicker) {
+            HomeServerProviderDialog(
+                forCode = true,
+                onSelect = { kind ->
+                    homeServerCodeKind = kind
+                    showCodeProviderPicker = false
+                    showPlexHomeServerInput = true
+                },
+                onDismiss = { showCodeProviderPicker = false }
+            )
+        }
         if (showPlexHomeServerInput) {
+            val codeIsJellyfin = homeServerCodeKind == HomeServerKind.JELLYFIN
             InputModal(
-                title = stringResource(R.string.settings_connect_with_code),
+                title = stringResource(
+                    R.string.homeserver_code_title,
+                    if (codeIsJellyfin) "Jellyfin" else "Plex"
+                ),
+                headerLogo = if (codeIsJellyfin) R.drawable.logo_jellyfin else R.drawable.logo_plex,
+                headerLogoFillsTile = !codeIsJellyfin,
                 supportingText = stringResource(R.string.settings_home_server_https_note),
-                helpText = stringResource(R.string.settings_home_server_code_help),
+                helpText = stringResource(
+                    if (codeIsJellyfin) R.string.homeserver_code_help_jellyfin else R.string.homeserver_code_help_plex
+                ),
                 fields = listOf(
                     InputField(
                         label = stringResource(R.string.settings_label_server_name),
@@ -2005,20 +2084,25 @@ fun SettingsScreen(
                         onValueChange = { plexHomeServerDisplayName = it }
                     ),
                     InputField(
-                        label = stringResource(R.string.settings_label_server_url_optional),
+                        label = stringResource(
+                            if (codeIsJellyfin) R.string.settings_label_server_url else R.string.settings_label_server_url_optional
+                        ),
                         value = plexHomeServerUrl,
-                        placeholder = stringResource(R.string.settings_ph_server_url_discover),
+                        placeholder = if (codeIsJellyfin) "http://server:8096" else stringResource(R.string.settings_ph_server_url_discover),
                         onValueChange = { plexHomeServerUrl = it }
                     )
                 ),
                 onConfirm = {
-                    viewModel.startPlexHomeServerAuth(
-                        serverUrl = plexHomeServerUrl.trim(),
-                        displayName = plexHomeServerDisplayName.trim()
-                    )
-                    plexHomeServerDisplayName = ""
-                    plexHomeServerUrl = ""
-                    showPlexHomeServerInput = false
+                    if (!codeIsJellyfin || plexHomeServerUrl.isNotBlank()) {
+                        viewModel.startPlexHomeServerAuth(
+                            serverUrl = plexHomeServerUrl.trim(),
+                            displayName = plexHomeServerDisplayName.trim(),
+                            expectedKind = homeServerCodeKind
+                        )
+                        plexHomeServerDisplayName = ""
+                        plexHomeServerUrl = ""
+                        showPlexHomeServerInput = false
+                    }
                 },
                 onDismiss = {
                     plexHomeServerDisplayName = ""
@@ -2032,6 +2116,7 @@ fun SettingsScreen(
             ?.let { connection ->
                 HomeServerLibrariesDialog(
                     connection = connection,
+                    isReloading = uiState.isHomeServerConnecting,
                     onToggleLibrary = { library ->
                         viewModel.setHomeServerLibraryEnabled(
                             connection.connectionId,
@@ -2039,6 +2124,7 @@ fun SettingsScreen(
                             !library.enabled
                         )
                     },
+                    onReload = viewModel::reloadHomeServerLibraries,
                     onDismiss = { homeServerLibrariesConnectionId = null }
                 )
             }
@@ -2811,7 +2897,8 @@ private fun QualityFiltersModal(
                 modifier = Modifier
                     .width(760.dp)
                     .heightIn(max = 760.dp)
-                    .background(BackgroundElevated, RoundedCornerShape(16.dp))
+                    .background(ArvioSkin.colors.surfaceRaised, RoundedCornerShape(ArvioSkin.radius.lg))
+                    .border(1.dp, resolveAccentColor(fallback = Pink).copy(alpha = 0.22f), RoundedCornerShape(ArvioSkin.radius.lg))
                     .padding(24.dp)
                     .focusRequester(modalFocusRequester)
                     .focusable()
@@ -3055,7 +3142,8 @@ private fun QualityFilterEditorModal(
                 modifier = Modifier
                     .fillMaxWidth(if (LocalDeviceType.current.isTouchDevice()) 0.92f else 1f)
                     .widthIn(max = 760.dp)
-                    .background(BackgroundElevated, RoundedCornerShape(16.dp))
+                    .background(ArvioSkin.colors.surfaceRaised, RoundedCornerShape(ArvioSkin.radius.lg))
+                    .border(1.dp, resolveAccentColor(fallback = Pink).copy(alpha = 0.22f), RoundedCornerShape(ArvioSkin.radius.lg))
                     .padding(if (LocalDeviceType.current.isTouchDevice()) 20.dp else 24.dp)
                     .focusRequester(modalFocusRequester)
                     .focusable()
@@ -3197,21 +3285,9 @@ internal fun CloudEmailPasswordModal(
                     .fillMaxWidth(if (LocalDeviceType.current.isTouchDevice()) 0.92f else 1f)
                     .widthIn(max = 600.dp)
                     .background(ArvioSkin.colors.surfaceRaised, RoundedCornerShape(24.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                accentColor.copy(alpha = 0.07f),
-                                ArvioSkin.colors.surfaceRaised,
-                                ArvioSkin.colors.surfaceRaised
-                            )
-                        ),
-                        RoundedCornerShape(24.dp)
-                    )
                     .border(
-                        1.5.dp,
-                        Brush.verticalGradient(
-                            listOf(accentColor.copy(alpha = 0.75f), accentColor.copy(alpha = 0.18f))
-                        ),
+                        1.dp,
+                        accentColor.copy(alpha = 0.22f),
                         RoundedCornerShape(24.dp)
                     )
                     .verticalScroll(rememberScrollState())
@@ -3596,8 +3672,8 @@ internal fun CloudPairModal(
                         if (isMobile) Modifier.fillMaxWidth(0.92f).widthIn(max = 600.dp)
                         else Modifier.widthIn(max = modalWidth).fillMaxWidth(0.62f)
                     )
-                    .background(BackgroundElevated, RoundedCornerShape(16.dp))
-                    .border(1.dp, accentColor.copy(alpha = 0.26f), RoundedCornerShape(16.dp))
+                    .background(ArvioSkin.colors.surfaceRaised, RoundedCornerShape(ArvioSkin.radius.lg))
+                    .border(1.dp, accentColor.copy(alpha = 0.22f), RoundedCornerShape(ArvioSkin.radius.lg))
                     .padding(horizontal = if (isMobile) 20.dp else 24.dp, vertical = if (isMobile) 24.dp else 20.dp)
                     .focusRequester(modalFocusRequester)
                     .focusable()
@@ -3895,11 +3971,6 @@ private fun TraktActivationModal(
                     )
                     .clip(dialogShape)
                     .background(dialogColors.surfaceRaised)
-                    .background(Brush.linearGradient(listOf(
-                        accentColor.copy(alpha = 0.07f),
-                        dialogColors.surfaceRaised,
-                        dialogColors.surfaceRaised
-                    )))
                     .border(1.dp, accentColor.copy(alpha = 0.22f), dialogShape)
                     .padding(if (isMobile) 20.dp else 28.dp)
                     .onPreviewKeyEvent { event ->
@@ -4500,11 +4571,6 @@ private fun DiscordActivationModal(
                         )
                         .clip(dialogShape)
                         .background(dialogColors.surfaceRaised)
-                        .background(Brush.linearGradient(listOf(
-                            accentColor.copy(alpha = 0.07f),
-                            dialogColors.surfaceRaised,
-                            dialogColors.surfaceRaised
-                        )))
                         .border(1.dp, accentColor.copy(alpha = 0.22f), dialogShape)
                         .clickable(enabled = false) {}
                         .padding(if (isMobile) 20.dp else 28.dp)
@@ -4923,14 +4989,21 @@ private fun MobileSettingsMainPage(
                         else -> ""
                     },
                     isFocused = false,
+                    showDivider = false,
                     onClick = { onNavigate("Tracking Integrations") }
                 )
+            }
+        }
+
+        item {
+            MobileSettingsCategory(title = stringResource(R.string.discord_rpc_title).uppercase()) {
                 val isDiscordLoggedIn by com.arflix.tv.ui.screens.details.discord.DiscordRpcManager.isLoggedInFlow.collectAsStateWithLifecycle(initialValue = false)
                 val discordUsername by com.arflix.tv.ui.screens.details.discord.DiscordRpcManager.usernameFlow.collectAsStateWithLifecycle(initialValue = null)
                 val isDiscordSupported = com.arflix.tv.ui.screens.details.discord.DiscordRpcManager.isSupported
                 val context = LocalContext.current
                 MobileSettingsRow(
-                    icon = Icons.Default.Link,
+                    logoRes = R.drawable.logo_discord,
+                    logoImageSize = 58.dp,
                     title = stringResource(R.string.discord_rpc_title),
                     subtitle = when {
                         !isDiscordSupported -> stringResource(R.string.discord_not_included)
@@ -5853,7 +5926,8 @@ private fun UnknownSourcesModal(
                         if (LocalDeviceType.current.isTouchDevice()) Modifier.fillMaxWidth(0.92f).widthIn(max = 600.dp)
                         else Modifier.width(620.dp)
                     )
-                    .background(BackgroundElevated, RoundedCornerShape(18.dp))
+                    .background(ArvioSkin.colors.surfaceRaised, RoundedCornerShape(ArvioSkin.radius.lg))
+                    .border(1.dp, resolveAccentColor(fallback = Pink).copy(alpha = 0.22f), RoundedCornerShape(ArvioSkin.radius.lg))
                     .padding(if (LocalDeviceType.current.isTouchDevice()) 20.dp else 28.dp)
                     .focusRequester(focusRequester)
                     .focusable()
@@ -5942,7 +6016,7 @@ private fun UpdateActionButton(
 @Composable
 private fun tvSettingsSidebarGroup(section: String): String {
     return when (section) {
-        "appearance", "accounts", "cloud_sync", "profiles" -> stringResource(R.string.settings_group_profile)
+        "appearance", "accounts", "discord", "cloud_sync", "profiles" -> stringResource(R.string.settings_group_profile)
         "playback", "language", "subtitles", "ai_subtitles" -> stringResource(R.string.playback)
         "iptv", "stremio", "offline_downloads", "catalogs", "home_server" -> stringResource(R.string.sources)
         else -> stringResource(R.string.settings_group_system)
@@ -6489,6 +6563,7 @@ private fun tvSettingsSectionTitle(section: String): String {
         "stremio" -> stringResource(R.string.addons)
         "offline_downloads" -> stringResource(R.string.offline_downloads_section)
         "accounts" -> stringResource(R.string.accounts)
+        "discord" -> stringResource(R.string.discord_rpc_title)
         "cloud_sync" -> stringResource(R.string.settings_cloud_sync_title)
         "info_updates" -> stringResource(R.string.settings_info_updates_title)
         else -> section.replaceFirstChar { it.uppercase() }
@@ -6511,6 +6586,7 @@ private fun tvSettingsSectionDescription(section: String): String {
         "stremio" -> stringResource(R.string.settings_desc_stremio)
         "offline_downloads" -> stringResource(R.string.settings_desc_offline_downloads)
         "accounts" -> stringResource(R.string.settings_desc_accounts)
+        "discord" -> stringResource(R.string.settings_desc_discord)
         "cloud_sync" -> stringResource(R.string.settings_desc_cloud_sync)
         "info_updates" -> stringResource(R.string.settings_desc_info_updates)
         else -> stringResource(R.string.settings_desc_default)
@@ -6576,6 +6652,13 @@ private fun tvSettingsSectionPills(
         )
         "accounts" -> listOf(
             if (uiState.isTraktAuthenticated) stringResource(R.string.settings_trakt_connected) else stringResource(R.string.settings_trakt_off)
+        )
+        "discord" -> listOf(
+            if (com.arflix.tv.ui.screens.details.discord.DiscordRpcManager.isLoggedInFlow.collectAsStateWithLifecycle().value) {
+                stringResource(R.string.connected)
+            } else {
+                stringResource(R.string.settings_disconnected)
+            }
         )
         "cloud_sync" -> listOf(
             if (uiState.isLoggedIn) stringResource(R.string.settings_cloud_connected) else stringResource(R.string.settings_cloud_off),
@@ -6729,9 +6812,9 @@ private fun tvSettingsFocusedHelp(section: String, focusedIndex: Int): TvSetting
         "offline_downloads" -> TvSettingsHelp(stringResource(R.string.offline_downloads_section), stringResource(R.string.settings_desc_offline_downloads))
         "accounts" -> when (focusedIndex) {
             0 -> TvSettingsHelp(stringResource(R.string.settings_help_trakt), stringResource(R.string.settings_help_trakt_desc))
-            9 -> TvSettingsHelp(stringResource(R.string.discord_rpc_title), stringResource(R.string.discord_help_desc))
             else -> TvSettingsHelp(stringResource(R.string.settings_help_account_data), stringResource(R.string.settings_help_account_data_desc))
         }
+        "discord" -> TvSettingsHelp(stringResource(R.string.discord_rpc_title), stringResource(R.string.discord_help_desc))
         "cloud_sync" -> when (focusedIndex) {
             0 -> TvSettingsHelp(stringResource(R.string.cloud_account), stringResource(R.string.settings_help_cloud_account_desc))
             1 -> TvSettingsHelp(stringResource(R.string.force_cloud_sync), stringResource(R.string.settings_help_force_sync_desc))
@@ -7586,8 +7669,9 @@ private fun AiModelDialog(
                     if (isMobile) Modifier.fillMaxWidth().padding(horizontal = 16.dp)
                     else Modifier.width(480.dp)
                 )
-                .clip(RoundedCornerShape(16.dp))
-                .background(BackgroundElevated)
+                .clip(RoundedCornerShape(ArvioSkin.radius.lg))
+                .background(ArvioSkin.colors.surfaceRaised)
+                .border(1.dp, resolveAccentColor(fallback = Pink).copy(alpha = 0.22f), RoundedCornerShape(ArvioSkin.radius.lg))
         ) {
             Column(modifier = Modifier.fillMaxWidth().padding(24.dp)) {
                 Text(
@@ -7644,6 +7728,138 @@ private fun AiModelDialog(
 }
 
 @Composable
+private fun HomeServerProviderDialog(
+    onSelect: (HomeServerKind) -> Unit,
+    onDismiss: () -> Unit,
+    forCode: Boolean = false
+) {
+    val accentColor = resolveAccentColor(fallback = AccentYellow)
+    val focusRequester = remember { FocusRequester() }
+    var focusedIndex by remember { mutableIntStateOf(0) }
+    val options = if (forCode) {
+        listOf(
+            Triple(HomeServerKind.PLEX, "Plex", stringResource(R.string.homeserver_code_plex_desc)),
+            Triple(HomeServerKind.JELLYFIN, "Jellyfin", stringResource(R.string.homeserver_code_jellyfin_desc))
+        )
+    } else {
+        listOf(
+            Triple(HomeServerKind.PLEX, "Plex", stringResource(R.string.homeserver_provider_plex_desc)),
+            Triple(HomeServerKind.EMBY, "Emby", stringResource(R.string.homeserver_provider_emby_desc)),
+            Triple(HomeServerKind.JELLYFIN, "Jellyfin", stringResource(R.string.homeserver_provider_jellyfin_desc))
+        )
+    }
+    LaunchedEffect(Unit) {
+        runCatching { focusRequester.requestFocus() }
+    }
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        ModalScrim(onDismiss = onDismiss) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth(0.9f)
+                    .widthIn(max = 520.dp)
+                    .background(ArvioSkin.colors.surfaceRaised, RoundedCornerShape(ArvioSkin.radius.lg))
+                    .border(1.dp, accentColor.copy(alpha = 0.22f), RoundedCornerShape(ArvioSkin.radius.lg))
+                    .padding(20.dp)
+                    .focusRequester(focusRequester)
+                    .focusable()
+                    .onPreviewKeyEvent { event ->
+                        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        when (event.key) {
+                            Key.DirectionUp -> {
+                                focusedIndex = (focusedIndex - 1).coerceAtLeast(0)
+                                true
+                            }
+                            Key.DirectionDown -> {
+                                focusedIndex = (focusedIndex + 1).coerceAtMost(options.lastIndex)
+                                true
+                            }
+                            Key.Enter, Key.DirectionCenter -> {
+                                options.getOrNull(focusedIndex)?.let { onSelect(it.first) }
+                                true
+                            }
+                            Key.Back, Key.Escape -> {
+                                onDismiss()
+                                true
+                            }
+                            else -> false
+                        }
+                    }
+            ) {
+                Text(
+                    text = stringResource(
+                        if (forCode) R.string.settings_connect_with_code else R.string.homeserver_provider_title
+                    ),
+                    style = ArflixTypography.sectionTitle,
+                    color = TextPrimary
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = stringResource(
+                        if (forCode) R.string.homeserver_code_provider_subtitle else R.string.homeserver_provider_subtitle
+                    ),
+                    style = ArflixTypography.body,
+                    color = TextSecondary
+                )
+                Spacer(modifier = Modifier.height(18.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    options.forEachIndexed { index, (kind, label, note) ->
+                        val isFocused = index == focusedIndex
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    if (isFocused) accentColor.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.06f),
+                                    RoundedCornerShape(8.dp)
+                                )
+                                .border(
+                                    if (isFocused) 2.dp else 1.dp,
+                                    if (isFocused) accentColor else Color.White.copy(alpha = 0.08f),
+                                    RoundedCornerShape(8.dp)
+                                )
+                                .clickable {
+                                    focusedIndex = index
+                                    onSelect(kind)
+                                }
+                                .padding(horizontal = 14.dp, vertical = 13.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(Color.White.copy(alpha = 0.08f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                androidx.compose.foundation.Image(
+                                    painter = painterResource(
+                                        when (kind) {
+                                            HomeServerKind.PLEX -> R.drawable.logo_plex
+                                            HomeServerKind.EMBY -> R.drawable.logo_emby
+                                            else -> R.drawable.logo_jellyfin
+                                        }
+                                    ),
+                                    contentDescription = label,
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.size(if (kind == HomeServerKind.PLEX) 44.dp else 30.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(text = label, style = ArflixTypography.cardTitle, color = TextPrimary)
+                                Text(text = note, style = ArflixTypography.caption, color = TextSecondary)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun AiApiKeyDialog(
     currentKey: String,
     onSave: (String) -> Unit,
@@ -7669,8 +7885,9 @@ private fun AiApiKeyDialog(
                     if (isMobile) Modifier.fillMaxWidth().padding(horizontal = 16.dp)
                     else Modifier.width(520.dp)
                 )
-                .clip(RoundedCornerShape(16.dp))
-                .background(BackgroundElevated)
+                .clip(RoundedCornerShape(ArvioSkin.radius.lg))
+                .background(ArvioSkin.colors.surfaceRaised)
+                .border(1.dp, resolveAccentColor(fallback = Pink).copy(alpha = 0.22f), RoundedCornerShape(ArvioSkin.radius.lg))
         ) {
             Column(modifier = Modifier.fillMaxWidth().padding(24.dp)) {
                 Text(text = stringResource(R.string.ai_api_key_title), style = ArflixTypography.sectionTitle, color = TextPrimary)
@@ -7766,8 +7983,9 @@ private fun CustomUserAgentDialog(
                     if (isMobile) Modifier.fillMaxWidth().padding(horizontal = 16.dp)
                     else Modifier.width(520.dp)
                 )
-                .clip(RoundedCornerShape(16.dp))
-                .background(BackgroundElevated)
+                .clip(RoundedCornerShape(ArvioSkin.radius.lg))
+                .background(ArvioSkin.colors.surfaceRaised)
+                .border(1.dp, resolveAccentColor(fallback = Pink).copy(alpha = 0.22f), RoundedCornerShape(ArvioSkin.radius.lg))
         ) {
             Column(modifier = Modifier.fillMaxWidth().padding(24.dp)) {
                 Text(text = stringResource(R.string.custom_user_agent), style = ArflixTypography.sectionTitle, color = TextPrimary)
@@ -7978,8 +8196,8 @@ private fun IptvVodCategoriesDialog(
                     .fillMaxWidth(0.9f)
                     .widthIn(max = 680.dp)
                     .heightIn(max = 680.dp)
-                    .background(BackgroundElevated, RoundedCornerShape(12.dp))
-                    .border(1.dp, accentColor.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                    .background(ArvioSkin.colors.surfaceRaised, RoundedCornerShape(ArvioSkin.radius.lg))
+                    .border(1.dp, accentColor.copy(alpha = 0.22f), RoundedCornerShape(ArvioSkin.radius.lg))
                     .padding(20.dp)
                     .focusRequester(focusRequester)
                     .focusable()
@@ -8127,11 +8345,18 @@ private fun IptvVodCategoriesDialog(
 @Composable
 private fun HomeServerLibrariesDialog(
     connection: HomeServerConnection,
+    isReloading: Boolean,
     onToggleLibrary: (HomeServerCollection) -> Unit,
+    onReload: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val libraries = connection.collections.filter { isHomeServerVideoLibraryType(it.type) }
-    var focusedIndex by remember(connection.connectionId, libraries.size) { mutableIntStateOf(0) }
+    // Focus slots: libraries first, then the reload action and the done action.
+    val reloadIndex = libraries.size
+    val doneIndex = libraries.size + 1
+    var focusedIndex by remember(connection.connectionId, libraries.size) {
+        mutableIntStateOf(if (libraries.isEmpty()) reloadIndex else 0)
+    }
     val focusRequester = remember { FocusRequester() }
     val accentColor = resolveAccentColor(fallback = AccentYellow)
     val listState = rememberLazyListState()
@@ -8140,7 +8365,7 @@ private fun HomeServerLibrariesDialog(
         focusRequester.requestFocus()
     }
     LaunchedEffect(focusedIndex) {
-        if (libraries.isNotEmpty()) listState.animateScrollToItem(focusedIndex)
+        if (focusedIndex < libraries.size) listState.animateScrollToItem(focusedIndex)
     }
 
     androidx.compose.ui.window.Dialog(
@@ -8153,8 +8378,8 @@ private fun HomeServerLibrariesDialog(
                     .fillMaxWidth(0.9f)
                     .widthIn(max = 620.dp)
                     .heightIn(max = 620.dp)
-                    .background(BackgroundElevated, RoundedCornerShape(12.dp))
-                    .border(1.dp, accentColor.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                    .background(ArvioSkin.colors.surfaceRaised, RoundedCornerShape(ArvioSkin.radius.lg))
+                    .border(1.dp, accentColor.copy(alpha = 0.22f), RoundedCornerShape(ArvioSkin.radius.lg))
                     .padding(20.dp)
                     .focusRequester(focusRequester)
                     .focusable()
@@ -8166,11 +8391,15 @@ private fun HomeServerLibrariesDialog(
                                 true
                             }
                             Key.DirectionDown -> {
-                                focusedIndex = (focusedIndex + 1).coerceAtMost((libraries.size - 1).coerceAtLeast(0))
+                                focusedIndex = (focusedIndex + 1).coerceAtMost(doneIndex)
                                 true
                             }
                             Key.Enter, Key.DirectionCenter -> {
-                                libraries.getOrNull(focusedIndex)?.let(onToggleLibrary)
+                                when (focusedIndex) {
+                                    doneIndex -> onDismiss()
+                                    reloadIndex -> if (!isReloading) onReload()
+                                    else -> libraries.getOrNull(focusedIndex)?.let(onToggleLibrary)
+                                }
                                 true
                             }
                             Key.Back, Key.Escape -> {
@@ -8254,15 +8483,50 @@ private fun HomeServerLibrariesDialog(
                 }
 
                 Spacer(modifier = Modifier.height(18.dp))
-                Text(
-                    text = stringResource(R.string.done),
-                    style = ArflixTypography.button,
-                    color = accentColor,
-                    modifier = Modifier
-                        .align(Alignment.End)
-                        .clickable(onClick = onDismiss)
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
-                )
+                Row(
+                    modifier = Modifier.align(Alignment.End),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val reloadFocused = focusedIndex == reloadIndex
+                    Text(
+                        text = if (isReloading) "…" else stringResource(R.string.settings_reload_libraries),
+                        style = ArflixTypography.button,
+                        color = accentColor,
+                        modifier = Modifier
+                            .background(
+                                if (reloadFocused) accentColor.copy(alpha = 0.18f) else Color.Transparent,
+                                RoundedCornerShape(8.dp)
+                            )
+                            .border(
+                                if (reloadFocused) 2.dp else 0.dp,
+                                if (reloadFocused) accentColor else Color.Transparent,
+                                RoundedCornerShape(8.dp)
+                            )
+                            .clickable(enabled = !isReloading) {
+                                focusedIndex = reloadIndex
+                                onReload()
+                            }
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                    val doneFocused = focusedIndex == doneIndex
+                    Text(
+                        text = stringResource(R.string.done),
+                        style = ArflixTypography.button,
+                        color = accentColor,
+                        modifier = Modifier
+                            .background(
+                                if (doneFocused) accentColor.copy(alpha = 0.18f) else Color.Transparent,
+                                RoundedCornerShape(8.dp)
+                            )
+                            .border(
+                                if (doneFocused) 2.dp else 0.dp,
+                                if (doneFocused) accentColor else Color.Transparent,
+                                RoundedCornerShape(8.dp)
+                            )
+                            .clickable(onClick = onDismiss)
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                }
             }
         }
     }
@@ -8986,11 +9250,6 @@ private fun CatalogDiscoveryModal(
                     .fillMaxSize()
                     .clip(dialogShape)
                     .background(dialogColors.surfaceRaised)
-                    .background(Brush.linearGradient(listOf(
-                        accentColor.copy(alpha = 0.07f),
-                        dialogColors.surfaceRaised,
-                        dialogColors.surfaceRaised
-                    )))
                     .border(1.dp, accentColor.copy(alpha = 0.22f), dialogShape)
                     .padding(if (isCompact) 16.dp else 24.dp)
             ) {
@@ -10937,7 +11196,8 @@ private fun AccountsSettings(
             onConnect = { if (isTraktPolling) onCancelTrakt() else onConnectTrakt() },
             onDisconnect = onDisconnectTrakt,
             modifier = Modifier.settingsFocusSlot(0),
-            expirationText = null  // Don't show expiration - Trakt tokens auto-refresh
+            expirationText = null,  // Don't show expiration - Trakt tokens auto-refresh
+            logoRes = R.drawable.logo_trakt
         )
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -10955,7 +11215,8 @@ private fun AccountsSettings(
             onConnect = onConnectMdbList,
             onDisconnect = onDisconnectMdbList,
             modifier = Modifier.settingsFocusSlot(1),
-            expirationText = null
+            expirationText = null,
+            logoRes = R.drawable.logo_mdblist
         )
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -10973,7 +11234,8 @@ private fun AccountsSettings(
             onConnect = { if (isSimklPolling) onCancelSimkl() else onConnectSimkl() },
             onDisconnect = onDisconnectSimkl,
             modifier = Modifier.settingsFocusSlot(2),
-            expirationText = null
+            expirationText = null,
+            logoRes = R.drawable.logo_simkl
         )
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -11050,14 +11312,17 @@ private fun AccountsSettings(
             onToggle = { enabled -> if (isSimklConnected) onTrackingWriteTarget(com.arflix.tv.data.repository.sync.SyncProvider.SIMKL, enabled) },
             modifier = Modifier.settingsFocusSlot(7)
         )
+    }
+}
 
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Discord RPC
-        val context = LocalContext.current
-        val isDiscordLoggedIn by com.arflix.tv.ui.screens.details.discord.DiscordRpcManager.isLoggedInFlow.collectAsStateWithLifecycle(initialValue = false)
-        val discordUsername by com.arflix.tv.ui.screens.details.discord.DiscordRpcManager.usernameFlow.collectAsStateWithLifecycle(initialValue = null)
-        val isDiscordSupported = com.arflix.tv.ui.screens.details.discord.DiscordRpcManager.isSupported
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun DiscordSettings(focusedIndex: Int) {
+    val context = LocalContext.current
+    val isDiscordLoggedIn by com.arflix.tv.ui.screens.details.discord.DiscordRpcManager.isLoggedInFlow.collectAsStateWithLifecycle(initialValue = false)
+    val discordUsername by com.arflix.tv.ui.screens.details.discord.DiscordRpcManager.usernameFlow.collectAsStateWithLifecycle(initialValue = null)
+    val isDiscordSupported = com.arflix.tv.ui.screens.details.discord.DiscordRpcManager.isSupported
+    Column {
         AccountRow(
             icon = Icons.Default.Link,
             name = stringResource(R.string.discord_rich_presence_title),
@@ -11071,14 +11336,16 @@ private fun AccountsSettings(
             isEnabled = isDiscordSupported,
             authCode = null,
             authUrl = null,
-            isFocused = focusedIndex == 8,
+            isFocused = focusedIndex == 0,
             onConnect = {
                 com.arflix.tv.ui.screens.details.discord.DiscordRpcManager.login(context)
             },
             onDisconnect = {
                 com.arflix.tv.ui.screens.details.discord.DiscordRpcManager.logout()
             },
-            modifier = Modifier.settingsFocusSlot(8)
+            modifier = Modifier.settingsFocusSlot(0),
+            logoRes = R.drawable.logo_discord,
+            logoImageSize = 58.dp
         )
     }
 }
@@ -11119,11 +11386,6 @@ private fun MdbListConnectDialog(
                     .fillMaxWidth(0.92f)
                     .clip(dialogShape)
                     .background(dialogColors.surfaceRaised)
-                    .background(Brush.linearGradient(listOf(
-                        accentColor.copy(alpha = 0.07f),
-                        dialogColors.surfaceRaised,
-                        dialogColors.surfaceRaised
-                    )))
                     .border(1.dp, accentColor.copy(alpha = 0.22f), dialogShape)
                     .padding(if (LocalDeviceType.current.isTouchDevice()) 20.dp else 28.dp)
                     .onPreviewKeyEvent { event ->
@@ -11514,8 +11776,8 @@ private fun AccountDisconnectConfirmDialog(
         Column(
             modifier = Modifier
                 .widthIn(max = 360.dp)
-                .background(BackgroundElevated, RoundedCornerShape(16.dp))
-                .border(1.dp, accentColor.copy(alpha = 0.22f), RoundedCornerShape(16.dp))
+                .background(ArvioSkin.colors.surfaceRaised, RoundedCornerShape(ArvioSkin.radius.lg))
+                .border(1.dp, accentColor.copy(alpha = 0.22f), RoundedCornerShape(ArvioSkin.radius.lg))
                 .clickable(enabled = false) {}
                 .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -11705,7 +11967,7 @@ private fun TrackingIntegrationsPage(
         MobileSettingsCategory(title = stringResource(R.string.settings_tracking_section_services)) {
             // Trakt
             TrackingServiceRow(
-                iconRes = R.drawable.ic_trakt,
+                iconRes = R.drawable.logo_trakt,
                 title = "Trakt",
                 tagline = stringResource(R.string.settings_trakt_tagline),
                 isConnected = uiState.isTraktAuthenticated,
@@ -11718,7 +11980,7 @@ private fun TrackingIntegrationsPage(
 
             // MDBList
             TrackingServiceRow(
-                iconRes = R.drawable.ic_mdblist,
+                iconRes = R.drawable.logo_mdblist,
                 title = "MDBList",
                 tagline = stringResource(R.string.settings_mdblist_tagline),
                 isConnected = uiState.isMdbListConnected,
@@ -11731,7 +11993,7 @@ private fun TrackingIntegrationsPage(
 
             // Simkl
             TrackingServiceRow(
-                iconRes = R.drawable.ic_simkl,
+                iconRes = R.drawable.logo_simkl,
                 title = "Simkl",
                 tagline = stringResource(R.string.settings_simkl_tagline),
                 isConnected = uiState.isSimklConnected,
@@ -11941,11 +12203,11 @@ private fun TrackingServiceRow(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                Icon(
+                androidx.compose.foundation.Image(
                     painter = painterResource(id = iconRes),
-                    contentDescription = null,
-                    tint = TextSecondary,
-                    modifier = Modifier.size(24.dp)
+                    contentDescription = title,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp))
                 )
                 Spacer(modifier = Modifier.width(16.dp))
                 Column {
@@ -12037,7 +12299,9 @@ private fun AccountRow(
     onDisconnect: () -> Unit,
     modifier: Modifier = Modifier,
     secondaryActionLabel: String? = null,
-    expirationText: String? = null
+    expirationText: String? = null,
+    @androidx.annotation.DrawableRes logoRes: Int? = null,
+    logoImageSize: androidx.compose.ui.unit.Dp = 32.dp
 ) {
     val focusRingColor = resolveAccentColor(fallback = Pink)
     val focusContentColor = contrastingContentColor(focusRingColor)
@@ -12064,13 +12328,28 @@ private fun AccountRow(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = TextSecondary,
-                    modifier = Modifier.size(19.dp)
-                )
-                Spacer(modifier = Modifier.width(12.dp))
+                if (logoRes != null) {
+                    Box(
+                        modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        androidx.compose.foundation.Image(
+                            painter = painterResource(logoRes),
+                            contentDescription = name,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.requiredSize(logoImageSize)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(14.dp))
+                } else {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = TextSecondary,
+                        modifier = Modifier.size(19.dp)
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = name,
@@ -12309,7 +12588,8 @@ private fun InputModalLegacy(
             Column(
                 modifier = Modifier
                     .width(550.dp)
-                    .background(BackgroundElevated, RoundedCornerShape(16.dp))
+                    .background(ArvioSkin.colors.surfaceRaised, RoundedCornerShape(ArvioSkin.radius.lg))
+                    .border(1.dp, resolveAccentColor(fallback = Pink).copy(alpha = 0.22f), RoundedCornerShape(ArvioSkin.radius.lg))
                     .padding(32.dp)
                     .onPreviewKeyEvent { event ->
                         if (event.type == KeyEventType.KeyDown) {
@@ -12544,6 +12824,8 @@ private fun InputModal(
     toggleFields: List<ToggleField> = emptyList(),
     confirmLabel: String = tr("Confirm"),
     confirmEnabled: Boolean = true,
+    @androidx.annotation.DrawableRes headerLogo: Int? = null,
+    headerLogoFillsTile: Boolean = false,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -12678,13 +12960,6 @@ private fun InputModal(
                     .heightIn(max = maxDialogHeight)
                     .clip(modalShape)
                     .background(modalColors.surfaceRaised)
-                    .background(
-                        Brush.linearGradient(listOf(
-                            accentColor.copy(alpha = 0.07f),
-                            modalColors.surfaceRaised,
-                            modalColors.surfaceRaised
-                        ))
-                    )
                     .border(1.dp, accentColor.copy(alpha = 0.22f), modalShape)
                     .padding(horizontal = if (isTouchDevice) 20.dp else 28.dp, vertical = 24.dp)
                     .focusRequester(modalFocusRequester)
@@ -12784,7 +13059,17 @@ private fun InputModal(
                             .border(1.dp, accentColor.copy(alpha = 0.2f), RoundedCornerShape(16.dp)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Default.Add, contentDescription = null, tint = accentColor, modifier = Modifier.size(22.dp))
+                        if (headerLogo != null) {
+                            androidx.compose.foundation.Image(
+                                painter = painterResource(headerLogo),
+                                contentDescription = title,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.size(if (headerLogoFillsTile) 52.dp else 34.dp)
+                                    .then(if (headerLogoFillsTile) Modifier.clip(RoundedCornerShape(16.dp)) else Modifier)
+                            )
+                        } else {
+                            Icon(Icons.Default.Add, contentDescription = null, tint = accentColor, modifier = Modifier.size(22.dp))
+                        }
                     }
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(text = title, style = ArflixTypography.sectionTitle, color = TextPrimary)
@@ -12844,12 +13129,10 @@ private fun InputModal(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.padding(bottom = 6.dp)
                             ) {
-                                Box(Modifier.width(3.dp).height(16.dp).background(if (isFocused) accentColor else Color.White.copy(alpha = 0.12f), RoundedCornerShape(2.dp)))
-                                Spacer(modifier = Modifier.width(9.dp))
                                 Text(
                                     text = field.label,
                                     style = ArflixTypography.caption.copy(fontWeight = FontWeight.SemiBold),
-                                    color = if (isFocused) TextPrimary else TextSecondary
+                                    color = accentColor
                                 )
                             }
                             if (field.helper.isNotBlank()) {
@@ -12859,7 +13142,7 @@ private fun InputModal(
                                     color = TextSecondary.copy(alpha = 0.68f),
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(start = 30.dp, bottom = 6.dp)
+                                    modifier = Modifier.padding(bottom = 6.dp)
                                 )
                             }
 
@@ -13192,7 +13475,8 @@ private fun SubtitlePickerModal(
                         if (LocalDeviceType.current.isTouchDevice()) Modifier.fillMaxWidth(0.92f).widthIn(max = 520.dp)
                         else Modifier.width(520.dp)
                     )
-                    .background(BackgroundElevated, RoundedCornerShape(16.dp))
+                    .background(ArvioSkin.colors.surfaceRaised, RoundedCornerShape(ArvioSkin.radius.lg))
+                    .border(1.dp, resolveAccentColor(fallback = Pink).copy(alpha = 0.22f), RoundedCornerShape(ArvioSkin.radius.lg))
                     .padding(if (LocalDeviceType.current.isTouchDevice()) 20.dp else 28.dp)
                     .focusRequester(focusRequester)
                     .focusable()
@@ -13321,8 +13605,8 @@ private fun UiModeWarningDialog(
                         if (LocalDeviceType.current.isTouchDevice()) Modifier.fillMaxWidth(0.92f).widthIn(max = 400.dp)
                         else Modifier.width(400.dp)
                     )
-                    .background(BackgroundElevated.copy(alpha = 0.96f), RoundedCornerShape(18.dp))
-                    .border(1.dp, accentColor.copy(alpha = 0.2f), RoundedCornerShape(16.dp))
+                    .background(ArvioSkin.colors.surfaceRaised, RoundedCornerShape(ArvioSkin.radius.lg))
+                    .border(1.dp, accentColor.copy(alpha = 0.22f), RoundedCornerShape(ArvioSkin.radius.lg))
                     .padding(if (LocalDeviceType.current.isTouchDevice()) 20.dp else 28.dp)
                     .focusRequester(focusRequester)
                     .focusable()
@@ -13877,7 +14161,8 @@ private fun CatalogPackDeleteConfirmDialog(
                         if (isTouchDevice) Modifier.fillMaxWidth(0.92f).widthIn(max = 400.dp)
                         else Modifier.width(400.dp)
                     )
-                    .background(BackgroundElevated, RoundedCornerShape(16.dp))
+                    .background(ArvioSkin.colors.surfaceRaised, RoundedCornerShape(ArvioSkin.radius.lg))
+                    .border(1.dp, resolveAccentColor(fallback = Pink).copy(alpha = 0.22f), RoundedCornerShape(ArvioSkin.radius.lg))
                     .padding(if (isTouchDevice) 20.dp else 28.dp)
                     .focusRequester(focusRequester)
                     .focusable()

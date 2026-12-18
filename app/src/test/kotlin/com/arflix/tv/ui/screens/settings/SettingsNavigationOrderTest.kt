@@ -43,8 +43,8 @@ class SettingsNavigationOrderTest {
     @Test
     fun `appearance starts the profile category and occurs only once`() {
         val sections = settingsSectionOrder()
-        assertThat(sections.take(4)).containsExactly(
-            "appearance", "profiles", "cloud_sync", "accounts"
+        assertThat(sections.take(5)).containsExactly(
+            "appearance", "profiles", "cloud_sync", "accounts", "discord"
         ).inOrder()
         assertThat(sections.count { it == "appearance" }).isEqualTo(1)
         assertThat(sections.takeLast(2)).containsExactly("network", "info_updates").inOrder()

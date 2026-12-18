@@ -31,11 +31,13 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.FormBody
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Headers
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
+import java.util.concurrent.TimeUnit
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.net.URLDecoder
@@ -275,6 +277,11 @@ internal object HomeServerSourceCacheKey {
     }
 }
 
+private class HomeServerHttpException(val code: Int, message: String) : IllegalStateException(message)
+
+private class HomeServerAuthException(val code: Int, message: String, cause: Throwable?) :
+    IllegalStateException(message, cause)
+
 @Singleton
 class HomeServerRepository @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -290,6 +297,10 @@ class HomeServerRepository @Inject constructor(
         private const val SOURCE_CACHE_MAX_ENTRIES = 128
         private const val SOURCE_CACHE_TTL_MS = 30L * 60L * 1000L
         private const val EMPTY_SOURCE_CACHE_TTL_MS = 30L * 1000L
+        private const val PLEX_PROBE_CONNECT_TIMEOUT_SECONDS = 6L
+        private const val PLEX_PROBE_CALL_TIMEOUT_SECONDS = 10L
+        private val PRIVATE_IPV4_REGEX =
+            Regex("""^(10\.|127\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)\d+\.\d+(\.\d+)?$""")
 
         fun catalogServerKey(connection: HomeServerConnection): String {
             return connection.serverId.ifBlank { connection.connectionId }.ifBlank {
@@ -331,7 +342,9 @@ class HomeServerRepository @Inject constructor(
     private data class PlexResourceConnection(
         val uri: String,
         val local: Boolean,
-        val relay: Boolean
+        val relay: Boolean,
+        // Plain http://ip:port route, used when *.plex.direct cannot be resolved (e.g. router DNS-rebind protection).
+        val directUri: String = ""
     )
 
     private data class PlexResourceDevice(
@@ -373,7 +386,8 @@ class HomeServerRepository @Inject constructor(
         rawUrl: String,
         username: String,
         password: String,
-        displayName: String = ""
+        displayName: String = "",
+        expectedKind: HomeServerKind = HomeServerKind.UNKNOWN
     ): Result<HomeServerConnection> =
         withContext(Dispatchers.IO) {
             runCatching {
@@ -384,24 +398,60 @@ class HomeServerRepository @Inject constructor(
                 require(password.isNotBlank()) { context.getString(R.string.homeserver_enter_password) }
 
                 val publicInfo = fetchPublicInfo(serverUrl)
-                val detectedKind = publicInfo.serverKind
+                val autoDetectedKind = publicInfo.serverKind
                     .takeUnless { it == HomeServerKind.UNKNOWN }
                     ?: detectServerKind(publicInfo.productName, publicInfo.serverName)
-                if (detectedKind == HomeServerKind.PLEX) {
-                    val connection = buildPlexConnection(
-                        accountToken = password,
-                        preferredServerUrl = serverUrl,
-                        preferredUsername = trimmedUsername,
-                        preferredInfo = publicInfo,
-                        displayName = trimmedDisplayName
+                if (expectedKind != HomeServerKind.UNKNOWN &&
+                    autoDetectedKind != HomeServerKind.UNKNOWN &&
+                    autoDetectedKind != expectedKind
+                ) {
+                    error(
+                        context.getString(
+                            R.string.homeserver_wrong_server_type,
+                            specificHomeServerKindLabel(autoDetectedKind),
+                            specificHomeServerKindLabel(expectedKind)
+                        )
                     )
+                }
+                val detectedKind = autoDetectedKind.takeUnless { it == HomeServerKind.UNKNOWN } ?: expectedKind
+                if (detectedKind == HomeServerKind.PLEX) {
+                    fun build(token: String, serverToken: String = "") = withLibraries(
+                        buildPlexConnection(
+                            accountToken = token,
+                            preferredServerUrl = serverUrl,
+                            preferredUsername = trimmedUsername,
+                            preferredInfo = publicInfo,
+                            displayName = trimmedDisplayName,
+                            serverTokenOverride = serverToken
+                        )
+                    )
+                    // The secret is normally an X-Plex-Token; if the server rejects it,
+                    // treat it as the Plex account password and sign in via plex.tv.
+                    val connection = try {
+                        build(password)
+                    } catch (e: HomeServerAuthException) {
+                        if (trimmedUsername.isBlank()) throw e
+                        val accountToken = signInPlexAccount(trimmedUsername, password)
+                        try {
+                            build(accountToken)
+                        } catch (_: HomeServerAuthException) {
+                            // Not the server owner: the server only accepts its own access token
+                            // from the account's shared resources.
+                            val serverToken = resolvePlexServerToken(accountToken, publicInfo.serverId)
+                            if (serverToken.isBlank()) {
+                                error(context.getString(R.string.homeserver_plex_no_access))
+                            }
+                            build(accountToken, serverToken)
+                        }
+                    }
                     saveConnection(connection)
+                    if (connection.collections.isEmpty()) refreshLibrariesInBackground(connection)
                     return@runCatching connection
                 }
 
                 require(trimmedUsername.isNotBlank()) { context.getString(R.string.homeserver_enter_username) }
                 val auth = authenticate(serverUrl, trimmedUsername, password)
-                val connectionShell = HomeServerConnection(
+                val connectionShell = withLibraries(HomeServerConnection(
                     enabled = true,
                     connectionId = createConnectionId(serverUrl, detectedKind, auth.userId.ifBlank { trimmedUsername }),
                     serverUrl = serverUrl,
@@ -414,9 +464,9 @@ class HomeServerRepository @Inject constructor(
                     accessToken = auth.accessToken,
                     accountToken = auth.accountToken,
                     lastConnectedAt = System.currentTimeMillis()
-                )
+                ))
                 saveConnection(connectionShell)
-                refreshLibrariesInBackground(connectionShell)
+                if (connectionShell.collections.isEmpty()) refreshLibrariesInBackground(connectionShell)
                 connectionShell
             }
         }
@@ -429,19 +479,55 @@ class HomeServerRepository @Inject constructor(
     ): Result<HomeServerConnection> =
         withContext(Dispatchers.IO) {
             runCatching {
-                val connection = buildPlexConnection(
-                    accountToken = accountToken,
-                    preferredServerUrl = preferredServerUrl,
-                    preferredUsername = "",
-                    preferredInfo = null,
-                    displayName = displayName.trim(),
-                    onProgress = onProgress
+                val connection = withLibraries(
+                    buildPlexConnection(
+                        accountToken = accountToken,
+                        preferredServerUrl = preferredServerUrl,
+                        preferredUsername = "",
+                        preferredInfo = null,
+                        displayName = displayName.trim(),
+                        onProgress = onProgress
+                    )
                 )
                 saveConnection(connection)
-                refreshLibrariesInBackground(connection)
+                if (connection.collections.isEmpty()) refreshLibrariesInBackground(connection)
                 connection
             }
         }
+
+    // Libraries are loaded before the caller syncs catalogs, otherwise they would see 0 libraries.
+    private fun withLibraries(connection: HomeServerConnection): HomeServerConnection {
+        val collections = try {
+            fetchCollections(connection)
+        } catch (e: HomeServerHttpException) {
+            // /identity is public, so a rejected token only shows up here.
+            if (e.code == 401 || e.code == 403) {
+                throw HomeServerAuthException(e.code, context.getString(R.string.homeserver_auth_rejected, e.code), e)
+            }
+            emptyList()
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            emptyList()
+        }
+        return if (collections.isEmpty()) connection else connection.copy(collections = collections)
+    }
+
+    suspend fun refreshLibraries(): Result<List<HomeServerConnection>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val current = currentConnections()
+            require(current.isNotEmpty()) { context.getString(R.string.homeserver_none_connected) }
+            val updated = current.map { existing ->
+                if (!existing.isUsable) {
+                    existing
+                } else {
+                    val fetched = fetchCollections(existing)
+                    existing.copy(collections = mergeCollectionStates(fetched, existing.collections))
+                }
+            }
+            saveConnections(updated)
+            updated
+        }
+    }
 
     suspend fun testConnection(): Result<HomeServerConnection> = withContext(Dispatchers.IO) {
         testConnections().map { it.first() }
@@ -465,15 +551,35 @@ class HomeServerRepository @Inject constructor(
         }
     }
 
-    suspend fun startHomeServerCodeAuth(serverUrl: String): Result<PlexPinAuthSession> = withContext(Dispatchers.IO) {
+    suspend fun startHomeServerCodeAuth(
+        serverUrl: String,
+        expectedKind: HomeServerKind = HomeServerKind.UNKNOWN
+    ): Result<PlexPinAuthSession> = withContext(Dispatchers.IO) {
         runCatching {
             val normalizedUrl = normalizeServerUrl(serverUrl)
-            if (normalizedUrl.isBlank()) return@runCatching startPlexPinAuthInternal()
+            if (normalizedUrl.isBlank()) {
+                if (expectedKind == HomeServerKind.JELLYFIN) {
+                    error(context.getString(R.string.homeserver_code_url_required))
+                }
+                return@runCatching startPlexPinAuthInternal()
+            }
 
             val publicInfo = fetchPublicInfo(normalizedUrl)
             val detectedKind = publicInfo.serverKind
                 .takeUnless { it == HomeServerKind.UNKNOWN }
                 ?: detectServerKind(publicInfo.productName, publicInfo.serverName)
+            if (expectedKind != HomeServerKind.UNKNOWN &&
+                detectedKind != HomeServerKind.UNKNOWN &&
+                detectedKind != expectedKind
+            ) {
+                error(
+                    context.getString(
+                        R.string.homeserver_wrong_server_type,
+                        specificHomeServerKindLabel(detectedKind),
+                        specificHomeServerKindLabel(expectedKind)
+                    )
+                )
+            }
             when (detectedKind) {
                 HomeServerKind.JELLYFIN -> startJellyfinQuickConnect(normalizedUrl)
                 HomeServerKind.PLEX -> startPlexPinAuthInternal().copy(serverUrl = normalizedUrl)
@@ -1096,6 +1202,33 @@ class HomeServerRepository @Inject constructor(
         .add("X-Plex-Platform", "Android")
         .build()
 
+    private fun signInPlexAccount(login: String, password: String): String {
+        val request = Request.Builder()
+            .url("https://plex.tv/api/v2/users/signin")
+            .headersWith(plexPublicHeaders())
+            .post(FormBody.Builder().add("login", login).add("password", password).build())
+            .build()
+        okHttpClient.newCall(request).execute().use { response ->
+            val json = JsonParser().parse(response.body?.string().orEmpty()).asJsonObjectOrNull()
+                ?: JsonObject()
+            if (!response.isSuccessful) {
+                val errorCode = json.array("errors")
+                    .firstNotNullOfOrNull { it.asJsonObjectOrNull()?.int("code") }
+                val message = when {
+                    // 1029: account has two-factor authentication enabled.
+                    errorCode == 1029 -> context.getString(R.string.homeserver_plex_2fa_required)
+                    response.code == 401 || response.code == 403 ->
+                        context.getString(R.string.homeserver_plex_signin_rejected)
+                    else -> context.getString(R.string.homeserver_signin_failed_code, response.code)
+                }
+                throw IllegalStateException(message)
+            }
+            return json.string("authToken").ifBlank {
+                error(context.getString(R.string.homeserver_missing_token))
+            }
+        }
+    }
+
     private fun plexHeaders(token: String? = null): Map<String, String> = buildMap {
         put("Accept", "application/json")
         put("User-Agent", "StreamNet/${BuildConfig.VERSION_NAME}")
@@ -1175,15 +1308,22 @@ class HomeServerRepository @Inject constructor(
         okHttpClient.newCall(request).execute().use { response ->
             val body = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
-                error(context.getString(R.string.homeserver_request_failed, response.code))
+                throw HomeServerHttpException(
+                    response.code,
+                    context.getString(R.string.homeserver_request_failed, response.code)
+                )
             }
             return JsonParser().parse(body).asJsonObjectOrNull() ?: JsonObject()
         }
     }
 
-    private fun getText(url: String, connection: HomeServerConnection? = null): String {
+    private fun getText(
+        url: String,
+        connection: HomeServerConnection? = null,
+        client: OkHttpClient = okHttpClient
+    ): String {
         val request = requestBuilder(url, connection).get().build()
-        okHttpClient.newCall(request).execute().use { response ->
+        client.newCall(request).execute().use { response ->
             val body = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
                 error(context.getString(R.string.homeserver_request_failed, response.code))
@@ -1235,9 +1375,21 @@ class HomeServerRepository @Inject constructor(
         )
     }
 
-    private fun fetchSystemInfo(connection: HomeServerConnection): ServerInfo {
+    private val plexProbeClient: OkHttpClient by lazy {
+        okHttpClient.newBuilder()
+            .connectTimeout(PLEX_PROBE_CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .callTimeout(PLEX_PROBE_CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(false)
+            .build()
+    }
+
+    private fun fetchSystemInfo(connection: HomeServerConnection, probe: Boolean = false): ServerInfo {
         if (connection.serverKind == HomeServerKind.PLEX) {
-            val identity = getText(buildUrl(connection.serverUrl, "/identity"), connection)
+            val identity = getText(
+                buildUrl(connection.serverUrl, "/identity"),
+                connection,
+                if (probe) plexProbeClient else okHttpClient
+            )
             val (identityName, identityId) = parsePlexIdentity(identity)
             return ServerInfo(
                 serverName = identityName.ifBlank { connection.serverName },
@@ -1317,6 +1469,7 @@ class HomeServerRepository @Inject constructor(
         preferredUsername: String,
         preferredInfo: ServerInfo?,
         displayName: String = "",
+        serverTokenOverride: String = "",
         onProgress: (HomeServerCodeAuthPhase) -> Unit = {}
     ): HomeServerConnection {
         val trimmedAccountToken = accountToken.trim()
@@ -1360,7 +1513,8 @@ class HomeServerRepository @Inject constructor(
         val targetServerId = targetDevice?.clientIdentifier
             ?.ifBlank { preferredIdentity?.serverId.orEmpty() }
             ?: preferredIdentity?.serverId.orEmpty()
-        val serverToken = targetDevice?.accessToken
+        val serverToken = serverTokenOverride.trim().takeIf { it.isNotBlank() }
+            ?: targetDevice?.accessToken
             ?.takeIf { it.isNotBlank() }
             ?: if (normalizedPreferredUrl.isBlank()) {
                 resolvePlexServerToken(trimmedAccountToken, targetServerId)
@@ -1389,7 +1543,7 @@ class HomeServerRepository @Inject constructor(
                 accountToken = trimmedAccountToken,
                 lastConnectedAt = System.currentTimeMillis()
             )
-            val info = try { Result.success(fetchSystemInfo(candidate)) } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; Result.failure(e) }
+            val info = try { Result.success(fetchSystemInfo(candidate, probe = true)) } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; Result.failure(e) }
                 .getOrElse { error ->
                     lastError = error
                     null
@@ -1445,7 +1599,6 @@ class HomeServerRepository @Inject constructor(
             ?.newBuilder()
             ?.addQueryParameter("includeHttps", "1")
             ?.addQueryParameter("includeRelay", "1")
-            ?.addQueryParameter("X-Plex-Token", accountToken)
             ?.build()
             ?.toString()
             ?: return emptyList()
@@ -1479,10 +1632,19 @@ class HomeServerRepository @Inject constructor(
                     connections = HomeServerRegexes.PLEX_CONNECTION_REGEX.findAll(body)
                         .map { connection ->
                             val connectionAttrs = connection.groupValues.getOrNull(1).orEmpty()
+                            val local = connectionAttrs.xmlBooleanAttribute("local")
+                            val relay = connectionAttrs.xmlBooleanAttribute("relay")
+                            val address = connectionAttrs.xmlAttribute("address")
+                            val port = connectionAttrs.xmlAttribute("port")
                             PlexResourceConnection(
                                 uri = normalizeServerUrl(connectionAttrs.xmlAttribute("uri")),
-                                local = connectionAttrs.xmlBooleanAttribute("local"),
-                                relay = connectionAttrs.xmlBooleanAttribute("relay")
+                                local = local,
+                                relay = relay,
+                                directUri = if (local && !relay && address.isNotBlank() && port.isNotBlank()) {
+                                    normalizeServerUrl("http://$address:$port")
+                                } else {
+                                    ""
+                                }
                             )
                         }
                         .filter { it.uri.isNotBlank() }
@@ -1532,16 +1694,25 @@ class HomeServerRepository @Inject constructor(
                         .thenByDescending { it.uri.startsWith("https://", ignoreCase = true) }
                 )
                 ?.forEach { connection -> add(connection.uri) }
+            device?.connections
+                ?.filter { it.directUri.isNotBlank() }
+                ?.forEach { connection -> add(connection.directUri) }
         }
             .map { normalizeServerUrl(it) }
             .filter { it.isNotBlank() }
             .distinctBy { it.lowercase(Locale.US) }
-        val publicCandidates = candidates.filterNot(::isUnroutablePlexDirect)
+        val publicCandidates = candidates.filterNot(::isPrivatePlexRoute)
         return if (publicCandidates.isNotEmpty()) {
-            publicCandidates + candidates.filter(::isUnroutablePlexDirect)
+            publicCandidates + candidates.filter(::isPrivatePlexRoute)
         } else {
             candidates
         }
+    }
+
+    private fun isPrivatePlexRoute(rawUrl: String): Boolean {
+        if (isUnroutablePlexDirect(rawUrl)) return true
+        val host = rawUrl.toHttpUrlOrNull()?.host ?: return false
+        return PRIVATE_IPV4_REGEX.matches(host)
     }
 
     private fun isUnroutablePlexDirect(rawUrl: String): Boolean {
@@ -1585,13 +1756,18 @@ class HomeServerRepository @Inject constructor(
                     productName = "Media Server",
                     serverKind = HomeServerKind.PLEX
                 ),
-                displayName = connection.displayName
+                displayName = connection.displayName,
+                serverTokenOverride = connection.accessToken.takeIf { it != accountToken }.orEmpty()
             )
+            val fetchedCollections = runCatching { fetchCollections(refreshed) }
+                .getOrDefault(emptyList())
+                .ifEmpty { refreshed.collections }
             return refreshed.copy(
                 enabled = connection.enabled,
                 connectionId = connection.connectionId.ifBlank { refreshed.connectionId },
                 displayName = connection.displayName.ifBlank { refreshed.displayName },
-                collections = mergeCollectionStates(refreshed.collections, connection.collections)
+                collections = mergeCollectionStates(fetchedCollections, connection.collections)
+                    .ifEmpty { connection.collections }
             )
         }
         val info = fetchSystemInfo(connection)

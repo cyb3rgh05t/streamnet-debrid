@@ -132,22 +132,7 @@ internal fun StreamNetTvLoginModal(
                     .widthIn(max = 620.dp)
                     .clip(shape)
                     .background(modalColors.surfaceRaised)
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                accentColor.copy(alpha = 0.07f),
-                                modalColors.surfaceRaised,
-                                modalColors.surfaceRaised
-                            )
-                        )
-                    )
-                    .border(
-                        1.5.dp,
-                        Brush.verticalGradient(
-                            listOf(accentColor.copy(alpha = 0.75f), accentColor.copy(alpha = 0.18f))
-                        ),
-                        shape
-                    )
+                    .border(1.dp, accentColor.copy(alpha = 0.22f), shape)
                     .padding(if (isTouchDevice) 22.dp else 34.dp)
                     .onPreviewKeyEvent { event ->
                         if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false

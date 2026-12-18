@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -306,6 +307,8 @@ fun MobileSettingsCategory(
 fun MobileSettingsRow(
     icon: ImageVector? = null,
     @DrawableRes iconRes: Int? = null,
+    @DrawableRes logoRes: Int? = null,
+    logoImageSize: androidx.compose.ui.unit.Dp = 32.dp,
     iconTint: Color = TextSecondary,
     title: String,
     subtitle: String = "",
@@ -381,6 +384,17 @@ fun MobileSettingsRow(
                 modifier = Modifier.weight(1f)
             ) {
                 when {
+                    logoRes != null -> Box(
+                        modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        androidx.compose.foundation.Image(
+                            painter = painterResource(id = logoRes),
+                            contentDescription = title,
+                            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                            modifier = Modifier.requiredSize(logoImageSize)
+                        )
+                    }
                     iconRes != null -> Icon(
                         painter = painterResource(id = iconRes),
                         contentDescription = null,
@@ -394,7 +408,7 @@ fun MobileSettingsRow(
                         modifier = Modifier.size(24.dp)
                     )
                 }
-                if (iconRes != null || icon != null) {
+                if (logoRes != null || iconRes != null || icon != null) {
                     Spacer(modifier = Modifier.width(16.dp))
                 }
                 Column(modifier = Modifier.weight(1f)) {
