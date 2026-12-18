@@ -2808,6 +2808,7 @@ internal fun ModalScrim(
     val contentInteraction = remember { MutableInteractionSource() }
     val isTouchDevice = LocalDeviceType.current.isTouchDevice()
     val accentColor = resolveAccentColor(fallback = Pink)
+    com.arflix.tv.util.DialogNavigationSound()
 
     Box(
         modifier = Modifier
@@ -7663,6 +7664,7 @@ private fun AiModelDialog(
     )
     BackHandler { onDismiss() }
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        com.arflix.tv.util.DialogNavigationSound()
         Box(
             modifier = Modifier
                 .then(
@@ -7879,6 +7881,7 @@ private fun AiApiKeyDialog(
         inputFocusRequester.requestFocus()
     }
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        com.arflix.tv.util.DialogNavigationSound()
         Box(
             modifier = Modifier
                 .then(
@@ -7977,6 +7980,7 @@ private fun CustomUserAgentDialog(
         inputFocusRequester.requestFocus()
     }
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        com.arflix.tv.util.DialogNavigationSound()
         Box(
             modifier = Modifier
                 .then(
@@ -9233,6 +9237,7 @@ private fun CatalogDiscoveryModal(
             usePlatformDefaultWidth = false
         )
     ) {
+        com.arflix.tv.util.DialogNavigationSound()
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val isCompact = maxWidth < 720.dp
             Box(

@@ -66,6 +66,7 @@ fun UnknownSourcesModal(
             usePlatformDefaultWidth = false
         )
     ) {
+        com.arflix.tv.util.DialogNavigationSound()
         Box(
             modifier = Modifier
                 .fillMaxSize()

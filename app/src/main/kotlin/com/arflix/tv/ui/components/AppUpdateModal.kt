@@ -418,6 +418,7 @@ private fun ModalScrim(
 ) {
     val scrimInteraction = remember { MutableInteractionSource() }
     val contentInteraction = remember { MutableInteractionSource() }
+    com.arflix.tv.util.DialogNavigationSound()
 
     Box(
         modifier = Modifier

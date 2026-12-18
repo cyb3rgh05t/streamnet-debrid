@@ -60,6 +60,7 @@ fun ExitAppDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
     val buttonShape = RoundedCornerShape(10.dp)
 
     Dialog(onDismissRequest = onDismiss) {
+        com.arflix.tv.util.DialogNavigationSound()
         Surface(
             modifier = Modifier
                 .widthIn(max = 460.dp)
@@ -70,11 +71,6 @@ fun ExitAppDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
         ) {
             Column(
                 modifier = Modifier
-                    .background(Brush.linearGradient(listOf(
-                        accent.copy(alpha = 0.07f),
-                        colors.surfaceRaised,
-                        colors.surfaceRaised
-                    )))
                     .padding(28.dp)
             ) {
                 Row(

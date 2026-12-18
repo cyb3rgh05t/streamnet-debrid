@@ -870,6 +870,9 @@ fun ArflixApp(
     }
     var iptvFullscreen by remember { mutableStateOf(false) }
     val navigationSoundOverlay = remember { mutableStateOf(false) }
+    val dialogSoundPlayer: ((android.view.KeyEvent) -> Unit)? = remember(navigationSound) {
+        navigationSound?.let { sound -> { event: android.view.KeyEvent -> sound.onKeyEvent(event) } }
+    }
     LaunchedEffect(offlineDownloadRepository) {
         offlineDownloadRepository.completionEvents.collect { event ->
             AppToastBus.show(
@@ -960,6 +963,7 @@ fun ArflixApp(
         com.arflix.tv.ui.components.LocalHasOfflineDownloads provides hasOfflineDownloads,
         com.arflix.tv.ui.components.LocalCloudLockState provides cloudLockState,
         com.arflix.tv.util.LocalNavigationSoundOverlay provides navigationSoundOverlay,
+        com.arflix.tv.util.LocalNavigationSoundPlayer provides dialogSoundPlayer,
     ) {
         Column(
             modifier = Modifier

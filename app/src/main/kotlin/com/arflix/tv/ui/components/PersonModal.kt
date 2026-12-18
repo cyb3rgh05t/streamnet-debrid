@@ -74,6 +74,7 @@ import com.arflix.tv.ui.theme.ArflixTypography
 import com.arflix.tv.ui.theme.Pink
 import com.arflix.tv.ui.theme.TextPrimary
 import com.arflix.tv.ui.theme.TextSecondary
+import com.arflix.tv.ui.theme.appBackgroundDark
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -140,16 +141,7 @@ fun PersonModal(
                 .fillMaxSize()
                 .focusRequester(focusRequester)
                 .focusable()
-                .background(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            Color(0xFF1a0a20), // Dark purple center
-                            Color(0xFF0f0812), // Darker purple
-                            Color(0xFF0a0a0a)  // Almost black edges
-                        ),
-                        radius = 1200f
-                    )
-                )
+                .background(appBackgroundDark())
                 .onKeyEvent { event ->
                     if (event.type == KeyEventType.KeyDown) {
                         when (event.key) {
@@ -186,21 +178,6 @@ fun PersonModal(
                     } else false
                 }
         ) {
-            // Subtle purple gradient overlay
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        brush = Brush.linearGradient(
-                            colors = listOf(
-                                Pink.copy(alpha = 0.08f),
-                                Color.Transparent,
-                                Pink.copy(alpha = 0.04f)
-                            )
-                        )
-                    )
-            )
-
             if (isLoading) {
                 Box(
                     modifier = Modifier.fillMaxSize(),

@@ -4,8 +4,13 @@ import android.content.Context
 import android.media.AudioManager
 import android.os.SystemClock
 import android.view.KeyEvent
+import android.view.Window
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import java.io.Closeable
 
@@ -13,6 +18,32 @@ val TV_NAVIGATION_SOUND_KEY = booleanPreferencesKey("tv_navigation_sound")
 
 // Der Player setzt dies, solange ein Menü (Quellen, Untertitel, Schnelleinstellungen) offen ist.
 val LocalNavigationSoundOverlay = staticCompositionLocalOf<MutableState<Boolean>?> { null }
+
+// Dialoge sind eigene Fenster: ihre Tasten erreichen den Key-Handler der Activity nicht. Null auf Touch-Geräten
+// oder bei ausgeschaltetem Navigationston.
+val LocalNavigationSoundPlayer = staticCompositionLocalOf<((KeyEvent) -> Unit)?> { null }
+
+/** Spielt den Navigationston für Tasten, die in diesem Dialogfenster ankommen. In jeden Dialog einsetzen. */
+@Composable
+fun DialogNavigationSound() {
+    val play = LocalNavigationSoundPlayer.current ?: return
+    val view = LocalView.current
+    DisposableEffect(view, play) {
+        val window = (view.parent as? DialogWindowProvider)?.window
+        val original = window?.callback
+        if (window != null && original != null) {
+            window.callback = object : Window.Callback by original {
+                override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+                    play(event)
+                    return original.dispatchKeyEvent(event)
+                }
+            }
+        }
+        onDispose {
+            if (window != null && original != null) window.callback = original
+        }
+    }
+}
 
 internal enum class NavigationSoundMode { OFF, SELECT_ONLY, ALL }
 

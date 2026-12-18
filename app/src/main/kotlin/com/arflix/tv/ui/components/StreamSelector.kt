@@ -2069,7 +2069,6 @@ private fun SourceEmptyState(
                 .fillMaxWidth(0.92f)
                 .clip(panelShape)
                 .background(ArvioSkin.colors.surfaceRaised)
-                .background(Brush.linearGradient(listOf(accentColor.copy(alpha = 0.07f), Color.Transparent)))
                 .border(1.dp, accentColor.copy(alpha = 0.22f), panelShape)
                 .padding(horizontal = 28.dp, vertical = 28.dp)
         ) {

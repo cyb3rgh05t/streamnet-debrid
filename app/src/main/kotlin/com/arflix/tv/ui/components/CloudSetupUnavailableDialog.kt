@@ -69,6 +69,7 @@ fun CloudSetupUnavailableDialog(
     val shape = RoundedCornerShape(ArvioSkin.radius.lg)
 
     Dialog(onDismissRequest = onDismiss) {
+        com.arflix.tv.util.DialogNavigationSound()
         Surface(
             modifier = Modifier
                 .widthIn(max = 560.dp)
@@ -79,11 +80,6 @@ fun CloudSetupUnavailableDialog(
         ) {
             Column(
                 modifier = Modifier
-                    .background(
-                        Brush.linearGradient(
-                            listOf(accent.copy(alpha = 0.07f), colors.surfaceRaised, colors.surfaceRaised)
-                        )
-                    )
                     .padding(28.dp)
             ) {
                 Row(

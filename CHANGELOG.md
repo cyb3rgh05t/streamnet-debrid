@@ -4,6 +4,11 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [2.6.062] - 2026-12-18
+
+- Android, TV: **Dialoge und Popups haben jetzt den Navigationston.** Dialoge sind eigene Fenster, deren Tasten den Ton-Handler der App nie erreichten, deshalb war es dort still. Hoch, Runter, Links, Rechts und OK klicken jetzt auch in den Heimserver-, Konto- und Eingabedialogen, im App-Schließen-, Update-, PIN- und Profil-Dialog und in den Menüs (z. B. Kanal-Menü). Es gilt dieselbe Einstellung „Navigationston“. Auf dem TV nicht gehört.
+- Android, Dialoge: **Der Akzent-Glow im Hintergrund ist auch beim App-Schließen-, Cloud-Setup- und Quellen-Suchfenster entfernt.** Die Personen-Karte nutzt den normalen App-Hintergrund statt eines festen lila Verlaufs.
+
 ## [2.6.061] - 2026-12-18
 
 - Android, Details: **Regie und Team stehen in einer eigenen Reihe.** „Besetzung“ zeigt nur noch Darsteller, darunter folgt „Regie & Team“ mit Regie, Drehbuch, Produktion, Musik und Kamera (eine Kachel pro Person mit ihren Rollen, bis zu 12). Die Reihe lässt sich per D-Pad und auf dem Handy bedienen, und ein Klick öffnet die Personen-Karte. Besetzung und Team kommen aus derselben TMDB-Abfrage.

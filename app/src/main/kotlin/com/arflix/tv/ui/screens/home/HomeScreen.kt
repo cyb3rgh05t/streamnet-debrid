@@ -1921,6 +1921,7 @@ private fun IptvProgramDetailsDialog(
             usePlatformDefaultWidth = false,
         ),
     ) {
+        com.arflix.tv.util.DialogNavigationSound()
         Box(
             modifier = Modifier
                 .fillMaxSize()

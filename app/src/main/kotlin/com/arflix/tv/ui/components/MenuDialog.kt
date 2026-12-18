@@ -76,6 +76,7 @@ fun ArvioMenuDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
+        com.arflix.tv.util.DialogNavigationSound()
         LaunchedEffect(Unit) {
             repeat(5) {
                 if (runCatching { firstFocus.requestFocus() }.isSuccess) return@LaunchedEffect

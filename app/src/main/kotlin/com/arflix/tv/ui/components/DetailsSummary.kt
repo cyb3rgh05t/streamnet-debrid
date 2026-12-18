@@ -109,6 +109,7 @@ internal fun DetailsSummary(
             onDismissRequest = { expanded = false },
             properties = DialogProperties(usePlatformDefaultWidth = false),
         ) {
+            com.arflix.tv.util.DialogNavigationSound()
             LaunchedEffect(isTv) {
                 if (isTv) {
                     // Das Dialogfenster nimmt Fokusanfragen erst nach dem ersten Frame an.
