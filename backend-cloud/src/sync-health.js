@@ -19,12 +19,13 @@ export function hasLiveTvPushLoop(rows) {
 
 // Rule-of-thumb levels for the busiest hour of an account. An account that is just in use pushes a few times an
 // hour; 40 is one push every 90 seconds, 120 one every 30 seconds. They flag accounts worth a look, they do not
-// prove a fault.
-export const pushRateLevels = Object.freeze({ high: 40, flood: 120 });
+// prove a fault. "high" needs `sustainedHours` such hours within the window, so one busy hour (someone trying out a
+// setting) does not count; a flood is flagged even within a single hour.
+export const pushRateLevels = Object.freeze({ high: 40, flood: 120, sustainedHours: 2 });
 
-export function classifyPushRate(peakPerHour) {
+export function classifyPushRate(peakPerHour, busyHours = pushRateLevels.sustainedHours) {
   if (peakPerHour >= pushRateLevels.flood) return "flood";
-  if (peakPerHour >= pushRateLevels.high) return "high";
+  if (peakPerHour >= pushRateLevels.high && busyHours >= pushRateLevels.sustainedHours) return "high";
   return "ok";
 }
 
@@ -79,7 +80,9 @@ const topSql = `
      group by account_id
   )
   select per_account.*, accounts.email,
-         (select max(pushes) from per_hour where per_hour.account_id = per_account.account_id) as peak_hour
+         (select max(pushes) from per_hour where per_hour.account_id = per_account.account_id) as peak_hour,
+         (select count(*)::int from per_hour
+           where per_hour.account_id = per_account.account_id and pushes >= ${pushRateLevels.high}) as busy_hours
     from per_account
     join accounts on accounts.id = per_account.account_id
    order by per_account.pushes desc
@@ -126,12 +129,14 @@ export async function readSyncHealth(pool) {
   const number = (value) => Number(value ?? 0);
   const accounts = top.rows.map((row) => {
     const peakPerHour = number(row.peak_hour);
+    const busyHours = number(row.busy_hours);
     const accountDevices = devices.rows.filter((device) => device.account_id === row.account_id);
     return {
       accountId: row.account_id,
       email: row.email,
       pushes: number(row.pushes),
       peakPerHour,
+      busyHours,
       unchanged: number(row.unchanged),
       conflicts: number(row.conflicts),
       bytes: number(row.bytes),
@@ -143,7 +148,7 @@ export async function readSyncHealth(pool) {
         .filter((item) => item.account_id === row.account_id)
         .slice(0, 6)
         .map((item) => ({ name: item.key, pushes: number(item.pushes) })),
-      level: classifyPushRate(peakPerHour),
+      level: classifyPushRate(peakPerHour, busyHours),
     };
   });
   const totalPushes = number(summary.pushes);

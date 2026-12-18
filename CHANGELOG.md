@@ -29,6 +29,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 - Android, Live-TV (Netflix-Layout): **Die Kategorie-Chips springen beim Wechsel zwischen Kategorien und Kanälen nicht mehr seitlich.** Runter lässt die Leiste stehen, Hoch bringt den Fokus auf die Kategorie zurück, bei der man weggegangen ist (vorher auf die gewählte, mit einem Sprung).
 - Android, Live-TV (klassisches Layout, TV): **Die Kanalliste scrollt mit gehaltenem D-Pad flüssiger und springt nicht mehr.** Die fokussierte Zeile bewegt den Fokus selbst (statt über den ganzen Screen), die Nachbarzeile ist am Rand des Bildausschnitts schon aufgebaut, bei gehaltener Taste scrollt die Liste ohne Animation, und nach dem Nachladen eines neuen Kanalfensters bleibt der Fokus auf der Zeile, auf der man war (vorher sprang er auf die oberste sichtbare). Nur die fokussierte Zeile ist markiert. Auf einem Emulator mit D-Pad-Eingaben geprüft, auf dem Shield nicht.
 
+## [Backend 2.6.127] - 2026-12-17
+
+- Backend: **„Hoch“ bei den Sync Stats braucht jetzt zwei Stunden.** Bisher reichte eine einzige Stunde mit 40 oder mehr Pushes, auch wenn jemand nur eine Einstellung ausprobiert hat (z. B. ein Account mit 61 Pushes in einer Stunde und sonst 5 pro Stunde). Jetzt gilt „hoch“ erst, wenn mindestens zwei Stunden der letzten 24 über 40 liegen; „sehr hoch“ (ab 120 in einer Stunde) bleibt auch bei einer einzigen Stunde bestehen. In der Tabelle zeigt der Tooltip der Spitze, wie viele Stunden über 40 lagen. Gilt auch für das Konsolen-Werkzeug `scripts/sync-stats.js`. Keine Migration nötig.
+
 ## [Backend 2.6.126] - 2026-12-17
 
 - Backend: **Sync-Tabelle übersichtlicher (Dashboard und Sync Stats).** Die „Geändert“-Chips haben jetzt eine eigene Spalte neben den Geräten, statt unter den Geräte-Chips zu stehen. Die Zahlen stehen rechtsbündig unter ihren Überschriften mit gleich breiten Ziffern, Nullen sind gedämpft, und auffällige Werte (hohe Spitze pro Stunde, Konflikte) sind farbig. Keine Migration nötig.

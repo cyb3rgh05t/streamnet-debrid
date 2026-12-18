@@ -184,7 +184,8 @@ async function pushes(pool, { withAccountNames = false } = {}) {
             coalesce(sum(payload_bytes), 0) as bytes,
             min(created_at) as first_at,
             max(created_at) as last_at,
-            (select max(pushes) from per_hour where per_hour.account_id = sync_push_log.account_id) as peak_hour
+            (select max(pushes) from per_hour where per_hour.account_id = sync_push_log.account_id) as peak_hour,
+            (select count(*) from per_hour where per_hour.account_id = sync_push_log.account_id and pushes >= 40) as busy_hours
        from sync_push_log
       where created_at > now() - interval '24 hours'
       group by account_id
@@ -202,7 +203,7 @@ async function pushes(pool, { withAccountNames = false } = {}) {
       columns[0] = "Account";
       columns.splice(1, 0, "Stufe");
       rows.forEach((cells, index) => {
-        const level = classifyPushRate(Number(top[index].peak_hour));
+        const level = classifyPushRate(Number(top[index].peak_hour), Number(top[index].busy_hours));
         cells[0] = top[index].email || top[index].id;
         cells.splice(1, 0, { text: pushLevelLabels[level], level });
       });

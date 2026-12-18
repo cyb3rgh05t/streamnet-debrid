@@ -94,7 +94,7 @@ test("the admin panel asks for account names and a load level, the script keeps 
   const since = new Date("2026-11-25T07:00:00Z");
   const rows = [
     { id: "aaaaaaaa", email: "max@example.com", pushes: "300", conflicts: "0", unchanged: "1", devices: "1", bytes: "1024", first_at: since, last_at: since, peak_hour: "172" },
-    { id: "bbbbbbbb", email: "lena@example.com", pushes: "80", conflicts: "0", unchanged: "1", devices: "1", bytes: "1024", first_at: since, last_at: since, peak_hour: "40" },
+    { id: "bbbbbbbb", email: "lena@example.com", pushes: "80", conflicts: "0", unchanged: "1", devices: "1", bytes: "1024", first_at: since, last_at: since, peak_hour: "40", busy_hours: "2" },
     { id: "cccccccc", email: null, pushes: "5", conflicts: "0", unchanged: "0", devices: "1", bytes: "1024", first_at: since, last_at: since, peak_hour: "3" },
   ];
   const handlers = {

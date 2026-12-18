@@ -24,7 +24,7 @@ function healthPool({ failWith } = {}) {
       if (sql.includes("with per_hour")) {
         return {
           rows: [
-            { account_id: "acc-1", email: "busy@example.test", pushes: "600", unchanged: "5", conflicts: "1", bytes: "120000000", devices: "0", without_device: "600", peak_hour: "300" },
+            { account_id: "acc-1", email: "busy@example.test", pushes: "600", unchanged: "5", conflicts: "1", bytes: "120000000", devices: "0", without_device: "600", peak_hour: "300", busy_hours: "5" },
             { account_id: "acc-2", email: "calm@example.test", pushes: "20", unchanged: "10", conflicts: "0", bytes: "4000000", devices: "2", without_device: "0", peak_hour: "6" },
           ],
         };
@@ -54,6 +54,10 @@ test("an account's busiest hour decides how conspicuous it is", () => {
   assert.equal(classifyPushRate(pushRateLevels.high), "high");
   assert.equal(classifyPushRate(pushRateLevels.flood - 1), "high");
   assert.equal(classifyPushRate(pushRateLevels.flood), "flood");
+  // One busy hour alone (someone trying out a setting) is not "high"; two are. A flood counts even in one hour.
+  assert.equal(classifyPushRate(61, 1), "ok");
+  assert.equal(classifyPushRate(61, 2), "high");
+  assert.equal(classifyPushRate(150, 1), "flood");
 });
 
 test("devices are summarised newest first, without repeats, and old installs are left out", () => {
@@ -83,6 +87,7 @@ test("sync health reports totals, the busiest accounts and their app versions", 
   const [busy, calm] = health.accounts;
   assert.equal(busy.email, "busy@example.test");
   assert.equal(busy.peakPerHour, 300);
+  assert.equal(busy.busyHours, 5);
   assert.equal(busy.level, "flood");
   assert.equal(busy.withoutDevice, 600);
   assert.deepEqual(busy.appVersions, [{ platform: "android", deviceType: "phone", version: "2.6.043" }]);

@@ -1140,11 +1140,17 @@ async function renderSyncHealth(ids, onlyConspicuous) {
     else sectionsCell.textContent = "—";
     // Numbers are right-aligned; a zero is dimmed and the figures that matter get a colour.
     const figure = (value, text, tone = "") => textCell(text, `num${value ? "" : " is-zero"}${tone ? ` ${tone}` : ""}`);
+    // The peak hour, with how many hours reached the "high" mark: one busy hour alone is not rated.
+    const peakFigure = (item) => {
+      const cell = figure(item.peakPerHour, item.peakPerHour.toLocaleString("de-DE"), item.level !== "ok" ? "is-hot" : "");
+      if (item.busyHours) cell.title = `${item.busyHours} ${item.busyHours === 1 ? "Stunde" : "Stunden"} mit mindestens ${health.thresholds.high} Pushes in den letzten 24 Stunden`;
+      return cell;
+    };
     row.append(
       textCell(account.email || account.accountId, "account-primary"),
       level,
       figure(account.pushes, account.pushes.toLocaleString("de-DE")),
-      figure(account.peakPerHour, account.peakPerHour.toLocaleString("de-DE"), account.level !== "ok" ? "is-hot" : ""),
+      peakFigure(account),
       figure(account.unchanged, account.unchanged.toLocaleString("de-DE")),
       figure(account.conflicts, account.conflicts.toLocaleString("de-DE"), account.conflicts ? "is-hot" : ""),
       figure(account.bytes, formatBytes(account.bytes)),
@@ -1159,8 +1165,8 @@ async function renderSyncHealth(ids, onlyConspicuous) {
   if (!health.accounts.length) message = "In den letzten 24 Stunden gab es keine Pushes.";
   else if (onlyConspicuous) {
     message = rows.length
-      ? `${rows.length} von ${health.accounts.length} Accounts mit den meisten Pushes sind auffällig (ab ${health.thresholds.high} Pushes in einer Stunde).`
-      : `Keine auffälligen Accounts: Keiner der ${health.accounts.length} Accounts mit den meisten Pushes erreicht ${health.thresholds.high} Pushes in einer Stunde.`;
+      ? `${rows.length} von ${health.accounts.length} Accounts mit den meisten Pushes sind auffällig (ab ${health.thresholds.high} Pushes pro Stunde in mindestens ${health.thresholds.sustainedHours} Stunden, oder ab ${health.thresholds.flood} in einer).`
+      : `Keine auffälligen Accounts: Keiner der ${health.accounts.length} Accounts mit den meisten Pushes hält ${health.thresholds.high} Pushes pro Stunde über ${health.thresholds.sustainedHours} Stunden.`;
   } else message = "";
   status.textContent = [demoNote, message].filter(Boolean).join(" · ");
 }
