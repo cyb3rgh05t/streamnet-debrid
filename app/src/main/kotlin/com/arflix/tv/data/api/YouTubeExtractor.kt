@@ -22,8 +22,9 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 private const val TAG = "InAppYouTubeExtractor"
-private const val EXTRACTOR_TIMEOUT_MS = 30_000L
+private const val EXTRACTOR_TIMEOUT_MS = 15_000L
 private const val URL_CACHE_TTL_MS = 5 * 60_000L
+private const val UNPLAYABLE_TTL_MS = 6 * 60 * 60_000L
 private const val WATCH_CONFIG_TTL_MS = 24 * 60 * 60_000L  // 24h — key rarely changes
 
 // Known stable InnerTube API key for Android clients. Used as primary to skip the watch page
@@ -158,6 +159,9 @@ class InAppYouTubeExtractor @Inject constructor() {
     // Result cache: videoId -> (source, fetchedAtMs). Cleared on error so stale 403 URLs don't stick.
     private val urlCache = ConcurrentHashMap<String, Pair<TrailerPlaybackSource, Long>>()
 
+    // Videos whose extracted stream failed while playing; they go straight to the embedded player for a while.
+    private val unplayable = ConcurrentHashMap<String, Long>()
+
     // WatchConfig cache: INNERTUBE_API_KEY is global and rarely changes
     private val watchConfigMutex = Mutex()
     private var cachedWatchConfig: WatchConfig? = null
@@ -166,6 +170,7 @@ class InAppYouTubeExtractor @Inject constructor() {
     suspend fun extractPlaybackSource(youtubeUrl: String): TrailerPlaybackSource? = withContext(Dispatchers.IO) {
         if (youtubeUrl.isBlank()) return@withContext null
         val videoId = extractVideoId(youtubeUrl) ?: return@withContext null
+        if (isMarkedUnplayable(videoId)) return@withContext null
 
         val cached = urlCache[videoId]
         if (cached != null && System.currentTimeMillis() - cached.second < URL_CACHE_TTL_MS) {
@@ -340,11 +345,12 @@ class InAppYouTubeExtractor @Inject constructor() {
             return TrailerPlaybackSource(videoUrl = bestProgressive.url, audioUrl = null)
         }
 
-        // Last resort: adaptive streams (may 403 without n-param decryption)
+        // Last resort: separate adaptive streams. For many trailers YouTube only serves their first chunk to
+        // clients without a PO token (later ranges answer 403), so the player treats them as "use the embed".
         val bestVideo = pickBestForClient(adaptiveVideo, PREFERRED_SEPARATE_CLIENT)
         val bestAudio = pickBestForClient(adaptiveAudio, PREFERRED_SEPARATE_CLIENT)
         val videoUrl = bestVideo?.url ?: return null
-        return TrailerPlaybackSource(videoUrl = videoUrl, audioUrl = bestAudio?.url)
+        return TrailerPlaybackSource(videoUrl = videoUrl, audioUrl = bestAudio?.url, adaptive = true)
     }
 
     private suspend fun getWatchConfig(): WatchConfig {
@@ -363,6 +369,19 @@ class InAppYouTubeExtractor @Inject constructor() {
 
     fun evictCache(videoId: String) {
         urlCache.remove(videoId)
+    }
+
+    /** The extracted stream stopped working during playback; skip extraction for this video for a while. */
+    fun markUnplayable(videoId: String) {
+        urlCache.remove(videoId)
+        unplayable[videoId] = System.currentTimeMillis()
+    }
+
+    private fun isMarkedUnplayable(videoId: String): Boolean {
+        val markedAt = unplayable[videoId] ?: return false
+        if (System.currentTimeMillis() - markedAt < UNPLAYABLE_TTL_MS) return true
+        unplayable.remove(videoId)
+        return false
     }
 
     suspend fun refreshWatchConfigFromPage(videoId: String) {

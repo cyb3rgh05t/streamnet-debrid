@@ -145,7 +145,7 @@ fun SettingsRow(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = TextSecondary,
+                tint = focusRingColor,
                 modifier = Modifier.size(19.dp)
             )
             Spacer(modifier = Modifier.width(12.dp))
@@ -231,7 +231,7 @@ fun SettingsToggleRow(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = TextSecondary,
+            tint = focusRingColor,
             modifier = Modifier.size(19.dp)
         )
         Spacer(modifier = Modifier.width(12.dp))
@@ -309,7 +309,7 @@ fun MobileSettingsRow(
     @DrawableRes iconRes: Int? = null,
     @DrawableRes logoRes: Int? = null,
     logoImageSize: androidx.compose.ui.unit.Dp = 32.dp,
-    iconTint: Color = TextSecondary,
+    iconTint: Color = Color.Unspecified,
     title: String,
     subtitle: String = "",
     value: String?,
@@ -398,13 +398,13 @@ fun MobileSettingsRow(
                     iconRes != null -> Icon(
                         painter = painterResource(id = iconRes),
                         contentDescription = null,
-                        tint = if (showFocus) accentColor else iconTint,
+                        tint = if (showFocus || iconTint == Color.Unspecified) accentColor else iconTint,
                         modifier = Modifier.size(24.dp)
                     )
                     icon != null -> Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        tint = if (showFocus) accentColor else iconTint,
+                        tint = if (showFocus || iconTint == Color.Unspecified) accentColor else iconTint,
                         modifier = Modifier.size(24.dp)
                     )
                 }

@@ -4,6 +4,14 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [2.6.063] - 2026-12-19
+
+- Android, Trailer: **Trailer laufen wieder auf Home und in den Details.** YouTube liefert Trailer nicht mehr als direkten Videostream aus, deshalb blieb das Bild schwarz oder auf dem Fanart stehen. Die App spielt sie jetzt bei Bedarf über YouTubes eingebetteten Player. Das Video füllt Karte und Vollbild im richtigen Seitenverhältnis, YouTubes Titel- und Pause-Anzeigen bleiben ausgeblendet, und der Ton beginnt erst, wenn das Bild sichtbar ist (auf Home gilt weiter „Trailer-Ton“). Dafür startet ein Trailer nach etwa 4 Sekunden Ladekreis. Endet er, schließt sich die Vollbild-Ansicht in den Details von selbst; startet er nicht, kommt die Meldung „Trailer nicht verfügbar“.
+- Android, Einstellungen: **Die Symbole sind in der Akzentfarbe.** Gilt für alle Zeilen, Konten, Navigationseinträge und die Listen für Live-TV, Widgets und Erweiterungen; Warnsymbole bleiben rot.
+- Android, Home: **Die Live-TV-Reihe ist heller.** Sendungsbild und Senderbild werden weniger abgedunkelt, der Text bleibt lesbar.
+- Android, Quellen: **Heimserver stehen vor den Addons.** Die Reihenfolge ist IPTV VOD, Heimserver (Plex, Emby, Jellyfin), Smart Play, danach die Addons; sie gilt für Liste, Reiter und die automatische Quellenwahl im Player. Der Heimserver zählt jetzt auch bei „x/y Addons geprüft“ mit.
+- Android, Plex: **Doppelte Quellen sind weg.** Bei HEVC-10-Bit-MKV-Dateien gibt es zwei Wege (Kompatibel über HLS und Direct Play), die gleich aussahen; sie sind jetzt mit „Compatible (HLS)“ und „Direct Play“ beschriftet. Dieselbe Datei aus zwei Mediatheken wird nur noch einmal gezeigt.
+
 ## [2.6.062] - 2026-12-18
 
 - Android, TV: **Dialoge und Popups haben jetzt den Navigationston.** Dialoge sind eigene Fenster, deren Tasten den Ton-Handler der App nie erreichten, deshalb war es dort still. Hoch, Runter, Links, Rechts und OK klicken jetzt auch in den Heimserver-, Konto- und Eingabedialogen, im App-Schließen-, Update-, PIN- und Profil-Dialog und in den Menüs (z. B. Kanal-Menü). Es gilt dieselbe Einstellung „Navigationston“. Auf dem TV nicht gehört.

@@ -5235,8 +5235,8 @@ private fun IptvHomeCard(
             ?: iptvHomeCategoryBackdrop(item.subtitle)
     }
     val hasProgramBackdrop = !backdropUrl.isNullOrBlank()
-    val programBackdropAlpha = if (hasProgramBackdrop && !isMobile) 0.64f else 0.9f
-    val programScrimMidAlpha = if (hasProgramBackdrop && !isMobile) 0.58f else 0.32f
+    val programBackdropAlpha = if (hasProgramBackdrop && !isMobile) 0.9f else 1f
+    val programScrimMidAlpha = if (hasProgramBackdrop && !isMobile) 0.3f else 0.2f
     val start = item.liveProgramStartMs
     val end = item.liveProgramEndMs
     val progress = if (start != null && end != null && end > start) {
@@ -5284,7 +5284,7 @@ private fun IptvHomeCard(
                         model = categoryBackdropUrl,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize().alpha(0.7f),
+                        modifier = Modifier.fillMaxSize().alpha(0.9f),
                     )
                 } else if (item.image.isNotBlank()) {
                     AsyncImage(
@@ -5309,8 +5309,8 @@ private fun IptvHomeCard(
                     Modifier.fillMaxSize().background(
                         Brush.verticalGradient(
                             0f to Color.Transparent,
-                            0.58f to Color(0xFF12151A).copy(alpha = if (hasProgramBackdrop) programScrimMidAlpha else 0.52f),
-                            1f to Color(0xFF12151A).copy(alpha = 0.98f),
+                            0.58f to Color(0xFF12151A).copy(alpha = if (hasProgramBackdrop) programScrimMidAlpha else 0.3f),
+                            1f to Color(0xFF12151A).copy(alpha = 0.85f),
                         )
                     )
                 )

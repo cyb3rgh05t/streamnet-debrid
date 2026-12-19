@@ -887,6 +887,7 @@ class HomeServerRepository @Inject constructor(
                 }.awaitAll()
                     .flatten()
                     .distinctBy { "${it.addonId}|${it.source}|${it.url}" }
+                    .distinctBy { it.sameFileKey() }
             }
         }
     }
@@ -943,6 +944,7 @@ class HomeServerRepository @Inject constructor(
                 }.awaitAll()
                     .flatten()
                     .distinctBy { "${it.addonId}|${it.source}|${it.url}" }
+                    .distinctBy { it.sameFileKey() }
             }
         }
     }
@@ -2482,17 +2484,22 @@ class HomeServerRepository @Inject constructor(
 
                 val compatibleUrl = mediaSource.plexCompatiblePlaybackUrl(connection, item.id)
                     ?: return@flatMap listOf(directSource)
+                // Both entries share the same file name, so label them to tell them apart in the source list.
                 val compatibleSource = mediaSource.toStreamSource(
                     connection = connection,
                     item = item,
                     url = compatibleUrl,
-                    sourceSuffix = "Compatible"
+                    sourceSuffix = "Compatible",
+                    variantLabel = "Compatible (HLS)"
+                )
+                val labeledDirectSource = directSource.copy(
+                    behaviorHints = directSource.behaviorHints?.copy(sourceLabel = "Direct Play")
                 )
 
                 // Put the Plex-compatible HLS path first only for known-risk files. These
                 // are usually direct-playable in Plex's own player, but ExoPlayer can hang
                 // on the raw MKV while time still advances.
-                listOf(compatibleSource, directSource)
+                listOf(compatibleSource, labeledDirectSource)
             }
             .distinctBy { "${it.addonId}|${it.url?.trim().orEmpty()}|${it.source}" }
             .sortedWith(compareByDescending<StreamSource> { qualityRank(it.quality) }
@@ -2503,7 +2510,8 @@ class HomeServerRepository @Inject constructor(
         connection: HomeServerConnection,
         item: HomeServerItem,
         url: String,
-        sourceSuffix: String? = null
+        sourceSuffix: String? = null,
+        variantLabel: String? = null
     ): StreamSource {
         val quality = qualityLabel(this)
         val serverLabel = connection.displayLabel()
@@ -2524,11 +2532,16 @@ class HomeServerRepository @Inject constructor(
             behaviorHints = StreamBehaviorHints(
                 cached = true,
                 filename = name.ifBlank { item.name },
+                sourceLabel = variantLabel,
                 videoSize = sizeBytes.takeIf { it > 0L },
                 proxyHeaders = ProxyHeaders(request = playbackHeaders(connection))
             )
         )
     }
+
+    // The same file listed under two library entries (e.g. a movie in two libraries) gives two otherwise identical rows.
+    private fun StreamSource.sameFileKey(): String =
+        "${addonId}|${source}|${behaviorHints?.filename.orEmpty()}|${sizeBytes ?: 0L}|${behaviorHints?.sourceLabel.orEmpty()}"
 
     private fun HomeServerMediaSource.identityKey(): String {
         return variantKey.takeIf { it.isNotBlank() }

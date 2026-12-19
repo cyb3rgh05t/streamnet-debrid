@@ -327,6 +327,12 @@ class DetailsViewModel @Inject constructor(
     private var vodCompletionCountedRequestId: Long = -1L
     private var addonSearchFinishedRequestId: Long = -1L
     private var homeServerCompletedRequestId: Long = -1L
+    private var homeServerCompletionCountedRequestId: Long = -1L
+
+    // Home servers and IPTV VOD run outside the add-on search but count as sources in "x/y checked".
+    private fun supplementalDone(requestId: Long, hasHomeServer: Boolean): Int =
+        (if (vodCompletedRequestId == requestId) 1 else 0) +
+            (if (hasHomeServer && homeServerCompletedRequestId == requestId) 1 else 0)
     private var homeServerAppendJob: kotlinx.coroutines.Job? = null
     private var loadStreamsJob: kotlinx.coroutines.Job? = null
     private var loadStreamsRequestId: Long = 0L
@@ -1956,6 +1962,7 @@ class DetailsViewModel @Inject constructor(
         vodCompletionCountedRequestId = -1L
         addonSearchFinishedRequestId = -1L
         homeServerCompletedRequestId = -1L
+        homeServerCompletionCountedRequestId = -1L
         val requestId = ++loadStreamsRequestId
         val requestMediaType = currentMediaType
         val requestMediaId = currentMediaId
@@ -2038,6 +2045,13 @@ class DetailsViewModel @Inject constructor(
                     } finally {
                         if (requestId == loadStreamsRequestId) {
                             homeServerCompletedRequestId = requestId
+                            if (hasHomeServerConnections && homeServerCompletionCountedRequestId != requestId) {
+                                homeServerCompletionCountedRequestId = requestId
+                                val current = _uiState.value
+                                _uiState.value = current.copy(
+                                    completedAddons = current.completedAddons + 1
+                                )
+                            }
                             updateEmptySourceLoading(requestId)
                         }
                     }
@@ -2128,10 +2142,10 @@ class DetailsViewModel @Inject constructor(
                                 homeServerFinished = homeServerCompletedRequestId == requestId,
                                 vodFinished = vodAppendJob == null || vodCompletedRequestId == requestId
                             ),
-                            completedAddons = progressive.completedAddons + if (vodCompletedRequestId == requestId) 1 else 0,
+                            completedAddons = progressive.completedAddons + supplementalDone(requestId, hasHomeServerConnections),
                             totalAddons = maxOf(
-                                progressive.totalAddons + if (iptvVodAddonEnabled) 1 else 0,
-                                progressive.completedAddons + if (vodCompletedRequestId == requestId) 1 else 0
+                                progressive.totalAddons + (if (iptvVodAddonEnabled) 1 else 0) + (if (hasHomeServerConnections) 1 else 0),
+                                progressive.completedAddons + supplementalDone(requestId, hasHomeServerConnections)
                             ),
                             streams = mergedStreams,
                             subtitles = progressive.subtitles,
@@ -2194,10 +2208,10 @@ class DetailsViewModel @Inject constructor(
                                 homeServerFinished = homeServerCompletedRequestId == requestId,
                                 vodFinished = vodAppendJob == null || vodCompletedRequestId == requestId
                             ),
-                            completedAddons = progressive.completedAddons + if (vodCompletedRequestId == requestId) 1 else 0,
+                            completedAddons = progressive.completedAddons + supplementalDone(requestId, hasHomeServerConnections),
                             totalAddons = maxOf(
-                                progressive.totalAddons + if (iptvVodAddonEnabled) 1 else 0,
-                                progressive.completedAddons + if (vodCompletedRequestId == requestId) 1 else 0
+                                progressive.totalAddons + (if (iptvVodAddonEnabled) 1 else 0) + (if (hasHomeServerConnections) 1 else 0),
+                                progressive.completedAddons + supplementalDone(requestId, hasHomeServerConnections)
                             ),
                             streams = mergedStreams,
                             subtitles = progressive.subtitles,

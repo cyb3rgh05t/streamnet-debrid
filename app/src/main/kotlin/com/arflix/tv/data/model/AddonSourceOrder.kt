@@ -9,10 +9,14 @@ internal fun StreamSource.isNzbSmartPlay(): Boolean =
     isStreamNetNzbSource() && listOfNotNull(rawLabel, addonTitle, source)
         .any { Regex("""\bsmart\s*play\b""", RegexOption.IGNORE_CASE).containsMatchIn(it) }
 
+internal fun StreamSource.isHomeServerSource(): Boolean = addonId == "home_server"
+
+// Own library first: IPTV VOD, then Plex/Emby/Jellyfin, then Smart Play, then the add-ons.
 internal fun StreamSource.sourceListPriority(): Int = when {
     isXtreamVodSource() -> 0
-    isNzbSmartPlay() -> 1
-    else -> 2
+    isHomeServerSource() -> 1
+    isNzbSmartPlay() -> 2
+    else -> 3
 }
 
 internal fun compareNzbSourceOrder(a: StreamSource, b: StreamSource): Int =

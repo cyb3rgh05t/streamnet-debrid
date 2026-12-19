@@ -1061,6 +1061,8 @@ fun DetailsScreen(
         // In-app Trailer Player (fullscreen overlay)
         if (showTrailerPlayer && uiState.trailerKey != null) {
             BackHandler { showTrailerPlayer = false }
+            var trailerReady by remember(uiState.trailerKey) { mutableStateOf(false) }
+            val trailerUnavailableMessage = stringResource(R.string.trailer_unavailable)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -1068,11 +1070,24 @@ fun DetailsScreen(
                     .zIndex(50f)
                     .clickable { showTrailerPlayer = false }
             ) {
+                // The player stays invisible until the first frame, so show that something is happening.
+                if (!trailerReady) {
+                    LoadingIndicator(modifier = Modifier.align(Alignment.Center), size = 48.dp)
+                }
                 TrailerPlayer(
                     youtubeKey = uiState.trailerKey!!,
                     modifier = Modifier.fillMaxSize(),
                     delayMs = 0L,
-                    volume = 1f
+                    volume = 1f,
+                    onPlayingChanged = { trailerReady = it },
+                    onFinished = { showTrailerPlayer = false },
+                    onUnavailable = {
+                        showTrailerPlayer = false
+                        viewModel.showToast(
+                            trailerUnavailableMessage,
+                            com.arflix.tv.ui.screens.details.ToastType.ERROR
+                        )
+                    }
                 )
                 // Close button for touch devices
                 if (isMobile) {

@@ -4936,7 +4936,7 @@ private fun MobileSettingsNavRow(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(imageVector = icon, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(24.dp))
+            Icon(imageVector = icon, contentDescription = null, tint = resolveAccentColor(fallback = Pink), modifier = Modifier.size(24.dp))
             Spacer(modifier = Modifier.width(16.dp))
             Text(text = mobileCategoryTitle(page), style = ArflixTypography.cardTitle.copy(fontSize = 16.sp), color = TextPrimary, modifier = Modifier.weight(1f))
             Icon(imageVector = Icons.Default.ChevronRight, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(20.dp))
@@ -6082,7 +6082,7 @@ private fun SettingsSectionItem(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = if (isFocused || isSelected) accentColor else textColor,
+                tint = accentColor,
                 modifier = Modifier.size(17.dp)
             )
         }
@@ -9017,7 +9017,7 @@ private fun IptvSettings(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(imageVector = Icons.Default.LiveTv, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(22.dp))
+                        Icon(imageVector = Icons.Default.LiveTv, contentDescription = null, tint = resolveAccentColor(fallback = Pink), modifier = Modifier.size(22.dp))
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(playlist.name, style = ArflixTypography.cardTitle.copy(fontSize = 17.sp), color = if (focusedIndex == rowIndex) TextPrimary else TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -10140,7 +10140,7 @@ private fun CatalogsSettings(
                                     Icon(if (isSelected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked, contentDescription = null, tint = if (isSelected) Pink else TextSecondary, modifier = Modifier.size(24.dp))
                                     Spacer(modifier = Modifier.width(16.dp))
                                 } else {
-                                    Icon(Icons.Default.Widgets, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(24.dp))
+                                    Icon(Icons.Default.Widgets, contentDescription = null, tint = resolveAccentColor(fallback = Pink), modifier = Modifier.size(24.dp))
                                     Spacer(modifier = Modifier.width(16.dp))
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
@@ -10286,7 +10286,7 @@ private fun CatalogsSettings(
                 val layoutRowKey = remember(catalog.id, catalog.kind) { catalogueLayoutRowKey(catalog) }
                 val focusRingColor = resolveAccentColor(fallback = Pink)
                 Row(modifier = Modifier.settingsFocusSlot(rowFocusIndex).fillMaxWidth().background(if (isSelected) Pink.copy(alpha = 0.2f) else if (isRowFocused) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.05f), RoundedCornerShape(12.dp)).border(width = if (isRowFocused) 2.dp else 0.dp, color = if (isRowFocused) focusRingColor else Color.Transparent, shape = RoundedCornerShape(12.dp)).clickable { onRenameCatalog(catalog) }.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(imageVector = Icons.Default.Widgets, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(19.dp))
+                    Icon(imageVector = Icons.Default.Widgets, contentDescription = null, tint = resolveAccentColor(fallback = Pink), modifier = Modifier.size(19.dp))
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(title, style = ArflixTypography.cardTitle.copy(fontSize = 16.sp), color = if (catalog.enabled && (isRowFocused || isSelected)) TextPrimary else TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -10496,7 +10496,7 @@ private fun StremioAddonsSettings(
                             modifier = Modifier.fillMaxWidth().clickable { onToggleAddon(addon.id) }.padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(imageVector = Icons.Default.Extension, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(24.dp))
+                            Icon(imageVector = Icons.Default.Extension, contentDescription = null, tint = resolveAccentColor(fallback = Pink), modifier = Modifier.size(24.dp))
                             Spacer(modifier = Modifier.width(16.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(addon.name, style = ArflixTypography.cardTitle.copy(fontSize = 16.sp), color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -11689,7 +11689,7 @@ private fun SettingsActionRow(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = TextSecondary,
+                tint = focusRingColor,
                 modifier = Modifier.size(19.dp)
             )
             Spacer(modifier = Modifier.width(12.dp))
@@ -12350,7 +12350,7 @@ private fun AccountRow(
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        tint = TextSecondary,
+                        tint = focusRingColor,
                         modifier = Modifier.size(19.dp)
                     )
                     Spacer(modifier = Modifier.width(12.dp))

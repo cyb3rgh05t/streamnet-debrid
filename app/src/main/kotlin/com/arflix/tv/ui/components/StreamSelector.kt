@@ -165,16 +165,24 @@ internal fun buildSourceAddonTabs(
         SourceAddonTab(id = id, label = label)
     }
 
-    return if (addonOrderedIds.isEmpty()) {
-        tabs
-    } else {
-        tabs.sortedBy { tab ->
-            val position = addonOrderedIds.indexOfFirst {
-                tab.id.contains(it) || it.contains(tab.id)
-            }
-            if (position >= 0) position else Int.MAX_VALUE
-        }
+    val priorityById = HashMap<String, Int>()
+    streams.forEach { stream ->
+        val id = sourceTabId(stream)
+        priorityById[id] = minOf(priorityById[id] ?: Int.MAX_VALUE, stream.sourceListPriority())
     }
+    // Same grouping as the source list: own libraries first, then the add-ons in their installed order.
+    return tabs.sortedWith(
+        compareBy<SourceAddonTab> { priorityById[it.id] ?: Int.MAX_VALUE }.thenBy { tab ->
+            if (addonOrderedIds.isEmpty()) {
+                0
+            } else {
+                val position = addonOrderedIds.indexOfFirst {
+                    tab.id.contains(it) || it.contains(tab.id)
+                }
+                if (position >= 0) position else Int.MAX_VALUE
+            }
+        }
+    )
 }
 
 internal fun sourceAddonTabKeys(tabs: List<SourceAddonTab>): List<String> =

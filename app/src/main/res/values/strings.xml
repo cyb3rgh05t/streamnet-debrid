@@ -62,6 +62,7 @@
     <string name="episodes">Episodes</string>
     <string name="episode">Episode %d</string>
     <string name="cast">Cast</string>
+    <string name="trailer_unavailable">The trailer could not be played</string>
     <string name="crew">Director &amp; Crew</string>
     <string name="reviews">Reviews</string>
     <string name="more_like_this">More Like This</string>
