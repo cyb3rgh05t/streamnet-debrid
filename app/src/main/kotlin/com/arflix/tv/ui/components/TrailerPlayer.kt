@@ -53,8 +53,8 @@ import kotlinx.coroutines.withContext
 private const val TAG = "TrailerDebug"
 private const val NATIVE_START_TIMEOUT_MS = 15_000L
 private const val EMBED_START_TIMEOUT_MS = 20_000L
-private const val EMBED_RESTART_DELAY_MS = 1_000L
-private const val EMBED_REVEAL_DELAY_MS = 4_500L
+private const val EMBED_REVEAL_DELAY_MS = 300L
+private const val EMBED_PRELOAD_LEAD_MS = 1_500L
 private val YOUTUBE_ID_REGEX = Regex("^[A-Za-z0-9_-]{11}$")
 
 private enum class TrailerMode { LOADING, NATIVE, EMBED, FAILED }
@@ -91,6 +91,8 @@ fun TrailerPlayer(
     var mode by remember(youtubeKey) { mutableStateOf(TrailerMode.LOADING) }
     var finished by remember(youtubeKey) { mutableStateOf(false) }
     var nativeStarted by remember(youtubeKey) { mutableStateOf(false) }
+    var embedRevealed by remember(youtubeKey) { mutableStateOf(false) }
+    var preloadEmbed by remember(youtubeKey) { mutableStateOf(false) }
     var videoUrl by remember(youtubeKey) { mutableStateOf<String?>(null) }
     var audioUrl by remember(youtubeKey) { mutableStateOf<String?>(null) }
 
@@ -106,8 +108,22 @@ fun TrailerPlayer(
         currentOnUnavailable()
     }
 
+    // Extraction and the embedded player load during the configured wait; only the first picture waits for it.
+    val delayElapsedAtMs = remember(youtubeKey) { android.os.SystemClock.elapsedRealtime() + delayMs }
+    var delayElapsed by remember(youtubeKey) { mutableStateOf(delayMs <= 0L) }
     LaunchedEffect(youtubeKey) {
-        delay(delayMs)
+        if (delayMs > 0L) delay(delayMs)
+        delayElapsed = true
+    }
+
+    // The embedded player takes a few seconds to load, so it starts hidden shortly before the wait is over.
+    // Not from the very start: quickly scrolling past cards must not load a player for every one of them.
+    LaunchedEffect(youtubeKey) {
+        delay((delayMs - EMBED_PRELOAD_LEAD_MS).coerceAtLeast(0L))
+        preloadEmbed = true
+    }
+
+    LaunchedEffect(youtubeKey) {
         val source = withContext(Dispatchers.IO) {
             try {
                 extractor.extractPlaybackSource("https://www.youtube.com/watch?v=$youtubeKey")
@@ -118,20 +134,19 @@ fun TrailerPlayer(
                 null
             }
         }
-        if (source != null && !source.adaptive) {
+        if (source != null && !source.adaptive && !embedRevealed && mode != TrailerMode.FAILED) {
             Log.d(TAG, "YouTube stream extracted key=$youtubeKey")
             videoUrl = source.videoUrl
             audioUrl = source.audioUrl
             mode = TrailerMode.NATIVE
-        } else {
-            Log.d(TAG, "Using embedded YouTube player key=$youtubeKey (extracted=${source != null})")
+        } else if (mode == TrailerMode.LOADING) {
             mode = TrailerMode.EMBED
         }
     }
 
     // A stream that never starts must not leave a black or empty frame behind.
-    LaunchedEffect(youtubeKey, mode) {
-        if (mode != TrailerMode.NATIVE) return@LaunchedEffect
+    LaunchedEffect(youtubeKey, mode, delayElapsed) {
+        if (mode != TrailerMode.NATIVE || !delayElapsed) return@LaunchedEffect
         delay(NATIVE_START_TIMEOUT_MS)
         if (!nativeStarted && mode == TrailerMode.NATIVE) {
             Log.w(TAG, "Direct stream did not start key=$youtubeKey")
@@ -143,7 +158,7 @@ fun TrailerPlayer(
     // TextureView (set via XML) means the view is transparent during the fade-in,
     // so the backdrop image shows through while ExoPlayer buffers. No black flash.
     AnimatedVisibility(
-        visible = mode == TrailerMode.NATIVE && !finished && videoUrl != null,
+        visible = mode == TrailerMode.NATIVE && delayElapsed && !finished && videoUrl != null,
         enter = fadeIn(animationSpec = tween(800)),
         exit = fadeOut(),
         modifier = modifier
@@ -229,12 +244,16 @@ fun TrailerPlayer(
         )
     }
 
-    if (mode == TrailerMode.EMBED && !finished) {
+    if ((mode == TrailerMode.EMBED || (mode == TrailerMode.LOADING && preloadEmbed)) && !finished) {
         TrailerEmbedPlayer(
             youtubeKey = youtubeKey,
             volume = volume,
+            revealNotBeforeMs = delayElapsedAtMs,
             modifier = modifier,
-            onPlayingChanged = { currentOnPlayingChanged(it) },
+            onPlayingChanged = {
+                embedRevealed = it
+                currentOnPlayingChanged(it)
+            },
             onEnded = {
                 finished = true
                 currentOnPlayingChanged(false)
@@ -335,8 +354,6 @@ function onYouTubeIframeAPIReady(){
   layoutPlayer();
 }
 function setTrailerVolume(p){wantVolume=p;applyVolume();}
-// The video stays hidden at first; restart it early so YouTube's overlay is gone by the time it becomes visible.
-function restartTrailer(){if(player&&player.seekTo)player.seekTo(0,true);}
 function revealTrailer(){soundAllowed=true;applyVolume();}
 function pauseTrailer(){manualPause=true;if(player&&player.pauseVideo)player.pauseVideo();}
 function resumeTrailer(){manualPause=false;if(player&&player.playVideo)player.playVideo();}
@@ -348,6 +365,7 @@ function resumeTrailer(){manualPause=false;if(player&&player.playVideo)player.pl
 private fun TrailerEmbedPlayer(
     youtubeKey: String,
     volume: Float,
+    revealNotBeforeMs: Long,
     modifier: Modifier,
     onPlayingChanged: (Boolean) -> Unit,
     onEnded: () -> Unit,
@@ -361,18 +379,9 @@ private fun TrailerEmbedPlayer(
     var revealed by remember(youtubeKey) { mutableStateOf(false) }
     val alpha by animateFloatAsState(
         targetValue = if (revealed) 1f else 0f,
-        animationSpec = tween(600),
+        animationSpec = tween(400),
         label = "trailerEmbedAlpha"
     )
-
-    // YouTube briefly draws its own pause/title overlay when playback starts; keep it hidden until that is gone.
-    LaunchedEffect(playing) {
-        if (playing) {
-            delay(EMBED_REVEAL_DELAY_MS)
-            revealed = true
-            currentOnPlayingChanged(true)
-        }
-    }
 
     // Some devices ship without a WebView; the trailer is then simply unavailable.
     val webView = remember(youtubeKey) {
@@ -426,11 +435,13 @@ private fun TrailerEmbedPlayer(
         webView.evaluateJavascript("setTrailerVolume(${(volume.coerceIn(0f, 1f) * 100).toInt()})", null)
     }
 
+    // Runs hidden and muted until the first frames are playing, then the picture and the sound come in together.
     LaunchedEffect(webView, playing) {
-        if (playing) {
-            delay(EMBED_RESTART_DELAY_MS)
-            webView.evaluateJavascript("restartTrailer()", null)
-        }
+        if (!playing) return@LaunchedEffect
+        val revealAt = maxOf(android.os.SystemClock.elapsedRealtime() + EMBED_REVEAL_DELAY_MS, revealNotBeforeMs)
+        delay((revealAt - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L))
+        revealed = true
+        currentOnPlayingChanged(true)
     }
 
     LaunchedEffect(webView, revealed) {

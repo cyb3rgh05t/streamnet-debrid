@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [2.6.064] - 2026-12-19
+
+- Android, Trailer: **Trailer starten schneller.** Der YouTube-Player lädt schon kurz vor Ablauf der eingestellten Wartezeit im Hintergrund, die Suche nach einem Direktstream läuft parallel, und das Bild blendet danach sofort samt Ton ein statt nach 4,5 Sekunden Verzögerung. Dabei kann YouTubes Pause-Symbol kurz im Bild aufblitzen.
+
 ## [2.6.063] - 2026-12-19
 
 - Android, Trailer: **Trailer laufen wieder auf Home und in den Details.** YouTube liefert Trailer nicht mehr als direkten Videostream aus, deshalb blieb das Bild schwarz oder auf dem Fanart stehen. Die App spielt sie jetzt bei Bedarf über YouTubes eingebetteten Player. Das Video füllt Karte und Vollbild im richtigen Seitenverhältnis, YouTubes Titel- und Pause-Anzeigen bleiben ausgeblendet, und der Ton beginnt erst, wenn das Bild sichtbar ist (auf Home gilt weiter „Trailer-Ton“). Dafür startet ein Trailer nach etwa 4 Sekunden Ladekreis. Endet er, schließt sich die Vollbild-Ansicht in den Details von selbst; startet er nicht, kommt die Meldung „Trailer nicht verfügbar“.
