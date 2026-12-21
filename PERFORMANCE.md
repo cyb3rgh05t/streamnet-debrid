@@ -161,6 +161,35 @@ Work through these over time, measuring each step where it claims an effect:
 9. Compose 1.12 and newer, Hilt 2.59+: not blocked by a Hilt bug any more, but requires the AGP 9 migration. Low priority until the TV measurement (item 3, see the guide below) shows a recomposition bottleneck. If it is done, use a separate branch, then repeat the smoke tests and the one-press focus checks.
 10. Review the remaining `focusable()` plus click patterns (skip-intro button, variant picker, Live-TV category chip). They also handle OK in `onKeyEvent` and are probably unaffected, but this was only read, not run.
 
+## Android Cold-Start: Lazy Application Injection
+
+`ArflixApplication` injected `CloudSyncRepository`, `CloudSyncCoordinator`, `RealtimeSyncManager`, `WatchlistRepository` and `AppUsageAnalyticsRepository` eagerly, so Hilt built them on the main thread inside `super.onCreate()`. `CloudSyncRepository` alone depends on 14 types (IPTV, stream, Trakt, catalog, watch-history repositories and more), which pulled most of the repository graph in before the first frame. `MainActivity` already used `dagger.Lazy` for exactly this reason.
+
+These five are now `dagger.Lazy` and are resolved inside the existing background coroutines (`Dispatchers.Default`). `onPushCompleted` is wired at the start of the first coroutine instead of synchronously. `DevicePresenceRepository`, `ProfileManager` and `AuthRepository` stay eager because the lifecycle callback needs them at once. Compile and Hilt graph checked.
+
+Emulator A/B (x86_64 API 34 host, `sideloadStaging` with `-PincludeX86Abis=true`, package `com.arvio.tv.beta`, fresh install, not signed in, `cmd package compile -m speed-profile`, `am start -W` TotalTime, 10 cold starts per run, interleaved A, B, A, B):
+
+| Build | Run 1 median | Run 2 median |
+| --- | --- | --- |
+| Before (eager) | 237 ms | 239 ms |
+| After (Lazy) | 224 ms | 212 ms |
+
+That is about 13 to 27 ms (5 to 11 %) less on a fast host, the same direction in both rounds. Individual runs vary by 20 to 40 ms and the first run after a reinstall is an outlier, so treat it as a direction only. A weak TV box should gain more, but that is not measured.
+
+The existing baseline profile showed no measurable cold-start effect on this emulator (`verify` 219 to 228 ms against `speed-profile` 222 to 241 ms), but that run was not signed in.
+
+### Baseline profile regenerated (2026-12-21)
+
+`baseline-prof.txt` was extended with 9470 entries recorded on a signed-in `sideloadStaging` build (x86_64 API 34 emulator, `BaselineProfileGenerator`: Home, Details, Home). The old entries and the wildcard rules at the end are unchanged; only lines that were missing were added, so the profile can only cover more code, not less.
+
+Gotchas for the next regeneration:
+
+- The staging build is minified, so the generated file contains obfuscated names (`La/a;`). Copying it as is would not match anything. Translate it with the `mapping.txt` of the exact build that was installed (`app/build/outputs/mapping/sideloadStaging/`); about 12 % of the lines (synthetic or inlined members) have no counterpart and are dropped.
+- `./gradlew :benchmark:connectedSideloadStagingAndroidTest` uninstalls the app afterwards and with it the login. Run `adb shell am instrument -w -e class com.arflix.tv.benchmark.BaselineProfileGenerator -e androidx.benchmark.suppressErrors EMULATOR com.arflix.tv.benchmark/androidx.test.runner.AndroidJUnitRunner` against the installed benchmark APK instead.
+- The output is `*-startup-prof.txt` under `/sdcard/Android/media/com.arflix.tv.benchmark/`.
+
+The macrobenchmark on the emulator does not show a gain: cold start `CompilationMode.None` median 341 ms against `Partial` (profile) 427 ms, and 495 ms against 602 ms with the old profile on the signed-out app. `Partial` is slower in both cases, so this is an emulator effect and not caused by the new entries. Whether the profile helps can only be judged on a real low-end TV.
+
 ## Android 2.6.022 Smoothness Work (emulator only)
 
 Status: implemented and checked on a 1920x1080 TV-profile emulator only. Nothing here was run on a real TV yet; the next step is to test on real devices and continue from the open points below.

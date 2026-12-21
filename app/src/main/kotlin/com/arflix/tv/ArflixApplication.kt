@@ -41,6 +41,7 @@ import com.arflix.tv.util.DeviceType
 import com.arflix.tv.util.detectDeviceType
 import com.arflix.tv.worker.TraktSyncWorker
 import com.arflix.tv.worker.IptvRefreshWorker
+import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -68,16 +69,18 @@ class ArflixApplication : Application(), Configuration.Provider, ImageLoaderFact
     lateinit var profileManager: ProfileManager
     @Inject
     lateinit var authRepository: AuthRepository
+    // Lazy: CloudSyncRepository pulls in most of the repository graph (IPTV, streams, Trakt, catalogs).
+    // Resolving these in the background coroutines keeps that work off the main thread during cold start.
     @Inject
-    lateinit var cloudSyncRepository: CloudSyncRepository
+    lateinit var cloudSyncRepository: Lazy<CloudSyncRepository>
     @Inject
-    lateinit var cloudSyncCoordinator: CloudSyncCoordinator
+    lateinit var cloudSyncCoordinator: Lazy<CloudSyncCoordinator>
     @Inject
-    lateinit var realtimeSyncManager: RealtimeSyncManager
+    lateinit var realtimeSyncManager: Lazy<RealtimeSyncManager>
     @Inject
-    lateinit var watchlistRepository: WatchlistRepository
+    lateinit var watchlistRepository: Lazy<WatchlistRepository>
     @Inject
-    lateinit var appUsageAnalyticsRepository: AppUsageAnalyticsRepository
+    lateinit var appUsageAnalyticsRepository: Lazy<AppUsageAnalyticsRepository>
     @Inject
     lateinit var devicePresenceRepository: DevicePresenceRepository
 
@@ -129,23 +132,22 @@ class ArflixApplication : Application(), Configuration.Provider, ImageLoaderFact
             }
         }
         // Initialize active profile asynchronously to avoid blocking cold start.
-        // Wire realtime push notification when realtime is enabled.
-        cloudSyncRepository.onPushCompleted = { realtimeSyncManager.markPush() }
-
         appScope.launch {
+            // Wire realtime push notification when realtime is enabled.
+            cloudSyncRepository.get().onPushCompleted = { realtimeSyncManager.get().markPush() }
             runCatching { profileManager.initialize() }
             // Preload watchlist cache in background for instant display
-            runCatching { watchlistRepository.getWatchlistItems() }
+            runCatching { watchlistRepository.get().getWatchlistItems() }
             delay(2_500L)
-            cloudSyncCoordinator.start()
+            cloudSyncCoordinator.get().start()
             if (!authRepository.getCurrentUserId().isNullOrBlank()) {
                 if (BuildConfig.ENABLE_REALTIME_CLOUD_SYNC) {
-                    realtimeSyncManager.start()
+                    realtimeSyncManager.get().start()
                 }
                 // Pull early enough that reopening the app feels like an actual
                 // sync, while still letting the first frame and profile bootstrap land.
                 delay(3_000L)
-                runCatching { cloudSyncRepository.pullFromCloud() }
+                runCatching { cloudSyncRepository.get().pullFromCloud() }
             }
         }
 
@@ -166,7 +168,7 @@ class ArflixApplication : Application(), Configuration.Provider, ImageLoaderFact
             // event can include account context without delaying app launch.
             delay(3_000L)
             try {
-                appUsageAnalyticsRepository.recordAppOpen()
+                appUsageAnalyticsRepository.get().recordAppOpen()
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -185,26 +187,26 @@ class ArflixApplication : Application(), Configuration.Provider, ImageLoaderFact
                         lastSettledState = state
                         delay(2_000L)
                         if (!authRepository.getCurrentUserId().isNullOrBlank()) {
-                            cloudSyncCoordinator.start()
+                            cloudSyncCoordinator.get().start()
                             if (BuildConfig.ENABLE_REALTIME_CLOUD_SYNC) {
-                                realtimeSyncManager.start()
+                                realtimeSyncManager.get().start()
                             }
-                            val pull = runCatching { cloudSyncRepository.pullFromCloud() }.getOrNull()
+                            val pull = runCatching { cloudSyncRepository.get().pullFromCloud() }.getOrNull()
                             // Screens that were open while the cloud was gone have not seen the pulled state.
                             if (reconnected && pull != null && pull != CloudSyncRepository.RestoreResult.FAILED) {
-                                realtimeSyncManager.notifyCloudRestored()
+                                realtimeSyncManager.get().notifyCloudRestored()
                             }
                         }
                     }
                     AuthState.NotAuthenticated -> {
                         lastSettledState = state
-                        realtimeSyncManager.stop()
-                        cloudSyncCoordinator.stop()
+                        realtimeSyncManager.get().stop()
+                        cloudSyncCoordinator.get().stop()
                     }
                     is AuthState.Error -> {
                         lastSettledState = state
-                        realtimeSyncManager.stop()
-                        cloudSyncCoordinator.stop()
+                        realtimeSyncManager.get().stop()
+                        cloudSyncCoordinator.get().stop()
                         // The session check only runs at app start; without a retry a short server outage there
                         // would leave sync off until the app is restarted. collectLatest ends this loop as soon
                         // as the state changes (signed in, or no saved session).
