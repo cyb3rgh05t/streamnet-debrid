@@ -4,6 +4,12 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [2.6.065] - 2026-12-21
+
+- Android, Player: **Nach dem Ende einer Folge ohne Nachfolger schließt sich der Player.** Bei der letzten Folge, bei einer noch nicht erschienenen oder unbekannten nächsten Folge und bei ausgeschaltetem Auto-Play blieb der Player auf einem schwarzen Bild stehen. Jetzt geht es wie bei Filmen zurück zu den Details.
+- Android, Start: **Die App startet schneller.** Mehrere Sync- und Analyse-Dienste werden nicht mehr vor dem ersten Bild aufgebaut, sondern erst im Hintergrund. Auf dem Emulator war der Kaltstart etwa 5 bis 11 Prozent kürzer; auf einem schwachen TV nicht gemessen.
+- Android, Start: **Das Baseline-Profil deckt mehr Code ab.** Es enthält jetzt auch die neueren Bildschirme und Dialoge, damit sie nach einem Update schneller anlaufen.
+
 ## [2.6.064] - 2026-12-19
 
 - Android, Trailer: **Trailer starten schneller.** Der YouTube-Player lädt schon kurz vor Ablauf der eingestellten Wartezeit im Hintergrund, die Suche nach einem Direktstream läuft parallel, und das Bild blendet danach sofort samt Ton ein statt nach 4,5 Sekunden Verzögerung. Dabei kann YouTubes Pause-Symbol kurz im Bild aufblitzen.
