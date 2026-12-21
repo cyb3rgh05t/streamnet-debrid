@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.128] - 2026-12-21
+
+- Backend, Admin-Panel: **Die Status-Karten haben Icons.** Die Kacheln oben im Dashboard (Accounts, Snapshots, Geräte online, Gültige Logins, Events, Datenbank) zeigen ihre Symbole jetzt auch dort; sie waren dort bisher ausgeblendet. Die Versions-Karten (Backend, Web, Android) und die Abschnitte „System & Laufzeit“, „Cloud-Daten & Aktivität“ und „Speicher & Auslastung“ haben ebenfalls ein Icon. Alle Statistik-Kacheln (Version Stats, Sync Stats, IPTV-Panel, Accounts, Webhook, Passwort-Resets, Remote Config) wählen ihr Icon automatisch nach der Beschriftung, in der Farbe der Kachel.
+
 ## [2.6.065] - 2026-12-21
 
 - Android, Player: **Nach dem Ende einer Folge ohne Nachfolger schließt sich der Player.** Bei der letzten Folge, bei einer noch nicht erschienenen oder unbekannten nächsten Folge und bei ausgeschaltetem Auto-Play blieb der Player auf einem schwarzen Bild stehen. Jetzt geht es wie bei Filmen zurück zu den Details.
