@@ -4,6 +4,13 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [2.6.067] - 2026-12-21
+
+- Android, Quellen: **Es startet keine falsche Folge mehr, wenn es für eine Folge noch kein passendes Release gibt** (z. B. noch nicht auf Deutsch erschienen). Bei Serien, die keine Anime sind, fragt die App den Addon nicht mehr über den Anime-Weg an, der bei fehlender Folge Releases anderer Staffeln lieferte. Releases, deren Name eindeutig eine andere Staffel oder Folge nennt, werden zusätzlich verworfen.
+- Android, Player: **Gibt es für eine Serienfolge keine Quelle, geht der Player zurück zu den Details** und zeigt dort den Hinweis „Für diese Folge gibt es noch keine Quelle. Möglicherweise existiert noch kein Release in deiner Sprache.“ Der Fehlerdialog erscheint dabei nicht mehr. Das gilt auch bei Auto-Play zur nächsten Folge.
+- Android, Player: **Die Quellensuche zählt IPTV-VOD und Heimserver mit** („Quellensuche – 1/2 Quellen abgefragt“ statt nur Addons) und aktualisiert Zähler und Fortschritt auch, wenn VOD oder Heimserver zwischen zwei Addon-Antworten fertig werden.
+- Android, Player: **IPTV-VOD wird bei Auto-Play zur nächsten Folge nicht mehr übergangen.** Die bevorzugte Quelle der Vorfolge ließ die Wartezeit auf VOD bisher ganz entfallen; jetzt wartet der Player bis zu 2 Sekunden, sonst bis zu 5 Sekunden. Im Diagnose-Log steht zusätzlich die Quellenliste zum Zeitpunkt der Auswahl.
+
 ## [Backend 2.6.129] - 2026-12-21
 
 - Backend, Admin-Panel: **Neuer Schalter „Trailer im Kino-Modus“ unter Trailer.** Zusammen mit „Trailer in Karten“ ergibt er die drei Trailer-Darstellungen der App (Karte, Hintergrund, Kino). „Trailer in Karten“ hat einen erklärenden Hinweis.
