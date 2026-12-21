@@ -2832,6 +2832,22 @@ fun PlayerScreen(
         }
     }
 
+    // A TV episode without any source (for example not released in the user's language yet): go back
+    // to the details screen with a hint instead of leaving the user in the error dialog.
+    val noSourceMessage = stringResource(R.string.player_no_vod_sources)
+    val noEpisodeReleaseMessage = stringResource(R.string.player_no_episode_release)
+    val leaveForMissingEpisodeSource = mediaType == MediaType.TV &&
+        uiState.error == noSourceMessage &&
+        !uiState.isSetupError &&
+        uiState.streams.isEmpty() &&
+        uiState.selectedStreamUrl.isNullOrBlank()
+    LaunchedEffect(leaveForMissingEpisodeSource) {
+        if (leaveForMissingEpisodeSource) {
+            PlaybackNotice.post(noEpisodeReleaseMessage)
+            navigateBackAfterProgressSave()
+        }
+    }
+
     // Close menus when an error occurs so the error overlay can receive input
     LaunchedEffect(uiState.error) {
         if (uiState.error != null) {
@@ -4628,9 +4644,10 @@ fun PlayerScreen(
             }
         }
 
-        // Error modal — friendly setup guide for no-addons, red error for actual playback failures
+        // Error modal — friendly setup guide for no-addons, red error for actual playback failures.
+        // Hidden while the player leaves for the details screen because no source exists.
         AnimatedVisibility(
-            visible = uiState.error != null,
+            visible = uiState.error != null && !leaveForMissingEpisodeSource,
             enter = fadeIn(androidx.compose.animation.core.tween(150)),
             exit = fadeOut(androidx.compose.animation.core.tween(200))
         ) {

@@ -121,8 +121,8 @@
     <string name="player_starting_playback">Wiedergabe wird gestartet…</string>
     <string name="player_preparing_stream">Stream wird vorbereitet</string>
     <string name="player_preparing_sources">Quellen werden vorbereitet</string>
-    <string name="player_searching_sources">Quellensuche – %1$d/%2$d Addons abgefragt</string>
-    <string name="player_found_sources">%1$d Quellen gefunden (%2$d/%3$d Addons abgefragt)</string>
+    <string name="player_searching_sources">Quellensuche – %1$d/%2$d Quellen abgefragt</string>
+    <string name="player_found_sources">%1$d Quellen gefunden (%2$d/%3$d abgefragt)</string>
     <string name="live">Live</string>
     <string name="now">Jetzt</string>
     <string name="later">Später</string>
@@ -1110,6 +1110,7 @@
     <string name="player_error_generic">Ein unbekannter Fehler ist aufgetreten</string>
     <string name="player_no_media_server_sources">Keine Quellen für diesen Inhalt gefunden. Die konfigurierten Mediaserver enthalten diesen Titel möglicherweise nicht.</string>
     <string name="player_no_vod_sources">Keine Quellen für diesen Inhalt gefunden. Versuche eine andere Quelle oder überprüfe deine konfigurierten Quellen.</string>
+    <string name="player_no_episode_release">Für diese Folge gibt es noch keine Quelle. Möglicherweise existiert noch kein Release in deiner Sprache.</string>
     <string name="player_no_streaming_addons">Keine Streaming-Add-ons eingerichtet.\n\nFüge unter Einstellungen → Addons ein Streaming-Add-on hinzu und versuche es erneut.</string>
 
     <!-- UI-Komponenten und Quellenauswahl -->

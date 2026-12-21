@@ -378,6 +378,10 @@ fun DetailsScreen(
         similarIndex = 0
         isSidebarFocused = false
         viewModel.loadDetails(mediaType, mediaId, initialSeason, initialEpisode)
+        // The screen can be rebuilt after the player closed itself; the resume hook below then misses it.
+        com.arflix.tv.ui.screens.player.PlaybackNotice.take()?.let { notice ->
+            viewModel.showToast(notice, ToastType.INFO)
+        }
     }
 
     LaunchedEffect(uiState.episodes.size, uiState.totalSeasons, uiState.cast.size, uiState.crew.size, uiState.reviews.size, uiState.similar.size) {
@@ -406,6 +410,9 @@ fun DetailsScreen(
         val observer = LifecycleEventObserver { _, event ->
             if (resumeRefreshGate.onEvent(event)) {
                 viewModel.refreshAfterPlayerReturn()
+                com.arflix.tv.ui.screens.player.PlaybackNotice.take()?.let { notice ->
+                    viewModel.showToast(notice, ToastType.INFO)
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)

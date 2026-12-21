@@ -529,7 +529,10 @@ class DetailsViewModel @Inject constructor(
                     },
                     showEpisodeRatings = showEpisodeRatings,
                     autoPlaySingleSource = autoPlaySingleSource,
-                    autoPlayMinQuality = autoPlayMinQuality
+                    autoPlayMinQuality = autoPlayMinQuality,
+                    // A hint set while returning from the player must survive this rebuild.
+                    toastMessage = previousState.toastMessage,
+                    toastType = previousState.toastType
                 )
 
                 fun logDetailsLoadFailure(label: String, throwable: Throwable) {

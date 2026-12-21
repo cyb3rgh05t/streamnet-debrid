@@ -1047,7 +1047,7 @@ class PlayerViewModel @Inject constructor(
                         episodeNumber = episodeNumber,
                         timeoutMs = 5_000L
                     )
-                }
+                }.also { it.invokeOnCompletion { refreshSearchProgress() } }
                 vodAppendJob?.cancel()
                 vodAutoplayHeld = true
                 vodAppendJob = launch {
@@ -1060,7 +1060,7 @@ class PlayerViewModel @Inject constructor(
                         episodeNumber = episodeNumber,
                         timeoutMs = 15_000L
                     )
-                }
+                }.also { it.invokeOnCompletion { refreshSearchProgress() } }
 
                 // Get saved position for resume playback
                 val resumeData = resumeDataDeferred.await()
@@ -1105,8 +1105,18 @@ class PlayerViewModel @Inject constructor(
                 // a short grace period to avoid false low-quality picks, then
                 // force-select once quality/size looks stable.
                 val hasHomeServerConnections = streamRepository.hasHomeServerConnections()
+                val vodLookupAvailable = streamRepository.hasIptvVodLookup()
+                searchVodCounted = vodLookupAvailable
+                searchHomeServerCounted = hasHomeServerConnections
+                searchAddonCompleted = 0
+                searchAddonTotal = 0
                 val HOME_SERVER_AUTOPLAY_WAIT_MS = 850L
                 val VOD_AUTOPLAY_WAIT_MS = 5_000L
+                // With a preferred source from the previous episode, IPTV-VOD still gets a short
+                // chance before the addon stream is taken.
+                val VOD_PREFERRED_AUTOPLAY_WAIT_MS = 2_000L
+                fun vodWaitMs(streams: List<StreamSource>): Long =
+                    if (hasRequestedPreferredStream(streams)) VOD_PREFERRED_AUTOPLAY_WAIT_MS else VOD_AUTOPLAY_WAIT_MS
                 val AUTOPLAY_MAX_WINDOW_MS = 1_750L
                 val AUTOPLAY_QUALITY_WINDOW_MS = 180L
                 val collectionStartMs = System.currentTimeMillis()
@@ -1167,8 +1177,10 @@ class PlayerViewModel @Inject constructor(
                         )
                     }
 
-                    val total = progressive.totalAddons.coerceAtLeast(1)
-                    val completed = progressive.completedAddons.coerceIn(0, total)
+                    // IPTV-VOD and home servers are searched in parallel to the addons and count as sources too.
+                    searchAddonCompleted = progressive.completedAddons
+                    searchAddonTotal = progressive.totalAddons
+                    val (completed, total) = searchProgress()
                     val progressFraction = if (progressive.isFinal) {
                         1f
                     } else {
@@ -1228,8 +1240,8 @@ class PlayerViewModel @Inject constructor(
                                         preferredLanguage
                                     )
                                 }
-                                if (snapshot.none { it.isXtreamVodSource() } && !hasRequestedPreferredStream(snapshot)) {
-                                    awaitVodForAutoplay(collectionStartMs + VOD_AUTOPLAY_WAIT_MS)
+                                if (snapshot.none { it.isXtreamVodSource() }) {
+                                    awaitVodForAutoplay(collectionStartMs + vodWaitMs(snapshot))
                                     snapshot = sortStreamsByQualityAndSize(
                                         (_uiState.value.streams + snapshot)
                                             .distinctBy(::providerScopedStreamIdentity),
@@ -1257,8 +1269,7 @@ class PlayerViewModel @Inject constructor(
                     // short head start before autoplay settles on an addon stream.
                     val vodReadyForAutoplay = vodAppendJob?.isActive != true ||
                         mergedStreams.any { it.isXtreamVodSource() } ||
-                        hasRequestedPreferredStream ||
-                        elapsedMs >= VOD_AUTOPLAY_WAIT_MS
+                        elapsedMs >= vodWaitMs(mergedStreams)
                     val shouldSelectNow = !autoplaySelected && mergedStreams.isNotEmpty() &&
                         homeServerReadyForAutoplay && vodReadyForAutoplay && (
                         cacheHit ||
@@ -1279,8 +1290,11 @@ class PlayerViewModel @Inject constructor(
                         )
                         playbackDiag(
                             "autoplayNow streams=${mergedStreams.size} completed=$completed/$total final=${progressive.isFinal} " +
-                                "cached=$hasCachedReadyStream preferred=$hasRequestedPreferredStream top=${autoplayTopStream?.let { streamDiag(it) } ?: "none"}"
+                                "cached=$hasCachedReadyStream preferred=$hasRequestedPreferredStream " +
+                                "vodStreams=${mergedStreams.count { it.isXtreamVodSource() }} vodJobActive=${vodAppendJob?.isActive == true} " +
+                                "top=${autoplayTopStream?.let { streamDiag(it) } ?: "none"}"
                         )
+                        playbackDiag("autoplayNow sources=${mergedStreams.take(8).joinToString(" | ") { streamDiag(it) }}")
                         autoplayTopStream?.let { selectStream(it) } ?: autoplaySelectBest(mergedStreams, preferredLanguage)
                     }
                 }
@@ -1297,10 +1311,8 @@ class PlayerViewModel @Inject constructor(
                             preferredLanguage
                         )
                     }
-                    if (lastMergedStreams.none { it.isXtreamVodSource() } &&
-                        !hasRequestedPreferredStream(lastMergedStreams)
-                    ) {
-                        awaitVodForAutoplay(collectionStartMs + VOD_AUTOPLAY_WAIT_MS)
+                    if (lastMergedStreams.none { it.isXtreamVodSource() }) {
+                        awaitVodForAutoplay(collectionStartMs + vodWaitMs(lastMergedStreams))
                         lastMergedStreams = sortStreamsByQualityAndSize(
                             (_uiState.value.streams + lastMergedStreams)
                                 .distinctBy(::providerScopedStreamIdentity),
@@ -4507,6 +4519,41 @@ class PlayerViewModel @Inject constructor(
     private var subtitleRefreshJob: Job? = null
     private var vodAppendJob: Job? = null
     private var vodAutoplayHeld = false
+
+    // Counters of the running source search. IPTV-VOD and home servers count as sources next to the
+    // addons; when one of them finishes between two addon answers the progress text is refreshed.
+    private var searchAddonCompleted = 0
+    private var searchAddonTotal = 0
+    private var searchVodCounted = false
+    private var searchHomeServerCounted = false
+
+    private fun searchProgress(): Pair<Int, Int> {
+        val extra = (if (searchVodCounted) 1 else 0) + (if (searchHomeServerCounted) 1 else 0)
+        val extraDone =
+            (if (searchVodCounted && vodAppendJob?.isActive != true) 1 else 0) +
+                (if (searchHomeServerCounted && homeServerAppendJob?.isActive != true) 1 else 0)
+        val total = (searchAddonTotal + extra).coerceAtLeast(1)
+        return (searchAddonCompleted + extraDone).coerceIn(0, total) to total
+    }
+
+    private fun refreshSearchProgress() {
+        viewModelScope.launch {
+            val state = _uiState.value
+            // Only while the search runs, after the first addon report, and before a stream is chosen.
+            if (primaryStreamResolutionFinal || state.streamProgress == null || !state.selectedStreamUrl.isNullOrBlank()) {
+                return@launch
+            }
+            val (completed, total) = searchProgress()
+            _uiState.value = state.copy(
+                streamProgress = (completed.toFloat() / total.toFloat()).coerceIn(0f, 0.99f),
+                streamLoadPhase = if (state.streams.isNotEmpty()) {
+                    "Found ${state.streams.size} sources ($completed/$total)"
+                } else {
+                    "Searching $completed/$total sources"
+                }
+            )
+        }
+    }
 
     /** Holds autoplay back until the IPTV-VOD lookup delivers, finishes or [deadlineMs] passes. */
     private suspend fun awaitVodForAutoplay(deadlineMs: Long) {

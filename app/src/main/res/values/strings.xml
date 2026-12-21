@@ -98,8 +98,8 @@
     <string name="player_starting_playback">Starting playback…</string>
     <string name="player_preparing_stream">Preparing stream</string>
     <string name="player_preparing_sources">Preparing sources</string>
-    <string name="player_searching_sources">Searching sources – %1$d/%2$d addons checked</string>
-    <string name="player_found_sources">Found %1$d sources (%2$d/%3$d addons checked)</string>
+    <string name="player_searching_sources">Searching sources – %1$d/%2$d checked</string>
+    <string name="player_found_sources">Found %1$d sources (%2$d/%3$d checked)</string>
     <string name="live">Live</string>
     <string name="now">Now</string>
     <string name="later">Later</string>
@@ -1167,6 +1167,7 @@
     <string name="player_error_generic">An unknown error occurred</string>
     <string name="player_no_media_server_sources">No streams found for this content. The configured media servers may not have this title.</string>
     <string name="player_no_vod_sources">No streams found for this content. Try another source or check your configured sources.</string>
+    <string name="player_no_episode_release">No source found for this episode yet. There may not be a release in your language so far.</string>
     <string name="player_no_streaming_addons">No streaming addons configured.\n\nGo to Settings → Addons to add a streaming addon, then try again.</string>
 
     <!-- Extracted from code: Live TV -->
