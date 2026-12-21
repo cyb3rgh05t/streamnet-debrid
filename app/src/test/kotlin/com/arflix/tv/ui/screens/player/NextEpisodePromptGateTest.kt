@@ -46,5 +46,21 @@ class NextEpisodePromptGateTest {
         assertThat(gate.tryOpen(episode, eligible = true, airDateResolution = allowed)).isTrue()
     }
 
+    @Test
+    fun playerClosesWhenNoCountdownWillFollowTheEndedEpisode() {
+        val blocked = NextEpisodeAirDateResolution.Blocked(NextEpisodeAirDateBlockReason.MissingEpisode)
+
+        assertThat(shouldLeavePlayerAfterEpisodeEnd(blocked, autoPlayNext = true)).isTrue()
+        assertThat(shouldLeavePlayerAfterEpisodeEnd(allowed, autoPlayNext = false)).isTrue()
+    }
+
+    @Test
+    fun playerStaysWhileCountdownIsPossibleOrNextEpisodeIsStillResolving() {
+        assertThat(shouldLeavePlayerAfterEpisodeEnd(allowed, autoPlayNext = true)).isFalse()
+        assertThat(
+            shouldLeavePlayerAfterEpisodeEnd(NextEpisodeAirDateResolution.Pending, autoPlayNext = false)
+        ).isFalse()
+    }
+
     private val allowed = NextEpisodeAirDateResolution.Allowed
 }

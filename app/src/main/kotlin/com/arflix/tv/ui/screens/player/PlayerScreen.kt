@@ -2729,6 +2729,26 @@ fun PlayerScreen(
                 }
             }
 
+            // Episode ended and no countdown will follow (last episode, next one not aired yet,
+            // metadata missing, or auto-play off): go back to the details screen like movies do.
+            if (
+                endedEpisodeKey != null &&
+                !movieCompletionHandled &&
+                hasPlaybackStarted &&
+                duration > 0L &&
+                exoPlayer.playbackState == Player.STATE_ENDED &&
+                !showNextEpisodePrompt &&
+                !nextEpisodeTransitionInProgress &&
+                !showSourceMenu &&
+                !showSubtitleMenu &&
+                uiState.error == null &&
+                shouldLeavePlayerAfterEpisodeEnd(nextEpisodeAirDateResolution, uiState.autoPlayNext)
+            ) {
+                movieCompletionHandled = true
+                navigateBackAfterProgressSave()
+                break
+            }
+
             val tickDelayMs = when {
                 !hasPlaybackStarted -> 150L
                 uiState.activeSkipInterval != null && !uiState.skipIntervalDismissed -> 200L

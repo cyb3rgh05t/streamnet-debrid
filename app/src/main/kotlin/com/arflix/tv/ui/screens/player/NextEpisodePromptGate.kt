@@ -11,6 +11,21 @@ internal data class PlaybackEpisodeKey(
 )
 
 /**
+ * Whether the player must close itself once a TV episode has ended and no "Up Next" countdown
+ * will start: no next episode, a next episode that has not aired or has no usable metadata, or
+ * auto-play switched off. Without this the player stays on the ended (black) frame.
+ * Returns false while the next episode is still being resolved.
+ */
+internal fun shouldLeavePlayerAfterEpisodeEnd(
+    airDateResolution: NextEpisodeAirDateResolution,
+    autoPlayNext: Boolean,
+): Boolean = when (airDateResolution) {
+    NextEpisodeAirDateResolution.Pending -> false
+    NextEpisodeAirDateResolution.Allowed -> !autoPlayNext
+    is NextEpisodeAirDateResolution.Blocked -> true
+}
+
+/**
  * Claims an end-of-episode prompt once per episode.
  *
  * The player polls ExoPlayer state continuously. STATE_ENDED remains active after the prompt is
