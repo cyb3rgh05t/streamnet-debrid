@@ -2049,13 +2049,18 @@ class StreamRepository @Inject constructor(
                 // episodes like TMDB S4E29 to Kitsu E7 and surface the wrong debrid files.
                 fun streamRequestTypes(contentId: String, preferAnimePath: Boolean): List<String> {
                     val types = mutableListOf<String>()
-                    if (preferAnimePath && addonSupportsStreamRequest(addon, "anime", contentId)) {
+                    val supportsSeries = addonSupportsStreamRequest(addon, "series", contentId)
+                    // The anime endpoint searches loosely and answers a missing episode with other
+                    // seasons of the same show, so a regular series never falls back to it while
+                    // the addon serves series requests.
+                    val animeAllowed = resolveAsAnime || !supportsSeries
+                    if (animeAllowed && preferAnimePath && addonSupportsStreamRequest(addon, "anime", contentId)) {
                         types += "anime"
                     }
-                    if (addonSupportsStreamRequest(addon, "series", contentId)) {
+                    if (supportsSeries) {
                         types += "series"
                     }
-                    if (!preferAnimePath && addonSupportsStreamRequest(addon, "anime", contentId)) {
+                    if (animeAllowed && !preferAnimePath && addonSupportsStreamRequest(addon, "anime", contentId)) {
                         types += "anime"
                     }
                     return types.distinct().ifEmpty { listOf("series") }
@@ -2090,7 +2095,25 @@ class StreamRepository @Inject constructor(
                                 )
                                 continue
                             }
-                            val streams = processStreams(response.streams ?: emptyList(), addon)
+                            val streams = processStreams(response.streams ?: emptyList(), addon).let { all ->
+                                if (resolveAsAnime) {
+                                    all
+                                } else {
+                                    all.filter { stream ->
+                                        EpisodeReleaseMatch.matches(
+                                            season, episode,
+                                            stream.source, stream.behaviorHints?.filename, stream.addonTitle
+                                        )
+                                    }.also { kept ->
+                                        if (kept.size != all.size) {
+                                            Log.d(
+                                                TAG,
+                                                "[StreamFetch][Episode] dropped ${all.size - kept.size} releases of other episodes addon=${addon.name} S${season}E$episode"
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                             Log.d(
                                 TAG,
                                 "[StreamFetch][Episode] $label response addon=${addon.name} addonId=${addon.id} type=$requestType streams=${streams.size} elapsedMs=${System.currentTimeMillis() - startedAt}"
@@ -2528,6 +2551,11 @@ class StreamRepository @Inject constructor(
 
     suspend fun hasHomeServerConnections(): Boolean = withContext(Dispatchers.IO) {
         runCatching { homeServerRepository.hasUsableConnections() }.getOrDefault(false)
+    }
+
+    /** True when an IPTV provider is set up and its VOD library is searched for sources. */
+    suspend fun hasIptvVodLookup(): Boolean = withContext(Dispatchers.IO) {
+        runCatching { iptvRepository.hasVodLookup() }.getOrDefault(false)
     }
 
     suspend fun resolveMovieHomeServerSources(

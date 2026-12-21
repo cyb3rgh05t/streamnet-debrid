@@ -889,6 +889,10 @@ class IptvRepository @Inject constructor(
             prefs[vodSearchEnabledKey()] ?: prefs[IPTV_VOD_SEARCH_ENABLED_KEY] ?: true
         }.getOrDefault(true)
 
+    /** VOD search is on and a provider that can serve series is configured. */
+    suspend fun hasVodLookup(): Boolean =
+        isVodSearchEnabled() && xtreamCredentialsForSeriesImport(observeConfig().first()) != null
+
     suspend fun saveVodSearchEnabled(enabled: Boolean) {
         context.settingsDataStore.edit { prefs ->
             prefs[vodSearchEnabledKey()] = enabled
