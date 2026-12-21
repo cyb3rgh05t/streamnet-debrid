@@ -1200,7 +1200,7 @@ fun SettingsScreen(
                                                 32 -> showAiApiKeyDialog = true
                                                 33 -> viewModel.startAiKeyServer()
                                                 34 -> viewModel.cycleTrailerDelay()
-                                                37 -> viewModel.setTrailerInCards(!uiState.trailerInCards)
+                                                37 -> viewModel.cycleTrailerStyle()
                                             }
                                         }
                                         "iptv" -> {
@@ -5225,13 +5225,6 @@ private fun MobileSettingsSubPage(
                         onClick = { viewModel.cycleTrailerDelay() }
                     )
                     MobileSettingsRow(
-                        icon = Icons.Default.Movie,
-                        title = stringResource(R.string.trailer_in_cards),
-                        value = if (uiState.trailerInCards) "On" else "Off",
-                        isFocused = false,
-                        onClick = { viewModel.setTrailerInCards(!uiState.trailerInCards) }
-                    )
-                    MobileSettingsRow(
                         icon = Icons.Default.Settings,
                         title = stringResource(R.string.frame_rate),
                         value = uiState.frameRateMatchingMode,
@@ -6177,7 +6170,8 @@ private fun TvGeneralSettingsSection(
         trailerSoundEnabled = uiState.trailerSoundEnabled,
         onTrailerSoundEnabledToggle = { viewModel.setTrailerSoundEnabled(it) },
         trailerInCards = uiState.trailerInCards,
-        onTrailerInCardsToggle = { viewModel.setTrailerInCards(it) },
+        trailerCinemaMode = uiState.trailerCinemaMode,
+        onTrailerStyleClick = { viewModel.cycleTrailerStyle() },
         trailerDelaySeconds = uiState.trailerDelaySeconds,
         onTrailerDelayClick = { viewModel.cycleTrailerDelay() },
         onDeviceModeClick = openUiModeWarningDialog,
@@ -6928,7 +6922,8 @@ private fun TvGeneralSettingsRows(
     onTrailerAutoPlayToggle: (Boolean) -> Unit = {},
     onTrailerSoundEnabledToggle: (Boolean) -> Unit = {},
     trailerInCards: Boolean = true,
-    onTrailerInCardsToggle: (Boolean) -> Unit = {},
+    trailerCinemaMode: Boolean = false,
+    onTrailerStyleClick: () -> Unit = {},
     trailerDelaySeconds: Int = 1,
     onTrailerDelayClick: () -> Unit = {},
     qualityFilterValue: String = "OFF",
@@ -7112,7 +7107,7 @@ private fun TvGeneralSettingsRows(
                 33 -> SettingsRow(Icons.Default.QrCode, stringResource(R.string.ai_scan_qr_title), stringResource(R.string.ai_scan_qr_desc), "", focusedIndex == localIndex, onSubtitleAiQrClick, Modifier.settingsFocusSlot(localIndex).alpha(if (subtitleAiEnabled) 1f else 0.4f))
                 34 -> SettingsRow(Icons.Default.Schedule, stringResource(R.string.trailer_delay), stringResource(R.string.trailer_delay_desc), "${trailerDelaySeconds}s", focusedIndex == localIndex, onTrailerDelayClick, Modifier.settingsFocusSlot(localIndex))
                 35 -> SettingsRow(Icons.Default.Language, stringResource(R.string.custom_user_agent), stringResource(R.string.custom_user_agent_desc), formatUserAgentPreview(customUserAgent, 30), focusedIndex == localIndex, onCustomUserAgentClick, Modifier.settingsFocusSlot(localIndex))
-                37 -> SettingsToggleRow(Icons.Default.Movie, stringResource(R.string.trailer_in_cards), stringResource(R.string.trailer_in_cards_desc), trailerInCards, focusedIndex == localIndex, onTrailerInCardsToggle, Modifier.settingsFocusSlot(localIndex))
+                37 -> SettingsRow(Icons.Default.Movie, stringResource(R.string.trailer_style), stringResource(R.string.trailer_style_desc), stringResource(when { trailerInCards -> R.string.trailer_style_cards; trailerCinemaMode -> R.string.trailer_style_cinema; else -> R.string.trailer_style_hero }), focusedIndex == localIndex, onTrailerStyleClick, Modifier.settingsFocusSlot(localIndex))
             }
         }
     }

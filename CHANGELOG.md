@@ -4,6 +4,19 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.129] - 2026-12-21
+
+- Backend, Admin-Panel: **Neuer Schalter „Trailer im Kino-Modus“ unter Trailer.** Zusammen mit „Trailer in Karten“ ergibt er die drei Trailer-Darstellungen der App (Karte, Hintergrund, Kino). „Trailer in Karten“ hat einen erklärenden Hinweis.
+
+## [Web 2.6.052] - 2026-12-21
+
+- Web: **Der Web-Player kennt die Einstellung „Trailer im Kino-Modus“ und behält sie beim Speichern.** Eine eigene Einstellung im Web-Player gibt es dafür nicht; der Wert wird nur mit der Cloud abgeglichen, damit er beim Speichern nicht verloren geht.
+
+## [2.6.066] - 2026-12-21
+
+- Android, Home (TV): **Die Einstellung „Trailer in Karten“ ist jetzt „Trailer-Darstellung“ mit drei Varianten.** *Karte* spielt den Trailer in der fokussierten Karte, *Hintergrund* hinter dem Home statt des Hintergrundbilds (Reihen und Titel bleiben sichtbar, Pfeiltasten navigieren normal) und *Kino* im Vollbild, bis eine Taste gedrückt wird. Zurück beendet den Kino-Trailer jetzt ebenfalls. Vorher blendete der Hero-Modus immer alles aus, und Zurück ging nicht. Die Beschreibungen der Trailer-Einstellungen sind verständlicher. Die Auswahl wird mit der Cloud abgeglichen und steht im Admin-Panel unter Trailer (Karte = „Trailer in Karten“ an, Kino = „Trailer im Kino-Modus“ an). Auf dem Emulator geprüft, auf dem TV nicht.
+ YouTube liefert Trailern ohne Echtheits-Token nur noch das erste Videostück und sperrt den Rest, deshalb musste bisher der eingebettete YouTube-Player einspringen. Die App holt sich jetzt eine anonyme Besucher-Kennung und fragt zusätzlich als „visionOS“-Client an. Dieser liefert einen HLS-Stream, der vollständig ausgeliefert wird. Karten, Hero und Vollbild laufen damit wieder mit dem richtigen Zuschnitt, sofortigem Start und ohne Pause-Symbol oder Titelleiste. Der eingebettete Player bleibt als Rückfall, falls YouTube auch das nicht ausliefert. Auf dem Emulator geprüft, auf dem TV nicht.
+
 ## [Backend 2.6.128] - 2026-12-21
 
 - Backend, Admin-Panel: **Die Status-Karten haben Icons.** Die Kacheln oben im Dashboard (Accounts, Snapshots, Geräte online, Gültige Logins, Events, Datenbank) zeigen ihre Symbole jetzt auch dort; sie waren dort bisher ausgeblendet. Die Versions-Karten (Backend, Web, Android) und die Abschnitte „System & Laufzeit“, „Cloud-Daten & Aktivität“ und „Speicher & Auslastung“ haben ebenfalls ein Icon. Alle Statistik-Kacheln (Version Stats, Sync Stats, IPTV-Panel, Accounts, Webhook, Passwort-Resets, Remote Config) wählen ihr Icon automatisch nach der Beschriftung, in der Farbe der Kachel.

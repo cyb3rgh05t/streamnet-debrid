@@ -894,6 +894,8 @@ class CloudSyncRepository @Inject constructor(
         val trailerSoundEnabled: Boolean = false,
         val trailerDelaySeconds: Int = 2,
         val trailerInCards: Boolean = true,
+        // Null until a device stores one: a missing value must not reset the local choice.
+        val trailerCinemaMode: Boolean? = null,
         val clockFormat: String = "24h",
         val accentColor: String? = null,
         val showBudget: Boolean = true,
@@ -934,6 +936,9 @@ class CloudSyncRepository @Inject constructor(
         profileManager.profileBooleanKeyFor(profileId, "trailer_auto_play")
     private fun trailerSoundEnabledKeyFor(profileId: String) =
         profileManager.profileBooleanKeyFor(profileId, "trailer_sound_enabled")
+    private fun trailerCinemaModeKeyFor(profileId: String) =
+        profileManager.profileBooleanKeyFor(profileId, "trailer_cinema_mode")
+
     private fun trailerInCardsKeyFor(profileId: String) =
         profileManager.profileBooleanKeyFor(profileId, "trailer_in_cards")
     private fun trailerDelayKeyFor(profileId: String) =
@@ -1321,6 +1326,7 @@ class CloudSyncRepository @Inject constructor(
                         trailerSoundEnabled = prefs[trailerSoundEnabledKeyFor(profile.id)] ?: false,
                         trailerDelaySeconds = prefs[trailerDelayKeyFor(profile.id)]?.toIntOrNull() ?: 2,
                         trailerInCards = prefs[trailerInCardsKeyFor(profile.id)] ?: true,
+                        trailerCinemaMode = prefs[trailerCinemaModeKeyFor(profile.id)],
                         clockFormat = prefs[clockFormatKeyFor(profile.id)] ?: "24h",
                         accentColor = prefs[accentColorKeyFor(profile.id)]
                             ?: prefs[ACCENT_COLOR_KEY]
@@ -2319,6 +2325,7 @@ class CloudSyncRepository @Inject constructor(
                         prefs[trailerSoundEnabledKeyFor(profileId)] = state.trailerSoundEnabled
                         prefs[trailerDelayKeyFor(profileId)] = state.trailerDelaySeconds.toString()
                         prefs[trailerInCardsKeyFor(profileId)] = state.trailerInCards
+                        state.trailerCinemaMode?.let { prefs[trailerCinemaModeKeyFor(profileId)] = it }
                         prefs[clockFormatKeyFor(profileId)] = state.clockFormat
                         state.accentColor?.takeIf { it.isNotBlank() }?.let {
                             prefs[accentColorKeyFor(profileId)] = it

@@ -509,6 +509,7 @@ export interface AppSettings {
   trailerSound: boolean;
   trailerDelaySeconds: number;
   trailerInCards: boolean;
+  trailerCinemaMode: boolean;
   volumeBoostDb: number;
   includeSpecials: boolean;
   qualityFilterPreset:

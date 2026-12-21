@@ -12,6 +12,7 @@ internal data class HomeProfilePreferences(
     val trailerSoundEnabled: Boolean,
     val trailerDelaySeconds: Int,
     val trailerInCards: Boolean,
+    val trailerCinemaMode: Boolean,
     val showBudget: Boolean,
     val showCertification: Boolean,
     val autoScrollHomeOverview: Boolean,
@@ -33,6 +34,7 @@ internal fun readHomeProfilePreferences(
         trailerDelaySeconds = preferences[stringPreferencesKey("${prefix}trailer_delay_seconds")]
             ?.toIntOrNull() ?: 2,
         trailerInCards = preferences[booleanPreferencesKey("${prefix}trailer_in_cards")] ?: true,
+        trailerCinemaMode = preferences[booleanPreferencesKey("${prefix}trailer_cinema_mode")] ?: false,
         showBudget = preferences[booleanPreferencesKey("${prefix}show_budget_on_home")] ?: true,
         showCertification = preferences[booleanPreferencesKey("${prefix}show_certification")] ?: true,
         autoScrollHomeOverview = preferences[booleanPreferencesKey("${prefix}auto_scroll_home_overview")] ?: false,

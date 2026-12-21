@@ -1282,8 +1282,11 @@ fun HomeScreen(
     val heroRowIsContinueWatching = latestDisplayCategories
         .getOrNull(focusState.currentRowIndex)?.id == "continue_watching"
     val trailerOverlayAlpha = remember { Animatable(1f) }
-    LaunchedEffect(isTrailerPlaying) {
-        if (isTrailerPlaying) {
+    // Cinema mode (TV only): the trailer takes over the whole screen and the Home content fades out until a key is
+    // pressed. Otherwise it plays behind the Home content in place of the backdrop.
+    val trailerCinemaActive = !isMobile && !uiState.trailerInCards && uiState.trailerCinemaMode
+    LaunchedEffect(isTrailerPlaying, trailerCinemaActive) {
+        if (isTrailerPlaying && trailerCinemaActive) {
             trailerOverlayAlpha.animateTo(0f, tween(1500, easing = FastOutSlowInEasing))
         } else {
             trailerOverlayAlpha.animateTo(1f, tween(500, easing = FastOutSlowInEasing))
@@ -1611,7 +1614,7 @@ fun HomeScreen(
             fastScrollThresholdMs = fastScrollThresholdMs,
             usePosterCards = usePosterCards,
             isContextMenuOpen = showContextMenu,
-            trailerIsPlaying = isTrailerPlaying,
+            trailerIsPlaying = isTrailerPlaying && trailerCinemaActive,
             onTrailerStop = { trailerSuppressed = true },
             isMobile = isMobile,
             focusFirstRowWhenReady = uiState.iptvOnlyMode && !uiState.iptvOnlyLoading &&
@@ -3446,6 +3449,9 @@ private fun HomeInputLayer(
             focusState.isSidebarFocused = true
         }
     }
+
+    // Registered after the handler above so it wins: Back ends a cinema-mode trailer before it navigates.
+    BackHandler(enabled = trailerIsPlaying) { onTrailerStop() }
 
     val focusedCategory = categories.getOrNull(focusState.currentRowIndex)
     val focusedCategoryId = focusedCategory?.id

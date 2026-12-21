@@ -322,6 +322,7 @@ export const defaultSettings: AppSettings = {
   trailerSound: false,
   trailerDelaySeconds: 2,
   trailerInCards: true,
+  trailerCinemaMode: false,
   volumeBoostDb: 0,
   includeSpecials: false,
   qualityFilterPreset: "off",

@@ -26,6 +26,7 @@ private const val EXTRACTOR_TIMEOUT_MS = 15_000L
 private const val URL_CACHE_TTL_MS = 5 * 60_000L
 private const val UNPLAYABLE_TTL_MS = 6 * 60 * 60_000L
 private const val WATCH_CONFIG_TTL_MS = 24 * 60 * 60_000L  // 24h — key rarely changes
+private const val WATCH_CONFIG_RETRY_MS = 60_000L
 
 // Known stable InnerTube API key for Android clients. Used as primary to skip the watch page
 // GET (which can take 3-5s). Falls back to scraping the watch page if this ever gets rejected.
@@ -88,6 +89,27 @@ private val DEFAULT_HEADERS = mapOf(
 )
 
 private val CLIENTS = listOf(
+    // visionOS answers with an HLS manifest whose segments are served in full, even for trailers that other clients
+    // only get a first chunk of (no PO token needed for HLS).
+    YouTubeClient(
+        key = "visionos",
+        id = "101",
+        version = "1.02",
+        userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 " +
+            "(KHTML, like Gecko) Version/26.0 Safari/605.1.15",
+        context = mapOf(
+            "clientName" to "VISIONOS",
+            "clientVersion" to "1.02",
+            "deviceMake" to "Apple",
+            "deviceModel" to "RealityDevice17,1",
+            "osName" to "visionOS",
+            "osVersion" to "26.5.23O471",
+            "platform" to "MOBILE",
+            "hl" to "en",
+            "gl" to "US"
+        ),
+        priority = 0
+    ),
     YouTubeClient(
         key = "android_vr",
         id = "28",
@@ -106,7 +128,7 @@ private val CLIENTS = listOf(
             "hl" to "en",
             "gl" to "US"
         ),
-        priority = 0
+        priority = 1
     ),
     YouTubeClient(
         key = "android",
@@ -123,7 +145,7 @@ private val CLIENTS = listOf(
             "hl" to "en",
             "gl" to "US"
         ),
-        priority = 1
+        priority = 2
     ),
     YouTubeClient(
         key = "ios",
@@ -140,7 +162,7 @@ private val CLIENTS = listOf(
             "hl" to "en",
             "gl" to "US"
         ),
-        priority = 2
+        priority = 3
     )
 )
 
@@ -357,10 +379,28 @@ class InAppYouTubeExtractor @Inject constructor() {
         return watchConfigMutex.withLock {
             val now = System.currentTimeMillis()
             val cached = cachedWatchConfig
-            if (cached != null && now - watchConfigFetchedAt < WATCH_CONFIG_TTL_MS) {
+            val ttl = if (cached?.visitorData != null) WATCH_CONFIG_TTL_MS else WATCH_CONFIG_RETRY_MS
+            if (cached != null && now - watchConfigFetchedAt < ttl) {
                 return@withLock cached
             }
-            val config = WatchConfig(apiKey = FALLBACK_INNERTUBE_KEY, visitorData = null)
+            // An anonymous visitor id keeps YouTube from asking for a bot check; without it the legacy key still works.
+            val session = try {
+                val response = performRequest(
+                    url = "https://www.youtube.com/sw.js_data?hl=en",
+                    method = "GET",
+                    headers = DEFAULT_HEADERS + ("referer" to "https://www.youtube.com/sw.js")
+                )
+                if (response.ok) parseYoutubeGuestSession(response.body) else null
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Guest session unavailable (${e.javaClass.simpleName}); using the fallback key")
+                null
+            }
+            val config = WatchConfig(
+                apiKey = session?.apiKey ?: FALLBACK_INNERTUBE_KEY,
+                visitorData = session?.visitorData
+            )
             cachedWatchConfig = config
             watchConfigFetchedAt = now
             config
@@ -465,7 +505,11 @@ class InAppYouTubeExtractor @Inject constructor() {
             "videoId" to videoId,
             "contentCheckOk" to true,
             "racyCheckOk" to true,
-            "context" to mapOf("client" to client.context),
+            "context" to mapOf("client" to buildMap {
+                putAll(client.context)
+                if (!visitorData.isNullOrBlank()) put("visitorData", visitorData)
+                put("userAgent", client.userAgent)
+            }),
             "playbackContext" to mapOf(
                 "contentPlaybackContext" to mapOf("html5Preference" to "HTML5_PREF_WANTS")
             )

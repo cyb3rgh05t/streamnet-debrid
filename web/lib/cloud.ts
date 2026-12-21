@@ -568,6 +568,7 @@ function androidProfileSettings(settings: AppSettings) {
     trailerSoundEnabled: settings.trailerSound,
     trailerDelaySeconds: settings.trailerDelaySeconds,
     trailerInCards: settings.trailerInCards,
+    trailerCinemaMode: settings.trailerCinemaMode,
     clockFormat: settings.clockFormat,
     showBudget: settings.showBudget,
     showCertification: settings.showCertification,
@@ -633,6 +634,8 @@ export function settingsFromAndroidProfile(
     partial.trailerDelaySeconds = Number(state.trailerDelaySeconds) || 2;
   if ("trailerInCards" in state)
     partial.trailerInCards = Boolean(state.trailerInCards);
+  if ("trailerCinemaMode" in state)
+    partial.trailerCinemaMode = Boolean(state.trailerCinemaMode);
   if ("clockFormat" in state)
     partial.clockFormat = String(state.clockFormat) === "12h" ? "12h" : "24h";
   if ("showBudget" in state) partial.showBudget = Boolean(state.showBudget);

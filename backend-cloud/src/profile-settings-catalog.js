@@ -132,7 +132,8 @@ export const profileSettingGroups = [
     settings: [
       { field: "trailerAutoPlay", type: "boolean", default: false, label: "Trailer automatisch abspielen" },
       { field: "trailerSoundEnabled", type: "boolean", default: false, label: "Trailer mit Ton" },
-      { field: "trailerInCards", type: "boolean", default: true, label: "Trailer in Karten" },
+      { field: "trailerInCards", type: "boolean", default: true, label: "Trailer in Karten", hint: "Ein: Der Trailer läuft in der Karte. Aus: im Hintergrund oder im Kino-Modus (siehe unten). Nur am TV." },
+      { field: "trailerCinemaMode", type: "boolean", default: false, label: "Trailer im Kino-Modus", hint: "Nur wirksam, wenn „Trailer in Karten“ aus ist. Der Trailer läuft im Vollbild, bis eine Taste gedrückt wird. Aus: Trailer im Hintergrund. Nur am TV." },
       {
         field: "trailerDelaySeconds", type: "select", valueType: "number", default: 2, label: "Verzögerung vor dem Start",
         options: [0, 1, 2, 3, 5].map((seconds) => choice(seconds, seconds === 0 ? "Sofort" : `${seconds} s`)),

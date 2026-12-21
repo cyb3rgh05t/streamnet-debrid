@@ -152,6 +152,7 @@ data class SettingsUiState(
     val trailerSoundEnabled: Boolean = false,
     val trailerDelaySeconds: Int = 2,
     val trailerInCards: Boolean = true,
+    val trailerCinemaMode: Boolean = false,
     val showBudget: Boolean = true,
     val showCertification: Boolean = true,
     val autoScrollHomeOverview: Boolean = false,
@@ -388,6 +389,7 @@ class SettingsViewModel @Inject constructor(
     private fun trailerSoundEnabledKey() = profileManager.profileBooleanKey("trailer_sound_enabled")
     private fun trailerDelayKey() = profileManager.profileStringKey("trailer_delay_seconds")
     private fun trailerInCardsKey() = profileManager.profileBooleanKey("trailer_in_cards")
+    private fun trailerCinemaModeKey() = profileManager.profileBooleanKey("trailer_cinema_mode")
     private fun showBudgetKey() = profileManager.profileBooleanKey("show_budget_on_home")
     private fun showCertificationKey() = profileManager.profileBooleanKey("show_certification")
     private fun autoScrollHomeOverviewKey() = profileManager.profileBooleanKey("auto_scroll_home_overview")
@@ -707,6 +709,7 @@ class SettingsViewModel @Inject constructor(
             val trailerSoundEnabled = prefs[trailerSoundEnabledKey()] ?: false
             val trailerDelaySeconds = prefs[trailerDelayKey()]?.toIntOrNull() ?: 2
             val trailerInCards = prefs[trailerInCardsKey()] ?: true
+            val trailerCinemaMode = prefs[trailerCinemaModeKey()] ?: false
             val spoilerBlurEnabled = prefs[spoilerBlurKey()] ?: false
             val showBudget = prefs[showBudgetKey()] ?: true
             val showCertification = prefs[showCertificationKey()] ?: true
@@ -841,6 +844,7 @@ class SettingsViewModel @Inject constructor(
                 trailerSoundEnabled = trailerSoundEnabled,
                 trailerDelaySeconds = trailerDelaySeconds,
                 trailerInCards = trailerInCards,
+                trailerCinemaMode = trailerCinemaMode,
                 showBudget = showBudget,
                 showCertification = showCertification,
                 autoScrollHomeOverview = autoScrollHomeOverview,
@@ -1750,8 +1754,22 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { context.settingsDataStore.edit { it[trailerSoundEnabledKey()] = enabled }; _uiState.value = _uiState.value.copy(trailerSoundEnabled = enabled); syncLocalStateToCloud(silent = true) }
     }
 
-    fun setTrailerInCards(enabled: Boolean) {
-        viewModelScope.launch { context.settingsDataStore.edit { it[trailerInCardsKey()] = enabled }; _uiState.value = _uiState.value.copy(trailerInCards = enabled); syncLocalStateToCloud(silent = true) }
+    /** Card -> hero background -> cinema mode -> card. Stored as two flags so older versions keep working. */
+    fun cycleTrailerStyle() {
+        val state = _uiState.value
+        val (inCards, cinema) = when {
+            state.trailerInCards -> false to false
+            !state.trailerCinemaMode -> false to true
+            else -> true to false
+        }
+        viewModelScope.launch {
+            context.settingsDataStore.edit {
+                it[trailerInCardsKey()] = inCards
+                it[trailerCinemaModeKey()] = cinema
+            }
+            _uiState.value = _uiState.value.copy(trailerInCards = inCards, trailerCinemaMode = cinema)
+            syncLocalStateToCloud(silent = true)
+        }
     }
 
     fun cycleTrailerDelay() {

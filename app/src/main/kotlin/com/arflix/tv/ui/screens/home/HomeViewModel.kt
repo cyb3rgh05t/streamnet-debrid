@@ -422,6 +422,7 @@ data class HomeUiState(
     val trailerSoundEnabled: Boolean = false,
     val trailerDelaySeconds: Int = 2,
     val trailerInCards: Boolean = true,
+    val trailerCinemaMode: Boolean = false,
     // Home hero metadata visibility toggles (issue #72)
     val showBudget: Boolean = true,
     val showCertification: Boolean = true,
@@ -2751,6 +2752,7 @@ class HomeViewModel @Inject constructor(
                         trailerSoundEnabled = preferences.trailerSoundEnabled,
                         trailerDelaySeconds = preferences.trailerDelaySeconds,
                         trailerInCards = preferences.trailerInCards,
+                        trailerCinemaMode = preferences.trailerCinemaMode,
                         showBudget = preferences.showBudget,
                         showCertification = preferences.showCertification,
                         autoScrollHomeOverview = preferences.autoScrollHomeOverview,

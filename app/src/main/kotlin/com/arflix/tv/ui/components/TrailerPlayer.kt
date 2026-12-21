@@ -54,7 +54,6 @@ private const val TAG = "TrailerDebug"
 private const val NATIVE_START_TIMEOUT_MS = 15_000L
 private const val EMBED_START_TIMEOUT_MS = 20_000L
 private const val EMBED_REVEAL_DELAY_MS = 300L
-private const val EMBED_PRELOAD_LEAD_MS = 1_500L
 private val YOUTUBE_ID_REGEX = Regex("^[A-Za-z0-9_-]{11}$")
 
 private enum class TrailerMode { LOADING, NATIVE, EMBED, FAILED }
@@ -92,7 +91,6 @@ fun TrailerPlayer(
     var finished by remember(youtubeKey) { mutableStateOf(false) }
     var nativeStarted by remember(youtubeKey) { mutableStateOf(false) }
     var embedRevealed by remember(youtubeKey) { mutableStateOf(false) }
-    var preloadEmbed by remember(youtubeKey) { mutableStateOf(false) }
     var videoUrl by remember(youtubeKey) { mutableStateOf<String?>(null) }
     var audioUrl by remember(youtubeKey) { mutableStateOf<String?>(null) }
 
@@ -114,13 +112,6 @@ fun TrailerPlayer(
     LaunchedEffect(youtubeKey) {
         if (delayMs > 0L) delay(delayMs)
         delayElapsed = true
-    }
-
-    // The embedded player takes a few seconds to load, so it starts hidden shortly before the wait is over.
-    // Not from the very start: quickly scrolling past cards must not load a player for every one of them.
-    LaunchedEffect(youtubeKey) {
-        delay((delayMs - EMBED_PRELOAD_LEAD_MS).coerceAtLeast(0L))
-        preloadEmbed = true
     }
 
     LaunchedEffect(youtubeKey) {
@@ -244,7 +235,7 @@ fun TrailerPlayer(
         )
     }
 
-    if ((mode == TrailerMode.EMBED || (mode == TrailerMode.LOADING && preloadEmbed)) && !finished) {
+    if (mode == TrailerMode.EMBED && !finished) {
         TrailerEmbedPlayer(
             youtubeKey = youtubeKey,
             volume = volume,
