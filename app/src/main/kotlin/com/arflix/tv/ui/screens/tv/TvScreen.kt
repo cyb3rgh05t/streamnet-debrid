@@ -278,6 +278,11 @@ fun TvScreen(
     onBack: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    // Another device's last channel must not retune this one while Live TV is open.
+    DisposableEffect(viewModel) {
+        viewModel.iptvRepository.setLiveTvSessionLocked(true)
+        onDispose { viewModel.iptvRepository.setLiveTvSessionLocked(false) }
+    }
     val hasOfflineDownloads = com.arflix.tv.ui.components.LocalHasOfflineDownloads.current
     val context = LocalContext.current
     val isMobile = LocalDeviceType.current.isTouchDevice()

@@ -1220,6 +1220,14 @@ class IptvRepository @Inject constructor(
     private var tvSessionCloudSyncJob: kotlinx.coroutines.Job? = null
     private var lastTvSessionCloudUploadAtMs = 0L
 
+    @Volatile
+    private var liveTvSessionLocked = false
+
+    /** Set while the Live TV screen is open: a cloud pull then leaves this device's Live TV session alone. */
+    fun setLiveTvSessionLocked(locked: Boolean) {
+        liveTvSessionLocked = locked
+    }
+
     private fun scheduleTvSessionCloudSync(profileId: String, expedite: Boolean) {
         tvSessionCloudSyncJob?.cancel()
         tvSessionCloudSyncJob = iptvCacheScope.launch {
@@ -4166,6 +4174,9 @@ class IptvRepository @Inject constructor(
      */
     suspend fun importCloudConfigForProfile(profileId: String, state: IptvCloudProfileState): Boolean {
         val safeProfileId = profileId.trim().ifBlank { "default" }
+        // While Live TV is open the user decides what plays here. Another device's last channel must not
+        // retune this one; it is applied after Live TV was left, like on a fresh start.
+        val keepLocalTvSession = liveTvSessionLocked && safeProfileId == profileManager.getProfileIdSync()
         val normalizedM3u = normalizeStoredIptvUrl(state.m3uUrl)
         val normalizedEpgUrls = normalizeStoredEpgInputs(state.epgUrl)
         val normalizedEpg = normalizedEpgUrls.firstOrNull().orEmpty()
@@ -4262,7 +4273,9 @@ class IptvRepository @Inject constructor(
             prefs[sortOrderKeyFor(safeProfileId)] = normalizeIptvSortOrder(state.sortOrder)
             if (effectivePlaylists.isEmpty()) prefs.remove(playlistsKeyFor(safeProfileId))
             else prefs[playlistsKeyFor(safeProfileId)] = encryptConfigValue(gson.toJson(effectivePlaylists))
-            if (state.tvSession != IptvTvSessionState()) {
+            if (keepLocalTvSession) {
+                // keep the local session untouched
+            } else if (state.tvSession != IptvTvSessionState()) {
                 prefs[tvSessionKeyFor(safeProfileId)] = gson.toJson(
                     state.tvSession.copy(
                         lastChannelId = state.tvSession.lastChannelId.trim(),

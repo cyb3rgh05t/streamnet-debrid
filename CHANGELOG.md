@@ -6,6 +6,7 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 - Android, Player: **Eine in den Details gewählte Quelle startet jetzt mit ihren Format-Hinweisen und der Quellenliste.** Extensionslose HLS-Links der Addons (Hinweis „HLS“ im Namen oder in der Beschreibung) werden als HLS geöffnet statt als Datei, und bei einer kaputten Quelle wechselt der Player sofort zur nächsten, statt auf die eigene Quellensuche zu warten. Bei „Format nicht erkannt“ gibt es keinen zweiten Versuch mit derselben Quelle mehr, wenn andere zur Auswahl stehen (spart bis zu 45 Sekunden). Aus ARVIO übernommen und angepasst.
 - Android, Cloud-Sync: **Abgleich mit der Cloud läuft nicht mehr im Main-Thread und mit Hintergrund-Priorität.** Download, Auswerten und Anwenden des Snapshots sowie der Upload konkurrieren damit auf schwachen TV-Boxen nicht mehr mit Bild, Ton und Player (weniger Ruckler beim Live-Streamen, wenn ein anderes Gerät desselben Profils synct).
+- Android, Live TV: **Ein anderes Gerät desselben Profils schaltet nicht mehr deinen laufenden Sender um.** Solange Live TV offen ist, bleibt die lokale Sitzung (zuletzt gespielter Sender, Kategorie) bei einem Cloud-Abgleich unangetastet; nach dem Verlassen von Live TV gilt wieder der zuletzt auf einem anderen Gerät gesehene Stand.
 - Android, Live TV: Beim Start wird der Guide-Index aus SQLite nicht mehr mit der gekürzten Warm-Cache-Kopie überschrieben.
 
 - Android, Live TV: **XZ-komprimierte EPG-Guides (`.xml.xz`) werden unterstützt**, zusätzlich zu `.gz` (aus ARVIO übernommen).
