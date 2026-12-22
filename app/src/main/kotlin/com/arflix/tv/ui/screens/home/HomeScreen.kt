@@ -4667,15 +4667,8 @@ private fun HomeBillboardIndicator(
     Row(
         modifier = modifier
             .graphicsLayer { this.alpha = alpha }
-            .then(
-                if (isFocused) {
-                    Modifier
-                        .background(Color.Black.copy(alpha = 0.55f), shape)
-                        .border(width = 2.dp, color = accent, shape = shape)
-                } else {
-                    Modifier
-                }
-            )
+            .background(Color.Black.copy(alpha = 0.55f), shape)
+            .border(width = 2.dp, color = accent, shape = shape)
             .padding(horizontal = 18.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
