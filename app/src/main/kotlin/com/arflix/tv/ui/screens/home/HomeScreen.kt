@@ -969,11 +969,10 @@ fun HomeScreen(
     val baseDisplayCategories = remember(rawDisplayCategories) {
         deduplicateHomeCategories(rawDisplayCategories).filter(::shouldDisplayHomeCategory)
     }
-    // "For you" billboard on top of the rows (TV, switched on in Settings > Interface): Continue Watching,
-    // watchlist and today's popular titles. Its row is invisible; the hero shows the slide it is on.
-    val billboardContext = LocalContext.current
-    val billboardEnabled by remember(billboardContext) { HomeBillboardPrefs.enabled(billboardContext) }
-        .collectAsStateWithLifecycle()
+    // "For you" billboard on top of the rows (TV, switched on in Settings > Interface, synced per profile):
+    // Continue Watching, watchlist and today's popular titles. Its row is invisible; the hero shows the
+    // slide it is on.
+    val billboardEnabled = uiState.homeBillboard
     val watchlistItems by viewModel.watchlistItems.collectAsStateWithLifecycle()
     val forYouTitle = stringResource(R.string.home_for_you)
     val forYou = remember(isMobile, billboardEnabled, uiState.iptvOnlyMode, baseDisplayCategories, watchlistItems, forYouTitle) {
@@ -1242,6 +1241,30 @@ fun HomeScreen(
                     return@collectLatest
                 }
                 viewModel.updateHeroItem(latestFocusedItem)
+            }
+    }
+
+    // Billboard auto-advance: while the billboard keeps the focus and no key is pressed, the next slide
+    // follows after a few seconds (wrapping around). Any key press, a menu or leaving it restarts the wait.
+    LaunchedEffect(allowHomeBackgroundWork) {
+        if (!allowHomeBackgroundWork) return@LaunchedEffect
+        snapshotFlow {
+            val row = latestDisplayCategories.getOrNull(focusState.currentRowIndex)
+            val onBillboard = row?.id == HOME_FOR_YOU_ROW_ID &&
+                !focusState.isSidebarFocused && !focusState.isTipFocused &&
+                !showContextMenu && programDetailsItem == null
+            if (onBillboard) {
+                Triple(focusState.currentItemIndex, focusState.lastNavEventTime, row?.items?.size ?: 0)
+            } else {
+                null
+            }
+        }
+            .distinctUntilChanged()
+            .collectLatest { state ->
+                val (index, _, count) = state ?: return@collectLatest
+                if (count < 2) return@collectLatest
+                delay(HOME_FOR_YOU_AUTOSCROLL_MS)
+                focusState.currentItemIndex = (index + 1) % count
             }
     }
 
@@ -4638,20 +4661,20 @@ private fun HomeBillboardIndicator(
         modifier = modifier
             .graphicsLayer { this.alpha = alpha }
             .background(Color.Black.copy(alpha = 0.55f), shape)
-            .border(width = 2.dp, color = ArvioSkin.colors.focusOutline, shape = shape)
+            .border(width = 2.dp, color = accent, shape = shape)
             .padding(horizontal = 18.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = "\u2039",
             style = ArflixTypography.sectionTitle.copy(fontSize = 22.sp),
-            color = if (active > 0) TextPrimary else TextSecondary.copy(alpha = 0.4f)
+            color = TextPrimary
         )
         Spacer(modifier = Modifier.width(12.dp))
         Text(
             text = reason,
             style = ArflixTypography.body,
-            color = accent,
+            color = TextPrimary,
             maxLines = 1
         )
         Spacer(modifier = Modifier.width(14.dp))
@@ -4670,7 +4693,7 @@ private fun HomeBillboardIndicator(
                         .width(width)
                         .height(8.dp)
                         .background(
-                            color = if (index == active) accent else Color.White.copy(alpha = 0.35f),
+                            color = if (index == active) accent else accent.copy(alpha = 0.35f),
                             shape = RoundedCornerShape(4.dp)
                         )
                 )
@@ -4680,7 +4703,7 @@ private fun HomeBillboardIndicator(
         Text(
             text = "\u203A",
             style = ArflixTypography.sectionTitle.copy(fontSize = 22.sp),
-            color = if (active < slideCount - 1) TextPrimary else TextSecondary.copy(alpha = 0.4f)
+            color = TextPrimary
         )
     }
 }

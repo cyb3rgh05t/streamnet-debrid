@@ -448,7 +448,8 @@ data class HomeUiState(
     val hasUpdateBadge: Boolean = false,
     val categoryHasMoreMap: Map<String, Boolean> = emptyMap(),
     val loadingCategoryIds: Set<String> = emptySet(),
-    val smoothScrolling: Boolean = true
+    val smoothScrolling: Boolean = true,
+    val homeBillboard: Boolean = false
 )
 
 internal fun projectHomeForIptvOnlyMode(
@@ -2769,7 +2770,8 @@ class HomeViewModel @Inject constructor(
                         showCertification = preferences.showCertification,
                         autoScrollHomeOverview = preferences.autoScrollHomeOverview,
                         clockFormat = preferences.clockFormat,
-                        smoothScrolling = preferences.smoothScrolling
+                        smoothScrolling = preferences.smoothScrolling,
+                        homeBillboard = preferences.homeBillboard
                     )
 
                     if (langChanged || logoLanguageChanged) {

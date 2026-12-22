@@ -12,6 +12,8 @@ import com.arflix.tv.data.model.MediaItem
 internal const val HOME_FOR_YOU_ROW_ID = "home_for_you"
 internal const val HOME_FOR_YOU_MAX_SLIDES = 6
 internal const val HOME_FOR_YOU_MIN_SLIDES = 3
+/** How long the billboard stays on a slide before it moves on by itself. */
+internal const val HOME_FOR_YOU_AUTOSCROLL_MS = 8_000L
 
 /** Why a slide is shown. */
 internal enum class HomeForYouKind { CONTINUE, WATCHLIST, POPULAR }

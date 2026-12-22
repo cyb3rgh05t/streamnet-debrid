@@ -294,6 +294,7 @@ data class SettingsUiState(
     val subtitleRemoveHearingImpaired: Boolean = true,
     val aiKeyServerState: AiKeyServerState = AiKeyServerState(),
     val smoothScrolling: Boolean = true,
+    val homeBillboard: Boolean = false,
     val tvUiScalePercent: Int = 100,
     val tvNavigationSoundEnabled: Boolean = true
 )
@@ -397,6 +398,7 @@ class SettingsViewModel @Inject constructor(
     private fun clockFormatKey() = profileManager.profileStringKey("clock_format")
     private fun accentColorKey() = profileManager.profileStringKey("accent_color")
     private fun smoothScrollingKey() = profileManager.profileBooleanKey("smooth_scrolling")
+    private fun homeBillboardKey() = profileManager.profileBooleanKey("home_billboard")
     private fun spoilerBlurKey() = profileManager.profileBooleanKey("spoiler_blur")
     // Stored as a string because ProfileManager has no int helper and we only persist
     // a handful of discrete dB values. Parsed back to Int on read.
@@ -736,6 +738,7 @@ class SettingsViewModel @Inject constructor(
             val volumeBoostDb = prefs[volumeBoostDbKey()]?.toIntOrNull()?.coerceIn(0, 15) ?: 0
             val showLoadingStats = prefs[showLoadingStatsKey()] ?: true
             val smoothScrolling = prefs[smoothScrollingKey()] ?: true
+            val homeBillboard = prefs[homeBillboardKey()] ?: false
             val iptvVodSearchEnabled = iptvRepository.isVodSearchEnabled()
 
             val subtitleSize = prefs[subtitleSizeKey()] ?: "Medium"
@@ -903,7 +906,7 @@ class SettingsViewModel @Inject constructor(
                 subtitleAiModel = subtitleAiModel,
                 subtitleRemoveHearingImpaired = subtitleRemoveHearingImpaired,
                 smoothScrolling = smoothScrolling,
-                iptvVodSearchEnabled = iptvVodSearchEnabled
+                homeBillboard = homeBillboard,
             )
 
             refreshIntegrationUsernames(loadProfileId, isTrakt, isMdbList, isSimkl)
@@ -1842,6 +1845,14 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             context.settingsDataStore.edit { it[smoothScrollingKey()] = enabled }
             _uiState.value = _uiState.value.copy(smoothScrolling = enabled)
+            syncLocalStateToCloud(silent = true)
+        }
+    }
+
+    fun setHomeBillboard(enabled: Boolean) {
+        viewModelScope.launch {
+            context.settingsDataStore.edit { it[homeBillboardKey()] = enabled }
+            _uiState.value = _uiState.value.copy(homeBillboard = enabled)
             syncLocalStateToCloud(silent = true)
         }
     }

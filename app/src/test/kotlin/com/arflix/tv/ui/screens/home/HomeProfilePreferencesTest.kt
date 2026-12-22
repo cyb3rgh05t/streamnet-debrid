@@ -14,6 +14,20 @@ import org.junit.Test
 class HomeProfilePreferencesTest {
 
     @Test
+    fun `billboard is off by default and follows the stored choice per profile`() {
+        assertThat(readHomeProfilePreferences(mutablePreferencesOf(), "primary").homeBillboard).isFalse()
+        assertThat(HomeUiState().homeBillboard).isFalse()
+        assertThat(SettingsUiState().homeBillboard).isFalse()
+
+        val stored = mutablePreferencesOf(
+            booleanPreferencesKey("profile_primary_home_billboard") to true,
+            booleanPreferencesKey("profile_secondary_home_billboard") to false,
+        )
+        assertThat(readHomeProfilePreferences(stored, "primary").homeBillboard).isTrue()
+        assertThat(readHomeProfilePreferences(stored, "secondary").homeBillboard).isFalse()
+    }
+
+    @Test
     fun `settings and Home agree on enabled scrolling when no value is stored`() {
         val preferences = readHomeProfilePreferences(mutablePreferencesOf(), "primary")
         assertThat(preferences.smoothScrolling).isTrue()
