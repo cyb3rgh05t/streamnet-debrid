@@ -47,7 +47,9 @@ private data class YouTubeClient(
     val version: String,
     val userAgent: String,
     val context: Map<String, Any>,
-    val priority: Int
+    val priority: Int,
+    /** False when this client's combined (muxed) streams answer 403 without a PO token. */
+    val muxedPlayable: Boolean = true
 )
 
 private data class WatchConfig(
@@ -113,22 +115,25 @@ private val CLIENTS = listOf(
     YouTubeClient(
         key = "android_vr",
         id = "28",
-        version = "1.56.21",
-        userAgent = "com.google.android.apps.youtube.vr.oculus/1.56.21 " +
-            "(Linux; U; Android 12; en_US; Quest 3; Build/SQ3A.220605.009.A1) gzip",
+        // 1.56.21 now gets "Sign in to confirm you're not a bot" for most videos.
+        version = "1.65.10",
+        userAgent = "com.google.android.apps.youtube.vr.oculus/1.65.10 " +
+            "(Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
         context = mapOf(
             "clientName" to "ANDROID_VR",
-            "clientVersion" to "1.56.21",
+            "clientVersion" to "1.65.10",
             "deviceMake" to "Oculus",
             "deviceModel" to "Quest 3",
             "osName" to "Android",
-            "osVersion" to "12",
+            "osVersion" to "12L",
             "platform" to "MOBILE",
             "androidSdkVersion" to 32,
             "hl" to "en",
             "gl" to "US"
         ),
-        priority = 1
+        priority = 1,
+        // Its separate tracks play, but its combined 360p stream (itag 18) answers 403.
+        muxedPlayable = false
     ),
     YouTubeClient(
         key = "android",
@@ -223,7 +228,10 @@ class InAppYouTubeExtractor @Inject constructor() {
         source
     }
 
-    private suspend fun extractPlaybackSourceInternal(videoId: String): TrailerPlaybackSource? {
+    private suspend fun extractPlaybackSourceInternal(
+        videoId: String,
+        allowRetry: Boolean = true
+    ): TrailerPlaybackSource? {
         val watchConfig = getWatchConfig()
         val apiKey = watchConfig.apiKey
             ?: throw IllegalStateException("Unable to extract INNERTUBE_API_KEY")
@@ -267,6 +275,7 @@ class InAppYouTubeExtractor @Inject constructor() {
                 }
 
                 for (format in streamingData.listMapValue("formats")) {
+                    if (!client.muxedPlayable) break
                     val url = format.stringValue("url") ?: continue
                     val mimeType = format.stringValue("mimeType").orEmpty()
                     if (!mimeType.contains("video/") && mimeType.isNotBlank()) continue
@@ -316,12 +325,14 @@ class InAppYouTubeExtractor @Inject constructor() {
             }
         }
 
-        // If hardcoded key was rejected and we got nothing, scrape a fresh key and retry once
+        // Nothing playable: retry once with a fresh session. A rejected key needs a key scraped from
+        // the watch page; otherwise a new logged-out visitor id usually clears the bot check, which
+        // is tied to the visitor id it was given.
         val noStreams = manifestUrls.isEmpty() && progressive.isEmpty() && adaptiveVideo.isEmpty()
-        if (noStreams && keyRejected) {
-            Log.w(TAG, "[$videoId] hardcoded key rejected with no streams — retrying with scraped key")
-            refreshWatchConfigFromPage(videoId)
-            return extractPlaybackSourceInternal(videoId)
+        if (noStreams && allowRetry) {
+            Log.w(TAG, "[$videoId] no streams (keyRejected=$keyRejected), retrying with a fresh session")
+            if (keyRejected) refreshWatchConfigFromPage(videoId) else forgetWatchConfig()
+            return extractPlaybackSourceInternal(videoId, allowRetry = false)
         }
 
         if (manifestUrls.isEmpty() && progressive.isEmpty() && adaptiveVideo.isEmpty() && adaptiveAudio.isEmpty()) {
@@ -404,6 +415,13 @@ class InAppYouTubeExtractor @Inject constructor() {
             cachedWatchConfig = config
             watchConfigFetchedAt = now
             config
+        }
+    }
+
+    private suspend fun forgetWatchConfig() {
+        watchConfigMutex.withLock {
+            cachedWatchConfig = null
+            watchConfigFetchedAt = 0L
         }
     }
 

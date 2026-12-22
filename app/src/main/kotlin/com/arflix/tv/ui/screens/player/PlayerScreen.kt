@@ -1069,16 +1069,25 @@ fun PlayerScreen(
                 "policy=${dvPolicy.decision} displayDv=${dvPolicy.displayDv} hdr10=${dvPolicy.displayHdr10} dvP7Decoder=${dvPolicy.codecSupportsDvheDtb} — DV strip available"
             )
             com.arflix.tv.player.dv.DolbyVisionStripExtractorsFactory(
-                androidx.media3.extractor.DefaultExtractorsFactory(),
+                seekFriendlyExtractorsFactory(),
                 enabledProvider = ::dvStripEnabledNow
             )
         }
     }
 
+    // The vendored Matroska extractor also seeks in MKVs without Cues (stock media3 snaps to 0:00),
+    // so it is used even when Dolby Vision stripping is not available.
+    val seekableExtractorsFactory = remember(dvStripExtractorsFactory) {
+        dvStripExtractorsFactory ?: com.arflix.tv.player.dv.DolbyVisionStripExtractorsFactory(
+            seekFriendlyExtractorsFactory(),
+            enabledProvider = { false }
+        )
+    }
+
     // Non-cached factory for heavy/debrid progressive streams to avoid disk I/O bottleneck.
     // The DV variant only differs by the rewriting ExtractorsFactory (MKV-only inside).
-    val directProgressiveFactory = remember(httpDataSourceFactory) {
-        ProgressiveMediaSource.Factory(httpDataSourceFactory)
+    val directProgressiveFactory = remember(httpDataSourceFactory, seekableExtractorsFactory) {
+        ProgressiveMediaSource.Factory(httpDataSourceFactory, seekableExtractorsFactory)
     }
     val directProgressiveDvFactory = remember(httpDataSourceFactory, dvStripExtractorsFactory) {
         dvStripExtractorsFactory?.let { ProgressiveMediaSource.Factory(httpDataSourceFactory, it) }
@@ -1092,14 +1101,12 @@ fun PlayerScreen(
     val dashFactory = remember(httpDataSourceFactory) {
         DashMediaSource.Factory(httpDataSourceFactory)
     }
-    val mediaSourceFactory = remember(httpDataSourceFactory) {
-        (dvStripExtractorsFactory?.let { DefaultMediaSourceFactory(context, it) }
-            ?: DefaultMediaSourceFactory(context))
+    val mediaSourceFactory = remember(httpDataSourceFactory, seekableExtractorsFactory) {
+        DefaultMediaSourceFactory(context, seekableExtractorsFactory)
             .setDataSourceFactory(cacheDataSourceFactory)
     }
-    val offlineMediaSourceFactory = remember(offlineCacheDataSourceFactory, dvStripExtractorsFactory) {
-        (dvStripExtractorsFactory?.let { DefaultMediaSourceFactory(context, it) }
-            ?: DefaultMediaSourceFactory(context))
+    val offlineMediaSourceFactory = remember(offlineCacheDataSourceFactory, seekableExtractorsFactory) {
+        DefaultMediaSourceFactory(context, seekableExtractorsFactory)
             .setDataSourceFactory(offlineCacheDataSourceFactory)
     }
     // "Preload Subtitles" mode: sidecar subtitle configs only merge through a
@@ -1107,8 +1114,7 @@ fun PlayerScreen(
     // the disk cache (I/O bottleneck). This variant keeps file:// support for the local subtitle
     // copies while streaming video uncached, like directProgressiveFactory.
     val preloadMediaSourceFactory = remember(fileCapableDataSourceFactory) {
-        (dvStripExtractorsFactory?.let { DefaultMediaSourceFactory(context, it) }
-            ?: DefaultMediaSourceFactory(context))
+        DefaultMediaSourceFactory(context, seekableExtractorsFactory)
             .setDataSourceFactory(fileCapableDataSourceFactory)
     }
 

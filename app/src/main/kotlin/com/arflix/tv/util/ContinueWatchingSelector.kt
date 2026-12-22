@@ -63,8 +63,15 @@ object ContinueWatchingSelector {
         return inProgress
             .filter { it.progress > 0f && it.progress < completionThreshold }
             .filterNot { watched.contains(EpisodePointer(it.season, it.episode)) }
-            .maxByOrNull { it.updatedAt ?: "" }
+            .maxByOrNull { updatedAtEpochMillis(it.updatedAt) }
             ?.let { EpisodePointer(it.season, it.episode) }
+    }
+
+    // Offsets such as +02:00 sort wrong as plain strings, so compare instants.
+    private fun updatedAtEpochMillis(updatedAt: String?): Long {
+        if (updatedAt.isNullOrBlank()) return 0L
+        return runCatching { java.time.OffsetDateTime.parse(updatedAt).toInstant().toEpochMilli() }
+            .getOrDefault(0L)
     }
 
     fun selectNextEpisodeAfterLastWatched(
