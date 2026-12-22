@@ -4625,11 +4625,7 @@ private fun HomeBillboardIndicator(
     val context = LocalContext.current
     val accent = resolveAccentColor(ArvioSkin.colors.accent)
     val slideCount = category.items.size
-    // Focus elsewhere reports another row's item index, so the slide last seen is kept.
-    var lastBillboardIndex by remember { mutableIntStateOf(0) }
-    if (isCurrentRow) lastBillboardIndex = activeIndex
-    val active = (if (isCurrentRow) activeIndex else lastBillboardIndex)
-        .coerceIn(0, (slideCount - 1).coerceAtLeast(0))
+    val active = activeIndex.coerceIn(0, (slideCount - 1).coerceAtLeast(0))
     val reason = when (kinds.getOrNull(active)) {
         HomeForYouKind.CONTINUE -> stringResource(R.string.home_for_you_continue)
         HomeForYouKind.WATCHLIST -> stringResource(R.string.home_for_you_watchlist)
@@ -4654,13 +4650,13 @@ private fun HomeBillboardIndicator(
     }
 
     val shape = RoundedCornerShape(22.dp)
-    // Fully visible while the billboard has the focus, dimmed while the focus is on another row.
+    // Visible only while the billboard has the focus; the hero shows the slide it is on.
     val alpha by animateFloatAsState(
-        targetValue = if (isCurrentRow) 1f else 0.45f,
+        targetValue = if (isCurrentRow) 1f else 0f,
         animationSpec = tween(durationMillis = 180),
         label = "billboardIndicatorAlpha"
     )
-    if (slideCount == 0) return
+    if (alpha <= 0.01f) return
     Row(
         modifier = modifier
             .graphicsLayer { this.alpha = alpha }
