@@ -1134,6 +1134,27 @@ class AuthRepository @Inject constructor(
         return accountSyncRevision.takeIf { accountSyncRevisionUserId == userId }
     }
 
+    /**
+     * The revision the cloud holds right now, without downloading the snapshot. Null on any
+     * failure (offline, older backend, expired session), so callers fall back to a full pull.
+     */
+    internal suspend fun fetchRemoteAccountSyncRevision(): Long? = withContext(Dispatchers.IO) {
+        runCatching {
+            val token = getAccessToken()?.takeIf { it.isNotBlank() } ?: return@runCatching null
+            val request = Request.Builder()
+                .url(Constants.ACCOUNT_SYNC_REVISION_URL)
+                .header("Authorization", "Bearer $token")
+                .header("Cache-Control", "no-cache, no-store")
+                .get()
+                .build()
+            okHttpClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@use null
+                val json = JSONObject(response.body?.string().orEmpty())
+                if (!json.has("revision")) null else json.optLong("revision", -1L).takeIf { it >= 0L }
+            }
+        }.getOrNull()
+    }
+
     internal suspend fun saveAccountSyncPayload(payload: String, expectedRevision: Long?): Result<Unit> {
         getCurrentUserIdForSync() ?: return Result.failure(Exception("Not logged in"))
         return saveAccountSyncPayloadToCloud(payload, expectedRevision)

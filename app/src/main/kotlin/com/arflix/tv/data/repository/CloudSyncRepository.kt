@@ -783,6 +783,7 @@ class CloudSyncRepository @Inject constructor(
     @Volatile
     private var lastSuccessfulCloudPullAtMs = 0L
     private val cloudPullBurstWindowMs = 30_000L
+    private val cloudPullRevisionGate = CloudPullRevisionGate()
 
     /** Callback invoked after a successful push so realtime listeners can skip the echo. */
     var onPushCompleted: (() -> Unit)? = null
@@ -2011,6 +2012,22 @@ class CloudSyncRepository @Inject constructor(
             )
         }
 
+        // Cheap check first: when the cloud still holds the revision this device has already
+        // applied, the full snapshot (often over 1 MB) is not downloaded again. Any failure of the
+        // check (offline, older backend) falls through to the normal full pull.
+        if (!forceApplyRemote && !hasPendingLocalChanges) {
+            val remoteRevision = authRepository.fetchRemoteAccountSyncRevision()
+            if (cloudPullRevisionGate.canSkip(authRepository.getCurrentUserId(), remoteRevision)) {
+                lastSuccessfulCloudPullAtMs = System.currentTimeMillis()
+                AppLogger.breadcrumb(
+                    tag = "CloudSync",
+                    message = "pull_skipped_unchanged_revision",
+                    severity = "info"
+                )
+                return@withLock RestoreResult.UNCHANGED
+            }
+        }
+
         val payloadResult = authRepository.loadAccountSyncPayload()
         if (payloadResult.isFailure) {
             AppLogger.recordException(
@@ -2023,6 +2040,7 @@ class CloudSyncRepository @Inject constructor(
             return@withLock RestoreResult.FAILED
         }
         lastSuccessfulCloudPullAtMs = System.currentTimeMillis()
+        val downloadedRevision = authRepository.currentAccountSyncRevision()
 
         val payload = payloadResult.getOrNull().orEmpty()
         if (payload.isBlank()) {
@@ -2106,6 +2124,7 @@ class CloudSyncRepository @Inject constructor(
                 message = "pull_skipped_identical_payload",
                 severity = "info"
             )
+            cloudPullRevisionGate.markVerified(authRepository.getCurrentUserId(), downloadedRevision)
             return@withLock RestoreResult.UNCHANGED
         }
 
@@ -2119,6 +2138,7 @@ class CloudSyncRepository @Inject constructor(
             markCloudPayloadApplied(payload, payloadHash ?: payload.hashCode())
         }.fold(
             onSuccess = {
+                cloudPullRevisionGate.markVerified(authRepository.getCurrentUserId(), downloadedRevision)
                 Log.i(TAG, "Pull restored size=${payloadSizeBucket(payload)}")
                 AppLogger.breadcrumb(
                     tag = "CloudSync",

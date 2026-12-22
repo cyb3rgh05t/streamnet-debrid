@@ -2076,6 +2076,8 @@ class HomeViewModel @Inject constructor(
         return language
     }
 
+    private val cacheWriteGate = CacheWriteGate()
+
     private fun persistCategoriesCache(categories: List<Category>) {
         val cacheable = compactHomeCategoriesForCache(
             categories = categories,
@@ -2084,8 +2086,10 @@ class HomeViewModel @Inject constructor(
         if (cacheable.isEmpty()) return
         runCatching {
             val target = categoriesCacheFile()
+            val json = gson.toJson(cacheable)
+            if (!cacheWriteGate.shouldWrite(target.path, json, target.exists())) return@runCatching
             val temporary = java.io.File(target.parentFile, "${target.name}.tmp")
-            temporary.writeText(gson.toJson(cacheable))
+            temporary.writeText(json)
             if (temporary.length() > maxCategoriesCacheBytes) {
                 temporary.delete()
                 return@runCatching
@@ -2098,6 +2102,7 @@ class HomeViewModel @Inject constructor(
                 temporary.copyTo(target, overwrite = true)
                 temporary.delete()
             }
+            cacheWriteGate.recordWritten(target.path, json)
         }
     }
 
@@ -2106,10 +2111,13 @@ class HomeViewModel @Inject constructor(
             val target = continueWatchingCacheFile()
             if (items.isEmpty()) {
                 target.delete()
+                cacheWriteGate.forget(target.path)
                 return@runCatching
             }
+            val json = gson.toJson(items.take(Constants.MAX_CONTINUE_WATCHING))
+            if (!cacheWriteGate.shouldWrite(target.path, json, target.exists())) return@runCatching
             val temporary = java.io.File(target.parentFile, "${target.name}.tmp")
-            temporary.writeText(gson.toJson(items.take(Constants.MAX_CONTINUE_WATCHING)))
+            temporary.writeText(json)
             if (target.exists() && !target.delete()) {
                 temporary.delete()
                 return@runCatching
@@ -2118,6 +2126,7 @@ class HomeViewModel @Inject constructor(
                 temporary.copyTo(target, overwrite = true)
                 temporary.delete()
             }
+            cacheWriteGate.recordWritten(target.path, json)
         }
     }
 
@@ -2780,7 +2789,9 @@ class HomeViewModel @Inject constructor(
         // periodic sync — so switching devices mid-episode always showed the stale
         // resume position. Fixes #91.
         viewModelScope.launch {
-            realtimeSyncManager.watchHistoryEvents.collect {
+            // collectLatest + delay: a burst of events (a restore emits several) is handled once.
+            realtimeSyncManager.watchHistoryEvents.collectLatest {
+                delay(300L)
                 // Fast path: directly update the progress bar on existing CW cards using
                 // Supabase watch_history data (which Device A writes every ~5s). This gives
                 // immediate visual feedback without waiting for the full Trakt re-fetch
@@ -2877,8 +2888,8 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             realtimeSyncManager.accountSyncEvents.collectLatest {
                 delay(750L)
+                // The launcher row is refreshed by the paired watch-history event.
                 loadHomeData()
-                runCatching { launcherContinueWatchingRepository.refreshForCurrentProfile() }
             }
         }
 
@@ -4918,8 +4929,9 @@ class HomeViewModel @Inject constructor(
                     // Cloud state was applied — reload home data so catalog changes,
                     // addon changes, and settings from the other device take effect
                     // immediately without waiting for the observeCatalogs flow.
+                    // One Continue Watching fetch is enough: restartContinueWatchingFetch resolves
+                    // it fresh and publishes it, a second forced refresh would only repeat that.
                     loadHomeData()
-                    refreshContinueWatchingOnly(force = true)
                     refreshWatchedBadges(immediate = true)
                     restartContinueWatchingFetch()
                 }

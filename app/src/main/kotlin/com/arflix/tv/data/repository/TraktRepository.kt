@@ -121,6 +121,7 @@ class TraktRepository @Inject constructor(
     @Volatile private var continueWatchingFetching = false
     @Volatile private var continueWatchingFetchingProfileId: String? = null
     private var lastContinueWatchingFetch = 0L
+    private val continueWatchingActivityGate = ContinueWatchingActivityGate()
     private val CONTINUE_WATCHING_CACHE_MS = 300_000L // 5 minute cache to reduce API calls and improve performance
     private val TRAKT_UP_NEXT_RECENT_WINDOW_MS = 548L * 24L * 60L * 60L * 1000L // 18 months
     @Volatile private var tokenRefreshBackoffUntilMs: Long = 0L
@@ -149,6 +150,7 @@ class TraktRepository @Inject constructor(
         cachedContinueWatching = emptyList()
         cachedContinueWatchingProfileId = null
         lastContinueWatchingFetch = 0L
+        continueWatchingActivityGate.reset()
         continueWatchingFetching = false
         continueWatchingFetchingProfileId = null
         lastScrobbleKey = null
@@ -1467,6 +1469,31 @@ class TraktRepository @Inject constructor(
             return@coroutineScope cachedContinueWatching
         }
 
+        // One cheap call tells whether anything that shapes the row happened on the account. A forced
+        // refresh then reuses the last full result instead of repeating dozens of Trakt requests.
+        // Any failure here simply means the normal, full refresh runs.
+        val activityFingerprint = try {
+            continueWatchingActivityFingerprint(traktApi.getLastActivities(auth, clientId))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+        if (
+            forceRefresh &&
+            cachedContinueWatchingProfileId == requestProfileId &&
+            cachedContinueWatching.isNotEmpty() &&
+            lastContinueWatchingFetch != 0L &&
+            continueWatchingActivityGate.canReuse(requestProfileId, activityFingerprint, now)
+        ) {
+            AppLogger.breadcrumb(
+                tag = "Trakt",
+                message = "cw_refresh_skipped_no_activity count=${cachedContinueWatching.size}",
+                severity = "info"
+            )
+            return@coroutineScope cachedContinueWatching
+        }
+
         // Prevent duplicate fetches
         if (continueWatchingFetching && continueWatchingFetchingProfileId == requestProfileId) {
             while (continueWatchingFetching && continueWatchingFetchingProfileId == requestProfileId) { delay(50) }
@@ -1827,6 +1854,8 @@ class TraktRepository @Inject constructor(
                 cachedContinueWatching = fallbackItems
                 cachedContinueWatchingProfileId = requestProfileId
                 lastContinueWatchingFetch = System.currentTimeMillis()
+                // An un-hydrated fallback must be retried by the next forced refresh.
+                continueWatchingActivityGate.reset()
                 persistContinueWatchingCache(fallbackItems)
                 return@coroutineScope fallbackItems
             }
@@ -1838,6 +1867,12 @@ class TraktRepository @Inject constructor(
             cachedContinueWatching = hydratedItems
             cachedContinueWatchingProfileId = requestProfileId
             lastContinueWatchingFetch = System.currentTimeMillis()
+            // Only a run that really got both Trakt answers may vouch for "nothing changed since".
+            if (playbackFetched && watchedProgressFetched) {
+                continueWatchingActivityGate.record(requestProfileId, activityFingerprint, lastContinueWatchingFetch)
+            } else {
+                continueWatchingActivityGate.reset()
+            }
             persistContinueWatchingCache(hydratedItems)
             hydratedItems
         } else {
