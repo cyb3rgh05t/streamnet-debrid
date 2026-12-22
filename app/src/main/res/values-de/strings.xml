@@ -123,6 +123,8 @@
     <string name="player_preparing_sources">Quellen werden vorbereitet</string>
     <string name="player_searching_sources">Quellensuche – %1$d/%2$d Quellen abgefragt</string>
     <string name="home_for_you">Für dich</string>
+    <string name="home_billboard_setting">Home-Billboard</string>
+    <string name="home_billboard_setting_desc">TV: großes „Für dich“-Banner oben auf Home – mit Links und Rechts blättern (Weiter schauen, Merkliste, Beliebt)</string>
     <string name="home_for_you_continue">Weiter schauen</string>
     <string name="home_for_you_watchlist">Aus deiner Merkliste</string>
     <string name="home_for_you_popular">Heute beliebt</string>

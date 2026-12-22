@@ -100,6 +100,8 @@
     <string name="player_preparing_sources">Preparing sources</string>
     <string name="player_searching_sources">Searching sources – %1$d/%2$d checked</string>
     <string name="home_for_you">For you</string>
+    <string name="home_billboard_setting">Home billboard</string>
+    <string name="home_billboard_setting_desc">TV: a large "For you" banner on top of Home – browse it with left and right (continue watching, watchlist, popular)</string>
     <string name="home_for_you_continue">Continue watching</string>
     <string name="home_for_you_watchlist">From your watchlist</string>
     <string name="home_for_you_popular">Popular today</string>

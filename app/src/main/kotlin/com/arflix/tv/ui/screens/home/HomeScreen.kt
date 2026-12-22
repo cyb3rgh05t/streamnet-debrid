@@ -969,11 +969,15 @@ fun HomeScreen(
     val baseDisplayCategories = remember(rawDisplayCategories) {
         deduplicateHomeCategories(rawDisplayCategories).filter(::shouldDisplayHomeCategory)
     }
-    // "For you" strip above the rows (TV): Continue Watching, watchlist and today's popular titles.
+    // "For you" billboard on top of the rows (TV, switched on in Settings > Interface): Continue Watching,
+    // watchlist and today's popular titles. Its row is invisible; the hero shows the slide it is on.
+    val billboardContext = LocalContext.current
+    val billboardEnabled by remember(billboardContext) { HomeBillboardPrefs.enabled(billboardContext) }
+        .collectAsStateWithLifecycle()
     val watchlistItems by viewModel.watchlistItems.collectAsStateWithLifecycle()
     val forYouTitle = stringResource(R.string.home_for_you)
-    val forYou = remember(isMobile, uiState.iptvOnlyMode, baseDisplayCategories, watchlistItems, forYouTitle) {
-        if (isMobile || uiState.iptvOnlyMode) {
+    val forYou = remember(isMobile, billboardEnabled, uiState.iptvOnlyMode, baseDisplayCategories, watchlistItems, forYouTitle) {
+        if (isMobile || !billboardEnabled || uiState.iptvOnlyMode) {
             null
         } else {
             fun rowItems(id: String) = baseDisplayCategories.firstOrNull { it.id == id }?.items.orEmpty()
@@ -1411,7 +1415,7 @@ fun HomeScreen(
             .background(appBackgroundDark())
             .onPreviewKeyEvent { event ->
                 // On TV the tip takes no focus; Back closes it before the rows see the key.
-                if (!isMobile && visibleHomeTip != null && event.type == KeyEventType.KeyDown &&
+                if (!isMobile && forYou == null && visibleHomeTip != null && event.type == KeyEventType.KeyDown &&
                     (event.key == Key.Back || event.key == Key.Escape)
                 ) {
                     viewModel.dismissHomeTip(visibleHomeTip)
@@ -1702,7 +1706,7 @@ fun HomeScreen(
             featuredTrailerKey = if (!isMobile && uiState.trailerInCards && uiState.trailerAutoPlay && !trailerSuppressed && !heroRowIsContinueWatching) uiState.heroTrailerKey else null,
             featuredTrailerDelayMs = uiState.trailerDelaySeconds * 1000L,
             featuredTrailerVolume = if (uiState.trailerSoundEnabled) 1f else 0f,
-            tipBanner = tipBanner,
+            tipBanner = if (forYou != null) null else tipBanner,
             onTipDismiss = { visibleHomeTip?.let(viewModel::dismissHomeTip) },
             onOpenContextMenu = { item, isContinue ->
                 contextMenuItem = item
@@ -4517,16 +4521,9 @@ private fun TvHomeRowsLayer(
                         .clipToBounds()
                     ) {
                         if (category.id == HOME_FOR_YOU_ROW_ID) {
-                            HomeForYouStrip(
-                                category = category,
-                                isCurrentRow = rowIsFocused,
-                                activeIndex = if (rowIsFocused) {
-                                    focusState.currentItemIndex
-                                } else {
-                                    focusState.rowItemIndicesByCategoryId[category.id] ?: 0
-                                },
-                                startPadding = contentStartPadding
-                            )
+                            // The billboard row has no height: the hero above shows the slide and the
+                            // indicator is drawn over the hero's right side (see HomeBillboardIndicator).
+                            Unit
                         } else {
                         ContentRow(
                             category = category,
@@ -4565,31 +4562,41 @@ private fun TvHomeRowsLayer(
                 }
             }
         }
+        // "For you" billboard position, over the hero's free right side just above the rows.
+        categories.firstOrNull { it.id == HOME_FOR_YOU_ROW_ID }?.let { billboard ->
+            HomeBillboardIndicator(
+                category = billboard,
+                isCurrentRow = !focusState.isSidebarFocused && !focusState.isTipFocused &&
+                    categories.getOrNull(focusState.currentRowIndex)?.id == HOME_FOR_YOU_ROW_ID,
+                activeIndex = focusState.currentItemIndex,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 48.dp, bottom = rowsViewportHeight + 12.dp)
+            )
+        }
     }
 }
 
-/** The reason of each "For you" slide, aligned with the strip's items; set where the rows are drawn. */
+/** The reason of each "For you" slide, aligned with the billboard's items; set where the rows are drawn. */
 private val LocalHomeForYouKinds = staticCompositionLocalOf<List<HomeForYouKind>> { emptyList() }
 
-private val HOME_FOR_YOU_STRIP_HEIGHT = 64.dp
-
 private fun homeRowHeight(categoryId: String, usePoster: Boolean) = when {
-    categoryId == HOME_FOR_YOU_ROW_ID -> HOME_FOR_YOU_STRIP_HEIGHT
+    // The billboard row only carries the focus; the hero above is what is seen.
+    categoryId == HOME_FOR_YOU_ROW_ID -> 0.dp
     usePoster -> 245.dp
     else -> 202.dp
 }
 
 /**
- * The "For you" billboard strip: its title, why the current slide is shown and one dot per slide.
- * The focus logic treats it as a normal row, so Left/Right changes the slide and the hero above
- * shows it; this only draws the position.
+ * Position and reason of the "For you" billboard slide the hero shows: arrows, why it is shown and
+ * one dot per slide. Left/Right is handled by the normal row logic; this only draws where you are.
  */
 @Composable
-private fun HomeForYouStrip(
+private fun HomeBillboardIndicator(
     category: Category,
     isCurrentRow: Boolean,
     activeIndex: Int,
-    startPadding: Dp,
+    modifier: Modifier = Modifier,
 ) {
     val kinds = LocalHomeForYouKinds.current
     val context = LocalContext.current
@@ -4619,63 +4626,62 @@ private fun HomeForYouStrip(
         }
     }
 
-    val shape = RoundedCornerShape(14.dp)
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(start = startPadding, end = 48.dp, top = 8.dp, bottom = 8.dp)
+    val shape = RoundedCornerShape(22.dp)
+    // Visible only while the billboard has the focus; the hero shows the slide it is on.
+    val alpha by animateFloatAsState(
+        targetValue = if (isCurrentRow) 1f else 0f,
+        animationSpec = tween(durationMillis = 180),
+        label = "billboardIndicatorAlpha"
+    )
+    if (alpha <= 0.01f) return
+    Row(
+        modifier = modifier
+            .graphicsLayer { this.alpha = alpha }
+            .background(Color.Black.copy(alpha = 0.55f), shape)
+            .border(width = 2.dp, color = ArvioSkin.colors.focusOutline, shape = shape)
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
+        Text(
+            text = "\u2039",
+            style = ArflixTypography.sectionTitle.copy(fontSize = 22.sp),
+            color = if (active > 0) TextPrimary else TextSecondary.copy(alpha = 0.4f)
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(
+            text = reason,
+            style = ArflixTypography.body,
+            color = accent,
+            maxLines = 1
+        )
+        Spacer(modifier = Modifier.width(14.dp))
         Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.White.copy(alpha = if (isCurrentRow) 0.08f else 0.04f), shape)
-                .border(
-                    width = if (isCurrentRow) 2.5.dp else 0.dp,
-                    color = ArvioSkin.colors.focusOutline,
-                    shape = shape
-                )
-                .padding(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = category.title,
-                style = ArflixTypography.sectionTitle.copy(fontSize = 16.sp),
-                color = TextPrimary
-            )
-            Spacer(modifier = Modifier.width(14.dp))
-            Text(
-                text = reason,
-                style = ArflixTypography.body,
-                color = if (isCurrentRow) accent else TextSecondary,
-                maxLines = 1
-            )
-            Spacer(modifier = Modifier.weight(1f))
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                repeat(slideCount) { index ->
-                    val width by animateDpAsState(
-                        targetValue = if (index == active) 24.dp else 8.dp,
-                        animationSpec = tween(durationMillis = 150),
-                        label = "forYouDot"
-                    )
-                    Box(
-                        modifier = Modifier
-                            .width(width)
-                            .height(8.dp)
-                            .background(
-                                color = when {
-                                    index == active && isCurrentRow -> accent
-                                    index == active -> Color.White.copy(alpha = 0.7f)
-                                    else -> Color.White.copy(alpha = 0.3f)
-                                },
-                                shape = RoundedCornerShape(4.dp)
-                            )
-                    )
-                }
+            repeat(slideCount) { index ->
+                val width by animateDpAsState(
+                    targetValue = if (index == active) 24.dp else 8.dp,
+                    animationSpec = tween(durationMillis = 150),
+                    label = "forYouDot"
+                )
+                Box(
+                    modifier = Modifier
+                        .width(width)
+                        .height(8.dp)
+                        .background(
+                            color = if (index == active) accent else Color.White.copy(alpha = 0.35f),
+                            shape = RoundedCornerShape(4.dp)
+                        )
+                )
             }
         }
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(
+            text = "\u203A",
+            style = ArflixTypography.sectionTitle.copy(fontSize = 22.sp),
+            color = if (active < slideCount - 1) TextPrimary else TextSecondary.copy(alpha = 0.4f)
+        )
     }
 }
 

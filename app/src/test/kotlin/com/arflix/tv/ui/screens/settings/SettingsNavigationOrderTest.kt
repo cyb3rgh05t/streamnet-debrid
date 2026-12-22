@@ -34,6 +34,13 @@ class SettingsNavigationOrderTest {
     }
 
     @Test
+    fun `home billboard switch sits once in appearance`() {
+        val rows = tvGeneralRowsForSection("appearance")
+        assertThat(rows.count { it == 57 }).isEqualTo(1)
+        assertThat(rows.distinct()).isEqualTo(rows)
+    }
+
+    @Test
     fun `live tv layout settings moved from appearance to the tv section`() {
         val appearance = tvGeneralRowsForSection("appearance")
         assertThat(appearance).containsNoneOf(47, 48, 49, 50, 51)

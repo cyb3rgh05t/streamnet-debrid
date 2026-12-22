@@ -320,7 +320,7 @@ internal fun tvGeneralRowsForSection(section: String): List<Int> {
         "subtitles" -> listOf(4, 5, 6, 7, 43, 8, 38, 39, 9)
         "ai_subtitles" -> listOf(28, 29, 30, 31, 32, 33)
         "playback" -> listOf(10, 11, 12, 13, 14, 37, 34, 16, 15, 40, 27)
-        "appearance" -> listOf(18, 53, 54, 17, 42, 21, 55, 22, 23, 46, 52, 24, 41, 36)
+        "appearance" -> listOf(18, 53, 54, 17, 42, 21, 55, 22, 23, 46, 52, 57, 24, 41, 36)
         "profiles" -> listOf(44, 45, 19)
         "network" -> listOf(25, 26, 35)
         else -> emptyList()
@@ -1182,6 +1182,9 @@ fun SettingsScreen(
                                                 23 -> viewModel.setShowBudget(!uiState.showBudget)
                                                 46 -> viewModel.setShowCertification(!uiState.showCertification)
                                                 52 -> viewModel.setAutoScrollHomeOverview(!uiState.autoScrollHomeOverview)
+                                                57 -> com.arflix.tv.ui.screens.home.HomeBillboardPrefs.let { prefs ->
+                                                    prefs.set(context, !prefs.enabled(context).value)
+                                                }
                                                 41 -> viewModel.setShowEpisodeRatings(!uiState.showEpisodeRatings)
                                                  36 -> viewModel.setSmoothScrolling(!uiState.smoothScrolling)
                                                 24 -> viewModel.setSpoilerBlurEnabled(!uiState.spoilerBlurEnabled)
@@ -7070,6 +7073,21 @@ private fun TvGeneralSettingsRows(
                 46 -> SettingsToggleRow(Icons.Default.Security, stringResource(R.string.show_certification), stringResource(R.string.show_certification_desc), showCertification, focusedIndex == localIndex, onShowCertificationToggle, Modifier.settingsFocusSlot(localIndex))
                 52 -> SettingsRow(Icons.Default.Subject, stringResource(R.string.home_overview_mode), stringResource(R.string.home_overview_mode_desc), stringResource(if (autoScrollHomeOverview) R.string.home_overview_auto else R.string.home_overview_ellipsis), focusedIndex == localIndex, onHomeOverviewModeClick, Modifier.settingsFocusSlot(localIndex))
                 41 -> SettingsToggleRow(Icons.Default.Star, stringResource(R.string.show_episode_ratings), stringResource(R.string.show_episode_ratings_desc), showEpisodeRatings, focusedIndex == localIndex, onShowEpisodeRatingsToggle, Modifier.settingsFocusSlot(localIndex))
+                57 -> {
+                    val billboardContext = LocalContext.current
+                    val billboardOn by remember(billboardContext) {
+                        com.arflix.tv.ui.screens.home.HomeBillboardPrefs.enabled(billboardContext)
+                    }.collectAsState()
+                    SettingsToggleRow(
+                        Icons.Default.Widgets,
+                        stringResource(R.string.home_billboard_setting),
+                        stringResource(R.string.home_billboard_setting_desc),
+                        billboardOn,
+                        focusedIndex == localIndex,
+                        { enabled -> com.arflix.tv.ui.screens.home.HomeBillboardPrefs.set(billboardContext, enabled) },
+                        Modifier.settingsFocusSlot(localIndex)
+                    )
+                }
                 36 -> SettingsToggleRow(Icons.Default.Widgets, stringResource(R.string.smooth_scrolling), stringResource(R.string.smooth_scrolling_desc), smoothScrolling, focusedIndex == localIndex, onSmoothScrollingToggle, Modifier.settingsFocusSlot(localIndex))
                 24 -> SettingsToggleRow(Icons.Default.VisibilityOff, stringResource(R.string.spoiler_blur), stringResource(R.string.spoiler_blur_desc), spoilerBlurEnabled, focusedIndex == localIndex, onSpoilerBlurToggle, Modifier.settingsFocusSlot(localIndex))
                 42 -> SettingsRow(Icons.Default.Palette, stringResource(R.string.accent_color), stringResource(R.string.accent_color_desc), accentColor, focusedIndex == localIndex, onAccentColorClick, Modifier.settingsFocusSlot(localIndex))
