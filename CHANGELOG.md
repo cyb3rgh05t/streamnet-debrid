@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.132] - 2026-12-22
+
+- Backend, Admin-Panel: **Die App-Einstellungen (Remote-Config und Einzel-Configs) sind so geordnet wie in der TV-App:** Oberfläche, Wiedergabe, Sprache & Region, Untertitel, KI-Untertitel, Live TV, Netzwerk. Die Trailer-Einstellungen stehen jetzt in „Wiedergabe“, „Spoiler unscharf“ unter „Oberfläche“, „Zuerst besten Treffer suchen“ bei „Untertitel“, „Hinweise für Hörgeschädigte entfernen“ bei „KI-Untertitel“ und die Ladestatistik unter „Netzwerk“. Werte und Standardwerte bleiben gleich. Keine Migration nötig.
+
 ## [2.6.068] - 2026-12-22
 
 - Android, Home (TV): **Neues „Für dich“-Billboard (Einstellungen → Oberfläche → „Home-Billboard“, standardmäßig aus).** Ein großes Banner oben auf Home, das Weiter schauen, Merkliste und Beliebtes mischt und mit Links und Rechts blätterbar ist; die Position zeigt eine Leiste mit Grund („Weiter schauen“, „Merkliste“, „Heute beliebt“) und Punkten. Der Rahmen der Leiste ist am Billboard akzentfarben, sonst normal; steht der Fokus in der Navigationsleiste, bleiben nur die Punkte. Es blättert nach 8 Sekunden von selbst weiter, auch bei Fokus in der Navigationsleiste. „Billboard-Inhalte“ wählt zwischen Gemischt, Nur Weiter schauen, Nur Merkliste und Nur Beliebt (zu wenige Titel: Rückfall auf Gemischt). Beides wird pro Profil mit der Cloud abgeglichen. Auf dem TV geprüft: Aufbau, Blättern, Leiste; das Autoscroll und die Auswahl der Inhalte sind noch nicht auf dem TV geprüft.
