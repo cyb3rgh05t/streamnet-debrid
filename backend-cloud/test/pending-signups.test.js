@@ -56,6 +56,30 @@ test("the pages are bilingual and each outcome has its own text", () => {
   assert.equal(confirmationPage("unknown").status, 400);
 });
 
+test("the page has a language switch, German is shown first and each language has its own buttons", () => {
+  const html = confirmationPage("confirmed").html;
+  assert.match(html, /data-set-lang="de"/);
+  assert.match(html, /data-set-lang="en"/);
+  // German block visible, English block hidden until the switch (or a stored "en") turns it on.
+  assert.match(html, /<div data-lang="de" lang="de">/);
+  assert.match(html, /<div data-lang="en" lang="en" hidden>/);
+  assert.match(html, />Web-Player öffnen</);
+  assert.match(html, />Open web player</);
+  assert.match(html, /localStorage\.getItem\("streamnet:lang"\)==="en"/);
+});
+
+test("the cloud logo is on every page, the web player and app links only after a confirmation", () => {
+  for (const outcome of ["confirmed", "expired", "invalid"]) {
+    assert.match(confirmationPage(outcome).html, /<img src="\/assets\/streamnet-cloud-logo\.svg"/, outcome);
+  }
+  const confirmed = confirmationPage("confirmed").html;
+  assert.match(confirmed, /href="https:\/\/web\.streamnet\.live\/"/);
+  assert.match(confirmed, /href="https:\/\/github\.com\/cyb3rgh05t\/streamnet-debrid\/releases\/latest"/);
+  for (const outcome of ["expired", "invalid"]) {
+    assert.ok(!confirmationPage(outcome).html.includes("<a href"), `${outcome}: nothing to open yet`);
+  }
+});
+
 test("the cleanup of the one-time codes also removes sign-ups nobody confirmed", () => {
   const step = automaticSteps.find((entry) => entry.key === "pairing");
   assert.match(step.description, /Registrierungen/);

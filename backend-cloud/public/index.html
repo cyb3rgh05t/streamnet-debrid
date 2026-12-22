@@ -433,6 +433,11 @@
       .feedback-countdown[hidden] {
         display: none;
       }
+      /* `display: grid` below would otherwise beat the hidden attribute: links and screenshots showed up in every dialog. */
+      .feedback-links[hidden],
+      .feedback-gallery[hidden] {
+        display: none;
+      }
       .feedback-countdown {
         margin: 14px 0 0;
         font-size: 14px;
@@ -482,6 +487,126 @@
         }
         .feedback-gallery {
           gap: 7px;
+        }
+      }
+
+      /* "Check your email": a page of its own after a sign-up that needs the confirmation. */
+      .check-email {
+        position: fixed;
+        inset: 0;
+        z-index: 25;
+        display: flex;
+        overflow-y: auto;
+        padding: 28px;
+        background: linear-gradient(
+          160deg,
+          var(--bg-1),
+          var(--bg-2) 62%,
+          var(--bg-3)
+        );
+      }
+      .check-email[hidden] {
+        display: none;
+      }
+      .check-email-inner {
+        width: min(100%, 520px);
+        margin: auto;
+      }
+      .check-email-logo {
+        display: block;
+        width: min(280px, 80%);
+        height: auto;
+        margin: 0 auto 28px;
+      }
+      .check-email-card {
+        padding: 34px 32px 28px;
+        border: 1px solid rgba(229, 162, 9, 0.42);
+        border-radius: 22px;
+        background: var(--card);
+        box-shadow: 0 28px 90px rgba(0, 0, 0, 0.58);
+        text-align: center;
+      }
+      .check-email-icon {
+        display: grid;
+        place-items: center;
+        width: 64px;
+        height: 64px;
+        margin: 0 auto 18px;
+        border: 2px solid var(--accent-1);
+        border-radius: 50%;
+        background: var(--accent-soft);
+        color: var(--accent-1);
+      }
+      .check-email-icon svg {
+        width: 30px;
+        height: 30px;
+      }
+      .check-email-card h1 {
+        margin: 0 0 10px;
+        font-size: clamp(24px, 3vw, 30px);
+        line-height: 1.15;
+      }
+      .check-email-card p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 16px;
+        line-height: 1.55;
+      }
+      .check-email-address {
+        display: block;
+        margin-top: 4px;
+        color: var(--text);
+        font-weight: 700;
+        overflow-wrap: anywhere;
+      }
+      .check-email-steps {
+        display: grid;
+        gap: 10px;
+        margin: 22px 0 0;
+        padding: 0;
+        list-style: none;
+        text-align: left;
+        counter-reset: step;
+      }
+      .check-email-steps li {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        color: var(--text);
+        font-size: 15px;
+        line-height: 1.45;
+        counter-increment: step;
+      }
+      .check-email-steps li[hidden] {
+        display: none;
+      }
+      .check-email-steps li::before {
+        content: counter(step);
+        display: grid;
+        flex: none;
+        place-items: center;
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: var(--accent-soft);
+        color: var(--accent-1);
+        font-size: 13px;
+        font-weight: 700;
+      }
+      .check-email-card .check-email-hint {
+        margin-top: 20px;
+        font-size: 13px;
+      }
+      .check-email-card .btn {
+        margin-top: 22px;
+        width: 100%;
+      }
+      @media (max-width: 560px) {
+        .check-email {
+          padding: 14px;
+        }
+        .check-email-card {
+          padding: 26px 20px 22px;
         }
       }
 
@@ -1143,6 +1268,52 @@
               </div>
             </section>
           </div>
+          <div class="check-email" id="checkEmailView" hidden>
+            <div class="check-email-inner">
+              <img
+                class="check-email-logo"
+                src="/assets/streamnet-cloud-logo.svg"
+                alt="StreamNet Cloud"
+              />
+              <section
+                class="check-email-card"
+                role="status"
+                aria-labelledby="checkEmailTitle"
+              >
+                <div class="check-email-icon" aria-hidden="true">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <rect x="3" y="5" width="18" height="14" rx="2"></rect>
+                    <path d="m3 7 9 6 9-6"></path>
+                  </svg>
+                </div>
+                <h1 id="checkEmailTitle" data-i18n="checkEmail.title"></h1>
+                <p>
+                  <span data-i18n="checkEmail.lead"></span>
+                  <strong class="check-email-address" id="checkEmailAddress"></strong>
+                </p>
+                <ol class="check-email-steps">
+                  <li data-i18n="checkEmail.stepOpen"></li>
+                  <li data-i18n="checkEmail.stepClick"></li>
+                  <li id="checkEmailStepSignIn" data-i18n="checkEmail.stepSignIn"></li>
+                  <li id="checkEmailStepPairing" data-i18n="checkEmail.stepSignInPairing" hidden></li>
+                </ol>
+                <p class="check-email-hint" data-i18n="checkEmail.hint"></p>
+                <button
+                  class="btn primary"
+                  id="checkEmailBack"
+                  type="button"
+                  data-i18n="checkEmail.back"
+                ></button>
+              </section>
+            </div>
+          </div>
         </section>
       </main>
       <p class="copyright">
@@ -1202,6 +1373,8 @@
       const feedbackMessage = document.getElementById("feedbackMessage");
       const feedbackLinks = document.getElementById("feedbackLinks");
       const feedbackGallery = document.getElementById("feedbackGallery");
+      const checkEmailView = document.getElementById("checkEmailView");
+      const checkEmailBack = document.getElementById("checkEmailBack");
       const feedbackCountdown = document.getElementById("feedbackCountdown");
       const webPlayerLink = document.getElementById("webPlayerLink");
       const androidAppLink = document.getElementById("androidAppLink");
@@ -1348,6 +1521,17 @@
             webPlayerLink: "Open web player",
             androidAppLink: "Download Android app",
             redirectingIn: "Opening web player in {seconds}s...",
+          },
+          checkEmail: {
+            title: "Check your email",
+            lead: "We sent a confirmation link to",
+            stepOpen: "Open the email from StreamNet Cloud.",
+            stepClick: "Click the confirmation link in it.",
+            stepSignIn: "Then sign in with your email address and password.",
+            stepSignInPairing:
+              "Then come back and sign in here with the same code to pair your TV.",
+            hint: "Nothing there after a few minutes? Check your spam folder. Signing in again sends you a new link.",
+            back: "Back to sign in",
           },
           errors: {
             emailRequired: "Email is required.",
@@ -1514,6 +1698,18 @@
             androidAppLink: "Android-App herunterladen",
             redirectingIn: "Webplayer öffnet in {seconds}s...",
           },
+          checkEmail: {
+            title: "Prüfe dein E-Mail-Postfach",
+            lead: "Wir haben einen Bestätigungslink geschickt an",
+            stepOpen: "Öffne die E-Mail von StreamNet Cloud.",
+            stepClick: "Klicke darin auf den Bestätigungslink.",
+            stepSignIn:
+              "Melde dich danach mit E-Mail-Adresse und Passwort an.",
+            stepSignInPairing:
+              "Komm danach zurück und melde dich hier mit demselben Code an, um deinen TV zu koppeln.",
+            hint: "Nach ein paar Minuten nichts da? Schau im Spam-Ordner nach. Wenn du dich erneut anmeldest, bekommst du einen neuen Link.",
+            back: "Zurück zur Anmeldung",
+          },
           errors: {
             emailRequired: "E-Mail ist erforderlich.",
             emailInvalid: "Gib eine gueltige E-Mail-Adresse ein.",
@@ -1560,14 +1756,9 @@
         },
       };
 
+      // German is the default on all StreamNet pages; the switch stores the choice.
       const storedLang = window.localStorage.getItem("streamnet:lang");
-      let currentLang = storedLang
-        ? storedLang === "de"
-          ? "de"
-          : "en"
-        : (navigator.language || "en").toLowerCase().startsWith("de")
-          ? "de"
-          : "en";
+      let currentLang = storedLang === "en" ? "en" : "de";
 
       function readKey(bundle, keyPath) {
         return keyPath.split(".").reduce((acc, part) => acc?.[part], bundle);
@@ -1663,6 +1854,23 @@
         androidAppLink.textContent = t("feedback.androidAppLink");
         feedbackDialog.hidden = false;
       }
+
+      // The page after a sign-up (or a sign-in) that still waits for the confirmation link: no product links here,
+      // just what to do next.
+      function showCheckEmail(address) {
+        document.getElementById("checkEmailAddress").textContent = address;
+        document.getElementById("checkEmailStepSignIn").hidden = Boolean(pairCode);
+        document.getElementById("checkEmailStepPairing").hidden = !pairCode;
+        feedbackDialog.hidden = true;
+        checkEmailView.hidden = false;
+        checkEmailBack.focus();
+      }
+
+      checkEmailBack.onclick = () => {
+        checkEmailView.hidden = true;
+        passEl.value = "";
+        passEl.focus();
+      };
 
       // Visible countdown before the automatic redirect to the web player.
       function startRedirectCountdown(seconds, targetUrl) {
@@ -1876,13 +2084,16 @@
       }
 
       function notVerifiedError(json) {
-        return new Error(
+        const error = new Error(
           t(
             json.email_sent
               ? "errors.emailNotVerified"
               : "errors.emailNotVerifiedWaiting",
           ),
         );
+        // A sign-in with an address that is still waiting for its link gets the same page as the sign-up.
+        error.confirm = true;
+        return error;
       }
 
       async function approveTvViaServer(email, password) {
@@ -2088,6 +2299,11 @@
             startRedirectCountdown(5, redirectUri);
           }
         } catch (err) {
+          if (err.confirm) {
+            showCheckEmail(emailEl.value.trim());
+            setStatus(t("status.confirmEmail"), "ok");
+            return;
+          }
           const message = err.message || String(err);
           showFeedback(
             pairCode
@@ -2153,15 +2369,7 @@
           }
         } catch (err) {
           if (err.confirm) {
-            showFeedback(
-              t("feedback.confirmEmailTitle"),
-              t(
-                pairCode
-                  ? "feedback.confirmEmailPairingMessage"
-                  : "feedback.confirmEmailMessage",
-              ),
-              "success",
-            );
+            showCheckEmail(emailEl.value.trim());
             setStatus(t("status.confirmEmail"), "ok");
             return;
           }

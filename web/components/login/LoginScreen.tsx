@@ -16,7 +16,7 @@ type LoginMode =
   | "tv-pair";
 
 export function LoginScreen() {
-  const { settings, backToProfiles, cloudLoginRequired, signIn, auth } =
+  const { settings, backToProfiles, cloudLoginRequired, signIn, auth, updateSettings } =
     useApp();
   const cloudConfigured = hasCloudBackendConfig();
   const [mounted, setMounted] = useState(false);
@@ -212,7 +212,7 @@ export function LoginScreen() {
     if (mode === "sign-up")
       return localize(
         settings.uiLanguage,
-        "StreamNet-Konto erstellen",
+        "StreamNet Konto erstellen",
         "Create StreamNet account",
       );
     if (mode === "recovery")
@@ -238,6 +238,23 @@ export function LoginScreen() {
 
   return (
     <main className="login-shell">
+      <div
+        className="login-lang-switch"
+        role="group"
+        aria-label={localize(settings.uiLanguage, "Sprache", "Language")}
+      >
+        {(["en", "de"] as const).map((lang) => (
+          <button
+            key={lang}
+            type="button"
+            className="login-lang-btn"
+            aria-pressed={settings.uiLanguage === lang}
+            onClick={() => updateSettings({ uiLanguage: lang })}
+          >
+            {lang}
+          </button>
+        ))}
+      </div>
       <div className="login-hero">
         <div className="login-copy">
           <div className="login-brand-lockup">
@@ -247,13 +264,7 @@ export function LoginScreen() {
               className="login-wordmark"
             />
           </div>
-          <p className="login-tag">
-            {localize(
-              settings.uiLanguage,
-              "StreamNet-Cloud-Portal",
-              "StreamNet Cloud Portal",
-            )}
-          </p>
+          <p className="login-tag">StreamNet Cloud Portal</p>
           <p className="login-sub">
             {localize(
               settings.uiLanguage,
@@ -278,12 +289,21 @@ export function LoginScreen() {
               )}
             </span>
             <span>Add-ons</span>
-            <span>TV-Kopplung</span>
+            <span>
+              {localize(settings.uiLanguage, "TV-Kopplung", "TV pairing")}
+            </span>
           </div>
         </div>
 
         <div className="login-card">
-          <p className="login-card-title">{titleText()}</p>
+          <img
+            src="/streamnet-cloud-logo.svg"
+            alt="StreamNet Cloud"
+            className="login-card-logo"
+          />
+          {mode !== "sign-in" && (
+            <p className="login-card-title">{titleText()}</p>
+          )}
 
           <form className="login-form" onSubmit={submit}>
             {mode === "tv-pair" && (
@@ -373,7 +393,7 @@ export function LoginScreen() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 type="email"
-                placeholder="E-Mail"
+                placeholder={localize(settings.uiLanguage, "E-Mail", "Email")}
                 autoComplete="email"
                 required
               />

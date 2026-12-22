@@ -4,6 +4,14 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.130] - 2026-12-22
+
+- Backend: **Registrierung mit Bestätigung: neue Seite „Prüfe dein E-Mail-Postfach“.** Bisher erschien nach „Konto erstellen“ ein Dialog mit „Webplayer öffnen“, „Android-App herunterladen“ und Screenshots, obwohl das Konto noch gar nicht existierte (es entsteht erst mit dem Klick auf den Link in der Mail). Jetzt kommt eine eigene Seite mit Cloud-Logo, der Adresse, drei Schritten (Mail öffnen, Link klicken, danach anmelden) und einem Hinweis auf den Spam-Ordner. Beim TV-Koppeln steht der Schritt mit dem Code dabei. Dieselbe Seite erscheint, wenn man sich mit einer noch unbestätigten Adresse anmeldet. Die Seite nach dem Klick auf den Link in der Mail („E-Mail bestätigt“) zeigt jetzt das Cloud-Logo, den Sprachumschalter (EN | DE, dieselbe Pill wie auf der Anmeldeseite; die Wahl wird gespeichert und gilt für alle StreamNet-Seiten) und die Buttons „Web-Player öffnen“ und „Android-App herunterladen“; bei einem abgelaufenen oder ungültigen Link gibt es die Buttons nicht. Außerdem erschienen die Links und Screenshots auch in Fehlerdialogen („Konto konnte nicht erstellt werden“), weil `hidden` von der Layout-Regel überstimmt wurde; das ist behoben. Wird das Konto sofort angelegt (ohne Mail-Dienst), bleibt alles wie bisher. Auf allen Seiten ist jetzt Deutsch die Standardsprache (die Anmeldeseite richtete sich bisher nach der Browsersprache); gespeichert ist die Wahl unter `streamnet:lang`. Keine Migration nötig.
+
+## [Web 2.6.053] - 2026-12-22
+
+- Web-Player: **Sprachumschalter auf der Anmeldeseite.** Oben rechts steht dieselbe Pill (EN | DE) wie auf der StreamNet-Cloud-Anmeldeseite; Deutsch ist Standard. Bisher ließ sich die Sprache erst nach der Anmeldung in den Einstellungen ändern. Der Chip „TV-Kopplung“ und der Platzhalter „E-Mail“ waren auf Englisch noch deutsch und folgen jetzt der Sprache. Die Überschrift heißt jetzt „StreamNet Cloud Portal“ (ohne Bindestriche, ebenso „StreamNet Konto erstellen“), und die Anmeldemaske zeigt statt des Titeltexts das StreamNet-Cloud-Logo (bei „Konto erstellen“ und „Passwort zurücksetzen“ steht der Titel darunter). Typprüfung und Tests sauber, im Browser (lokaler Dev-Server) geprüft.
+
 ## [2.6.067] - 2026-12-21
 
 - Android, Quellen: **Es startet keine falsche Folge mehr, wenn es für eine Folge noch kein passendes Release gibt** (z. B. noch nicht auf Deutsch erschienen). Bei Serien, die keine Anime sind, fragt die App den Addon nicht mehr über den Anime-Weg an, der bei fehlender Folge Releases anderer Staffeln lieferte. Releases, deren Name eindeutig eine andere Staffel oder Folge nennt, werden zusätzlich verworfen.

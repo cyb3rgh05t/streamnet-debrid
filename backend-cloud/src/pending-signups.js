@@ -5,6 +5,9 @@ import { escapeHtml } from "./mail-layout.js";
 
 export const confirmationHours = 72;
 export const resendCooldownSeconds = 60;
+// Where the page after the confirmation sends the new account to.
+const webPlayerUrl = "https://web.streamnet.live/";
+const androidAppUrl = "https://github.com/cyb3rgh05t/streamnet-debrid/releases/latest";
 const missingTable = (error) => error?.code === "42P01";
 
 /** Stores (or replaces) the pending sign-up of an address. Returns false when the table does not exist yet. */
@@ -105,19 +108,38 @@ export function confirmationPage(result) {
   const accent = result === "confirmed" ? "#68d89b" : "#e5a209";
   const block = ([heading, text]) =>
     `<h2 style="margin:0 0 8px;font-size:18px;color:#f5f0e8">${escapeHtml(heading)}</h2><p style="margin:0 0 20px;line-height:1.6;color:#d8cfc2">${escapeHtml(text)}</p>`;
+  const button = (href, label, primary) =>
+    `<a href="${href}" style="display:block;padding:13px 16px;border-radius:10px;text-align:center;text-decoration:none;font-weight:700;font-size:15px;${primary ? "background:#e5a209;color:#17120f;border:1px solid #e5a209" : "background:#2a2318;color:#f5f0e8;border:1px solid #5a4620"}">${label}</a>`;
+  // Where the new account goes next. Only after a successful confirmation: an expired or invalid link has nothing to open yet.
+  const next = (webPlayer, androidApp) =>
+    result === "confirmed"
+      ? `<div style="display:grid;gap:10px;margin:0 0 22px">${button(webPlayerUrl, webPlayer, true)}${button(androidAppUrl, androidApp, false)}</div>`
+      : "";
+  // The same switch as on the sign-in page (EN | DE). German is the default; the choice of the sign-in page
+  // ("streamnet:lang") is picked up, and the switch stores it.
+  const switchStyle = `.lang-switch{display:inline-flex;align-items:center;gap:4px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-radius:999px;padding:4px}.lang-btn{border:0;background:transparent;color:#b4a798;min-height:34px;min-width:54px;border-radius:999px;font-family:inherit;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;padding:0 12px;transition:color .2s ease,background .2s ease}.lang-btn[aria-pressed="true"]{color:#17120f;background:linear-gradient(135deg,#e5a209,#ce8017)}.lang-btn:hover{color:#f4efe7}.lang-btn[aria-pressed="true"]:hover{color:#17120f}`;
+  const switchButton = (lang, label) => `<button class="lang-btn" type="button" data-set-lang="${lang}" aria-pressed="false">${label}</button>`;
+  const script = `(function(){var l="de";try{if(localStorage.getItem("streamnet:lang")==="en")l="en"}catch(e){}
+function set(v){l=v;document.documentElement.lang=v;
+document.querySelectorAll("[data-lang]").forEach(function(n){n.hidden=n.getAttribute("data-lang")!==v});
+document.querySelectorAll("[data-set-lang]").forEach(function(b){b.setAttribute("aria-pressed",String(b.getAttribute("data-set-lang")===v))})}
+document.querySelectorAll("[data-set-lang]").forEach(function(b){b.addEventListener("click",function(){var v=b.getAttribute("data-set-lang");try{localStorage.setItem("streamnet:lang",v)}catch(e){}set(v)})});
+set(l)})();`;
   const html = `<!doctype html>
-<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${escapeHtml(page.title)} · StreamNet Cloud</title></head>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${escapeHtml(page.title)} · StreamNet Cloud</title><style>${switchStyle}</style><noscript><style>[data-lang]{display:block!important}[data-lang][hidden]{display:block!important}</style></noscript></head>
 <body style="margin:0;background:#0e0d0c;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
-  <main style="max-width:520px;margin:0 auto;padding:48px 16px">
-    <div style="text-align:center;margin-bottom:24px"><span style="font-size:28px;font-weight:800;letter-spacing:.08em;color:#f5f0e8">STREAM<span style="color:#e5a209">NET</span></span><div style="font-size:11px;font-weight:700;letter-spacing:.32em;color:#9c8f7f;margin-top:4px">CLOUD</div></div>
+  <main style="max-width:520px;margin:0 auto;padding:24px 16px 48px">
+    <div style="display:flex;justify-content:flex-end;margin-bottom:20px"><div class="lang-switch" role="group" aria-label="Language switch">${switchButton("en", "EN")}${switchButton("de", "DE")}</div></div>
+    <img src="/assets/streamnet-cloud-logo.svg" alt="StreamNet Cloud" style="display:block;width:min(280px,80%);height:auto;margin:0 auto 28px">
     <section style="background:#1c1916;border:1px solid #3a2f18;border-top:3px solid ${accent};border-radius:12px;padding:30px 28px 12px">
-      ${block(page.english)}<div style="border-top:1px solid #3a2f18;margin:0 0 22px"></div>${block(page.german)}
+      <div data-lang="de" lang="de">${block(page.german)}${next("Web-Player öffnen", "Android-App herunterladen")}</div>
+      <div data-lang="en" lang="en" hidden>${block(page.english)}${next("Open web player", "Download Android app")}</div>
     </section>
   </main>
+  <script>${script}</script>
 </body></html>`;
   return { status: page.status, html };
 }
-
 /** GET /verify-email?token=… : the link of the confirmation mail. Nothing of the request is echoed back. */
 export function registerConfirmationRoute(app, { pool, hashToken }) {
   app.get("/verify-email", async (request, reply) => {

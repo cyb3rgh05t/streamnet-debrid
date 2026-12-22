@@ -15289,3 +15289,64 @@ html {
     margin-top: 14px;
   }
 }
+
+/* Language switch of the sign-in screen: the same pill (EN | DE) as on the StreamNet Cloud sign-in page. */
+.login-lang-switch {
+  position: absolute;
+  top: 28px;
+  right: 32px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+}
+.login-lang-btn {
+  min-width: 54px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #b4a798;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    color 0.2s ease,
+    background 0.2s ease;
+}
+.login-lang-btn:hover {
+  color: #f4efe7;
+}
+.login-lang-btn[aria-pressed="true"],
+.login-lang-btn[aria-pressed="true"]:hover {
+  color: #17120f;
+  background: linear-gradient(135deg, #e5a209, #ce8017);
+}
+@media (max-width: 760px) {
+  .login-shell {
+    padding-top: 72px;
+  }
+  .login-lang-switch {
+    top: 16px;
+    right: var(--phone-gutter, 16px);
+  }
+}
+
+/* The StreamNet Cloud logo heads the sign-in card (instead of a text title); other modes add their title below it. */
+.login-card-logo {
+  display: block;
+  width: min(100%, 320px);
+  height: auto;
+  margin: 2px 0 12px;
+}
+.login-card-logo + .login-card-title {
+  margin-top: 4px;
+}
