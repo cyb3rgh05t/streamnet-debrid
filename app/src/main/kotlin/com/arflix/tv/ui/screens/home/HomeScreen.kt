@@ -4670,7 +4670,7 @@ private fun HomeBillboardIndicator(
         modifier = modifier
             .graphicsLayer { this.alpha = alpha }
             .background(Color.Black.copy(alpha = 0.55f), shape)
-            .border(width = 2.dp, color = accent, shape = shape)
+            .border(width = 2.dp, color = if (isFocused) accent else TextPrimary, shape = shape)
             .padding(horizontal = 18.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
