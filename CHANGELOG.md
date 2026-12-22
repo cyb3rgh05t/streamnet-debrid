@@ -4,6 +4,15 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+- Android, Live TV: **XZ-komprimierte EPG-Guides (`.xml.xz`) werden unterstützt**, zusätzlich zu `.gz` (aus ARVIO übernommen).
+- Android, Player: **Spulen in MKV-Dateien ohne Index (Cues) springt nicht mehr auf 0:00 zurück**; MP3/AAC/AMR-Streams ohne Index lassen sich ebenfalls spulen.
+- Android, Trailer: **YouTube-Trailer bleiben seltener schwarz** (aktualisierter Android-VR-Client, einmaliger Neuversuch mit frischer Sitzung).
+- Android, Weiter schauen: Zeitstempel werden als Zeitpunkte verglichen, nicht als Text; dadurch wird bei verschiedenen Zeitzonen-Versätzen die richtige Folge gewählt.
+- Android, TV: Absturz „FocusRequester is not initialized“ beim Wechsel in Listen behoben.
+- Android, Sammlungen: Titel laden sechs statt zwei gleichzeitig (schnellere erste Seite).
+- Android, Quellen: Der Cache für aufgelöste Streams unterscheidet nun nach Anfrage-Headern, damit eine Quelle keine abgelaufenen Zugangs-Header einer anderen verwendet.
+- Android, Einstellungen (Handy): Zurück aus der Kategorienliste führt zur TV-Quellen-Seite, und Taps auf leere Flächen einer Unterseite erreichen die Liste dahinter nicht mehr.
+
 ## [Backend 2.6.132] - 2026-12-22
 
 - Backend, Admin-Panel: **Die App-Einstellungen (Remote-Config und Einzel-Configs) sind so geordnet wie in der TV-App:** Oberfläche, Wiedergabe, Sprache & Region, Untertitel, KI-Untertitel, Live TV, Netzwerk. Die Trailer-Einstellungen stehen jetzt in „Wiedergabe“, „Spoiler unscharf“ unter „Oberfläche“, „Zuerst besten Treffer suchen“ bei „Untertitel“, „Hinweise für Hörgeschädigte entfernen“ bei „KI-Untertitel“ und die Ladestatistik unter „Netzwerk“. Werte und Standardwerte bleiben gleich. Keine Migration nötig.
