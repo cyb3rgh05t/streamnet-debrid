@@ -2960,7 +2960,12 @@ class IptvRepository @Inject constructor(
                 if (guideCache != null) {
                     cachedNowNext = ConcurrentHashMap(guideCache.nowNext)
                     cachedEpgAt = guideCache.loadedAtEpochMs
-                    persistEpgIndexChannels(config, guideCache.nowNext, cachedEpgAt)
+                    // The JSON warm cache is a slimmed copy of the guide (short history). Only seed the
+                    // SQLite index from it when the index is empty; otherwise it would overwrite the
+                    // fuller rows written by the last EPG fetch.
+                    if (countIndexedGuidePrograms() == 0) {
+                        persistEpgIndexChannels(config, guideCache.nowNext, cachedEpgAt)
+                    }
                     val indexedChannels = countIndexedGuideChannels()
                     val indexedPrograms = countIndexedGuidePrograms()
                     System.err.println(
