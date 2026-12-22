@@ -41,6 +41,36 @@ export const profileSettingGroups = [
     ],
   },
   {
+    id: "home",
+    title: "Oberfläche",
+    settings: [
+      {
+        field: "cardLayoutMode", type: "select", default: "Landscape", label: "Kartenformat",
+        options: [choice("Landscape", "Quer"), choice("Poster", "Poster")],
+      },
+      {
+        field: "accentColor", type: "select", default: "Orange", label: "Akzentfarbe",
+        options: [["White", "Weiß"], ["Red", "Rot"], ["Orange", "Orange"], ["Yellow", "Gelb"], ["Green", "Grün"], ["Blue", "Blau"], ["Indigo", "Indigo"], ["Violet", "Violett"]]
+          .map(([value, label]) => choice(value, label)),
+      },
+      { field: "oledBlackBackground", type: "boolean", default: false, label: "Reines Schwarz (OLED)" },
+      { field: "accentGradientBackground", type: "boolean", default: false, label: "Akzent-Verlauf im Hintergrund" },
+      { field: "clockFormat", type: "select", default: "24h", label: "Uhrzeit", options: [choice("24h", "24 Stunden"), choice("12h", "12 Stunden")] },
+      { field: "showBudget", type: "boolean", default: true, label: "Budget anzeigen" },
+      { field: "showCertification", type: "boolean", default: true, label: "Altersfreigabe anzeigen" },
+      { field: "autoScrollHomeOverview", type: "boolean", default: false, label: "Beschreibung scrollt automatisch", hint: "Aus: Die Beschreibung wird mit … gekürzt." },
+      { field: "homeBillboard", type: "boolean", default: false, label: "Home-Billboard", hint: "Großes „Für dich“-Banner oben auf Home (Weiter schauen, Merkliste, Beliebt), mit Links und Rechts blätterbar. Nur am TV." },
+      {
+        field: "homeBillboardSource", type: "select", default: "mix", label: "Billboard-Inhalte",
+        hint: "Woher die Billboard-Slides kommen. Hat die gewählte Quelle zu wenige Titel, wird gemischt.",
+        options: [choice("mix", "Gemischt"), choice("continue", "Nur Weiter schauen"), choice("watchlist", "Nur Merkliste"), choice("popular", "Nur Beliebt")],
+      },
+      { field: "spoilerBlurEnabled", type: "boolean", default: false, label: "Spoiler unscharf", hint: "Verbirgt Episodenbilder und -texte, die noch nicht gesehen wurden." },
+      { field: "showEpisodeRatings", type: "boolean", default: true, label: "Episodenbewertungen anzeigen" },
+      { field: "smoothScrolling", type: "boolean", default: true, label: "Flüssigeres Scrollen", hint: "Weiche Übergänge beim Wechsel zwischen Reihen und Postern." },
+    ],
+  },
+  {
     id: "playback",
     title: "Wiedergabe",
     settings: [
@@ -49,6 +79,14 @@ export const profileSettingGroups = [
       {
         field: "autoPlayMinQuality", type: "select", default: "Any", label: "Mindestqualität für Autoplay",
         options: [choice("Any", "Beliebig"), choice("720p", "720p"), choice("1080p", "1080p"), choice("4K", "4K")],
+      },
+      { field: "trailerAutoPlay", type: "boolean", default: false, label: "Trailer automatisch abspielen" },
+      { field: "trailerSoundEnabled", type: "boolean", default: false, label: "Trailer mit Ton" },
+      { field: "trailerInCards", type: "boolean", default: true, label: "Trailer in Karten", hint: "Ein: Der Trailer läuft in der Karte. Aus: im Hintergrund oder im Kino-Modus (siehe unten). Nur am TV." },
+      { field: "trailerCinemaMode", type: "boolean", default: false, label: "Trailer im Kino-Modus", hint: "Nur wirksam, wenn „Trailer in Karten“ aus ist. Der Trailer läuft im Vollbild, bis eine Taste gedrückt wird. Aus: Trailer im Hintergrund. Nur am TV." },
+      {
+        field: "trailerDelaySeconds", type: "select", valueType: "number", default: 2, label: "Verzögerung vor dem Start",
+        options: [0, 1, 2, 3, 5].map((seconds) => choice(seconds, seconds === 0 ? "Sofort" : `${seconds} s`)),
       },
       {
         field: "frameRateMatchingMode", type: "select", default: "Off", label: "Bildwiederholrate anpassen",
@@ -60,7 +98,26 @@ export const profileSettingGroups = [
         options: [0, 3, 6, 9, 12, 15].map((db) => choice(db, db === 0 ? "Aus" : `+${db} dB`)),
       },
       { field: "includeSpecials", type: "boolean", default: false, label: "Specials einbeziehen", hint: "Zeigt Staffel 0 (Extras) bei Serien." },
-      { field: "spoilerBlurEnabled", type: "boolean", default: false, label: "Spoiler unscharf", hint: "Verbirgt Episodenbilder und -texte, die noch nicht gesehen wurden." },
+    ],
+  },
+  {
+    id: "language",
+    title: "Sprache & Region",
+    settings: [
+      {
+        field: "contentLanguage", type: "select", default: "de-DE", label: "Inhalts- und App-Sprache",
+        hint: "Sprache der Titel und Beschreibungen. Die App übernimmt sie auch für ihre Oberfläche.",
+        options: [choice("de-DE", "Deutsch"), choice("en-US", "Englisch")],
+      },
+      {
+        field: "streamingRegion", type: "select", default: "auto", label: "Streaming-Region",
+        hint: "Land für die Streaming-Dienste. Automatisch folgt der Inhaltssprache.",
+        options: [choice("auto", "Automatisch"), ...streamingRegions.map(([code, name]) => choice(code, name))],
+      },
+      {
+        field: "defaultAudioLanguage", type: "select", default: "Auto (Original)", label: "Standard-Tonspur",
+        options: audioLanguages.map((language) => choice(language, audioLanguageLabels[language] ?? language)),
+      },
     ],
   },
   {
@@ -76,17 +133,17 @@ export const profileSettingGroups = [
         options: [choice("White", "Weiß"), choice("Yellow", "Gelb"), choice("Green", "Grün"), choice("Cyan", "Cyan")],
       },
       {
-        field: "subtitleStyle", type: "select", default: "Bold", label: "Stil",
-        options: [choice("Bold", "Fett"), choice("Normal", "Normal"), choice("Background", "Mit Hintergrund")],
-      },
-      {
         field: "subtitleOffset", type: "select", default: "Bottom", label: "Position",
         options: [choice("Bottom", "Ganz unten"), choice("Low", "Unten"), choice("Medium", "Mitte"), choice("High", "Oben")],
       },
+      {
+        field: "subtitleStyle", type: "select", default: "Bold", label: "Stil",
+        options: [choice("Bold", "Fett"), choice("Normal", "Normal"), choice("Background", "Mit Hintergrund")],
+      },
       { field: "subtitleStylized", type: "boolean", default: true, label: "Gestaltete Untertitel", hint: "Übernimmt Stil-Angaben aus der Untertiteldatei." },
-      { field: "filterSubtitlesByLanguage", type: "boolean", default: true, label: "Nach Sprache filtern" },
+      { field: "subtitleAiFindBestMatch", type: "boolean", default: false, label: "Zuerst besten Treffer suchen" },
       { field: "subtitlePreloadEnabled", type: "boolean", default: true, label: "Untertitel vorladen" },
-      { field: "subtitleRemoveHearingImpaired", type: "boolean", default: true, label: "Hinweise für Hörgeschädigte entfernen" },
+      { field: "filterSubtitlesByLanguage", type: "boolean", default: true, label: "Nach Sprache filtern" },
     ],
   },
   {
@@ -94,56 +151,12 @@ export const profileSettingGroups = [
     title: "KI-Untertitel",
     settings: [
       { field: "subtitleAiEnabled", type: "boolean", default: false, label: "KI-Übersetzung aktiv", hint: "Der API-Schlüssel gehört zum Account und wird hier bewusst nicht angezeigt." },
-      { field: "subtitleAiAutoSelect", type: "boolean", default: false, label: "Passenden Untertitel automatisch wählen" },
-      { field: "subtitleAiFindBestMatch", type: "boolean", default: false, label: "Zuerst besten Treffer suchen" },
       {
         field: "subtitleAiModel", type: "select", default: "GROQ_LLAMA_70B", label: "Modell",
         options: [choice("GROQ_LLAMA_70B", "Groq (GPT-OSS 120B)"), choice("GEMINI_FLASH_25", "Gemini Flash")],
       },
-    ],
-  },
-  {
-    id: "home",
-    title: "Home & Oberfläche",
-    settings: [
-      { field: "oledBlackBackground", type: "boolean", default: false, label: "Reines Schwarz (OLED)" },
-      { field: "accentGradientBackground", type: "boolean", default: false, label: "Akzent-Verlauf im Hintergrund" },
-      {
-        field: "cardLayoutMode", type: "select", default: "Landscape", label: "Kartenformat",
-        options: [choice("Landscape", "Quer"), choice("Poster", "Poster")],
-      },
-      {
-        field: "accentColor", type: "select", default: "Orange", label: "Akzentfarbe",
-        options: [["White", "Weiß"], ["Red", "Rot"], ["Orange", "Orange"], ["Yellow", "Gelb"], ["Green", "Grün"], ["Blue", "Blau"], ["Indigo", "Indigo"], ["Violet", "Violett"]]
-          .map(([value, label]) => choice(value, label)),
-      },
-      { field: "clockFormat", type: "select", default: "24h", label: "Uhrzeit", options: [choice("24h", "24 Stunden"), choice("12h", "12 Stunden")] },
-      { field: "smoothScrolling", type: "boolean", default: true, label: "Flüssigeres Scrollen", hint: "Weiche Übergänge beim Wechsel zwischen Reihen und Postern." },
-      { field: "homeBillboard", type: "boolean", default: false, label: "Home-Billboard", hint: "Großes „Für dich“-Banner oben auf Home (Weiter schauen, Merkliste, Beliebt), mit Links und Rechts blätterbar. Nur am TV." },
-      {
-        field: "homeBillboardSource", type: "select", default: "mix", label: "Billboard-Inhalte",
-        hint: "Woher die Billboard-Slides kommen. Hat die gewählte Quelle zu wenige Titel, wird gemischt.",
-        options: [choice("mix", "Gemischt"), choice("continue", "Nur Weiter schauen"), choice("watchlist", "Nur Merkliste"), choice("popular", "Nur Beliebt")],
-      },
-      { field: "autoScrollHomeOverview", type: "boolean", default: false, label: "Beschreibung scrollt automatisch", hint: "Aus: Die Beschreibung wird mit … gekürzt." },
-      { field: "showBudget", type: "boolean", default: true, label: "Budget anzeigen" },
-      { field: "showCertification", type: "boolean", default: true, label: "Altersfreigabe anzeigen" },
-      { field: "showEpisodeRatings", type: "boolean", default: true, label: "Episodenbewertungen anzeigen" },
-      { field: "showLoadingStats", type: "boolean", default: true, label: "Ladestatistik anzeigen", hint: "Zeigt beim Start eines Streams technische Details." },
-    ],
-  },
-  {
-    id: "trailers",
-    title: "Trailer",
-    settings: [
-      { field: "trailerAutoPlay", type: "boolean", default: false, label: "Trailer automatisch abspielen" },
-      { field: "trailerSoundEnabled", type: "boolean", default: false, label: "Trailer mit Ton" },
-      { field: "trailerInCards", type: "boolean", default: true, label: "Trailer in Karten", hint: "Ein: Der Trailer läuft in der Karte. Aus: im Hintergrund oder im Kino-Modus (siehe unten). Nur am TV." },
-      { field: "trailerCinemaMode", type: "boolean", default: false, label: "Trailer im Kino-Modus", hint: "Nur wirksam, wenn „Trailer in Karten“ aus ist. Der Trailer läuft im Vollbild, bis eine Taste gedrückt wird. Aus: Trailer im Hintergrund. Nur am TV." },
-      {
-        field: "trailerDelaySeconds", type: "select", valueType: "number", default: 2, label: "Verzögerung vor dem Start",
-        options: [0, 1, 2, 3, 5].map((seconds) => choice(seconds, seconds === 0 ? "Sofort" : `${seconds} s`)),
-      },
+      { field: "subtitleAiAutoSelect", type: "boolean", default: false, label: "Passenden Untertitel automatisch wählen" },
+      { field: "subtitleRemoveHearingImpaired", type: "boolean", default: true, label: "Hinweise für Hörgeschädigte entfernen" },
     ],
   },
   {
@@ -196,23 +209,10 @@ export const profileSettingGroups = [
     ],
   },
   {
-    id: "language",
-    title: "Sprache & Region",
+    id: "network",
+    title: "Netzwerk",
     settings: [
-      {
-        field: "contentLanguage", type: "select", default: "de-DE", label: "Inhalts- und App-Sprache",
-        hint: "Sprache der Titel und Beschreibungen. Die App übernimmt sie auch für ihre Oberfläche.",
-        options: [choice("de-DE", "Deutsch"), choice("en-US", "Englisch")],
-      },
-      {
-        field: "streamingRegion", type: "select", default: "auto", label: "Streaming-Region",
-        hint: "Land für die Streaming-Dienste. Automatisch folgt der Inhaltssprache.",
-        options: [choice("auto", "Automatisch"), ...streamingRegions.map(([code, name]) => choice(code, name))],
-      },
-      {
-        field: "defaultAudioLanguage", type: "select", default: "Auto (Original)", label: "Standard-Tonspur",
-        options: audioLanguages.map((language) => choice(language, audioLanguageLabels[language] ?? language)),
-      },
+      { field: "showLoadingStats", type: "boolean", default: true, label: "Ladestatistik anzeigen", hint: "Zeigt beim Start eines Streams technische Details." },
     ],
   },
 ];
