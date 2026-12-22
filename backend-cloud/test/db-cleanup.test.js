@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import test from "node:test";
 import pg from "pg";
-import { cleanupSteps, parseCleanupDays, requiredConfirmation, runCleanup } from "../src/db-cleanup.js";
+import { cleanupSteps, minAccountDays, parseCleanupDays, requiredConfirmation, runCleanup } from "../src/db-cleanup.js";
 import { readVersionStatus } from "../src/version-status.js";
 
-function mockPool({ lock = true, rowCounts = {}, failOn = null } = {}) {
+function mockPool({ lock = true, rowCounts = {}, rows = {}, failOn = null } = {}) {
   const statements = [];
   const state = { released: 0 };
   const client = {
@@ -15,7 +15,8 @@ function mockPool({ lock = true, rowCounts = {}, failOn = null } = {}) {
       if (text.includes("pg_try_advisory_xact_lock")) return { rows: [{ locked: lock }] };
       if (failOn && text.includes(failOn)) throw new Error("database unavailable");
       const match = Object.entries(rowCounts).find(([needle]) => text.includes(needle));
-      return { rowCount: match ? match[1] : 0, rows: [] };
+      const selected = Object.entries(rows).find(([needle]) => text.includes(needle));
+      return { rowCount: match ? match[1] : 0, rows: selected ? selected[1] : [] };
     },
     release() {
       state.released += 1;
@@ -98,6 +99,22 @@ test("periods are whole numbers from 1 to 3650", () => {
   for (const bad of [0, -1, 1.5, 3651, "abc", NaN]) {
     assert.throws(() => parseCleanupDays(bad, 30, "--device-days"), (error) => error.statusCode === 400 && error.message.startsWith("--device-days"));
   }
+  assert.equal(parseCleanupDays(30, 90, "x", minAccountDays), 30);
+  assert.throws(() => parseCleanupDays(10, 90, "x", minAccountDays), (error) => error.statusCode === 400 && /30 bis 3650/.test(error.message));
+});
+
+test("accounts are never deleted below the minimum period, and the preview names each account by email", async () => {
+  const inactive = [{ id: "a1b2c3d4-0000-0000-0000-000000000000", email: "alt@example.test", created_at: new Date("2026-01-02"), revision: 3, last_sync: null }];
+  const tooShort = mockPool({ rows: { "from accounts a": inactive } });
+  const refused = await runCleanup(tooShort.pool, { steps: ["accounts"], params: { accountDays: 10 }, apply: true, actor: { adminId: "a" } });
+  assert.equal(refused.results[0].ok, false);
+  assert.match(refused.results[0].error, /mindestens|ab 30 Tagen/);
+  assert.ok(!sqlOf(tooShort.statements).some((sql) => sql.includes("from accounts a") || sql.startsWith("delete from")));
+
+  const dry = mockPool({ rows: { "from accounts a": inactive } });
+  const preview = await runCleanup(dry.pool, { steps: ["accounts"], params: { accountDays: 30 } });
+  assert.equal(preview.results[0].counts.inactive, 1);
+  assert.match(preview.results[0].notes[0], /^alt@example\.test {2}angelegt 2026-01-02 {2}letzter Sync nie$/);
 });
 
 test("only deleting accounts needs a typed confirmation and is never on by default", () => {

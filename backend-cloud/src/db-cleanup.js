@@ -16,6 +16,9 @@ import { payloadUpdatedAtMillis } from "./snapshots.js";
 
 export const cleanupDefaults = { sessionDays: 7, deviceDays: 30, supersededDays: supersededDefaultDays, eventDays: 7, orphanDays: 30, accountDays: 90 };
 export const maxCleanupDays = 3650;
+// Deleting an account cannot be undone, so the inactivity period has a floor: a mistyped 1 or 10 must not remove people
+// who merely paused for a week or two.
+export const minAccountDays = 30;
 
 // `danger` steps never run by default and need an explicit typed confirmation in the admin panel.
 export const cleanupSteps = [
@@ -79,9 +82,10 @@ export const cleanupSteps = [
     key: "accounts",
     label: "Inaktive Accounts löschen",
     description:
-      "Accounts ohne Gerätemeldung, Login, Sync und Wiedergabe in der Frist werden samt allen Daten endgültig gelöscht. Das lässt sich nicht rückgängig machen.",
+      "Accounts ohne Gerätemeldung, Login, Sync und Wiedergabe in der Frist werden samt allen Daten endgültig gelöscht (Frist mindestens 30 Tage). Der Probelauf listet jeden betroffenen Account mit E-Mail-Adresse. Das lässt sich nicht rückgängig machen.",
     param: "accountDays",
     paramLabel: "Tage inaktiv",
+    minDays: minAccountDays,
     defaultOn: false,
     danger: true,
     confirmation: "ACCOUNTS LÖSCHEN",
@@ -93,12 +97,12 @@ function requestError(message, statusCode = 400) {
   return Object.assign(new Error(message), { statusCode });
 }
 
-/** A whole number of days from 1 to maxCleanupDays; `label` names the option in the error message. */
-export function parseCleanupDays(value, fallback, label) {
+/** A whole number of days from `min` (default 1) to maxCleanupDays; `label` names the option in the error message. */
+export function parseCleanupDays(value, fallback, label, min = 1) {
   if (value === undefined || value === null || value === "") return fallback;
   const days = Number(value);
-  if (!Number.isInteger(days) || days < 1 || days > maxCleanupDays) {
-    throw requestError(`${label} muss eine ganze Zahl von 1 bis ${maxCleanupDays} sein`);
+  if (!Number.isInteger(days) || days < min || days > maxCleanupDays) {
+    throw requestError(`${label} muss eine ganze Zahl von ${min} bis ${maxCleanupDays} sein`);
   }
   return days;
 }
@@ -204,6 +208,9 @@ async function cleanOrphans(client, { actor, params }) {
 
 async function cleanAccounts(client, { params, apply, actor }) {
   const days = params.accountDays;
+  if (!Number.isInteger(days) || days < minAccountDays) {
+    throw requestError(`Inaktive Accounts werden erst ab ${minAccountDays} Tagen Inaktivität gelöscht.`);
+  }
   const inactive = `
     from accounts a
    where a.created_at < now() - make_interval(days => $1)
@@ -222,11 +229,12 @@ async function cleanAccounts(client, { params, apply, actor }) {
   if (!rows.length) {
     return { facts: [], notes: [`Keine Accounts, die seit ${days} Tagen ohne Gerät, Login, Sync und Wiedergabe sind.`] };
   }
-  // Only id prefixes and dates, never emails.
-  const notes = rows.slice(0, 20).map(
-    (row) => `${String(row.id).slice(0, 8)}  angelegt ${row.created_at.toISOString().slice(0, 10)}  letzter Sync ${row.last_sync ? row.last_sync.toISOString().slice(0, 10) : "nie"}`,
+  // The preview names every account that would go, so a wrong number of days is noticed before it is applied.
+  const listed = 100;
+  const notes = rows.slice(0, listed).map(
+    (row) => `${row.email}  angelegt ${row.created_at.toISOString().slice(0, 10)}  letzter Sync ${row.last_sync ? row.last_sync.toISOString().slice(0, 10) : "nie"}`,
   );
-  if (rows.length > 20) notes.push(`… und ${rows.length - 20} weitere`);
+  if (rows.length > listed) notes.push(`… und ${rows.length - listed} weitere`);
   const facts = [{ key: "inactive", label: `Accounts ohne jede Aktivität seit ${days} Tagen`, value: rows.length }];
   if (!apply) return { facts, notes, hint: "Beim Ausführen werden sie samt allen Daten gelöscht." };
   const adminId = actor.adminId ?? (await firstAdminId(client));

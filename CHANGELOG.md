@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.133] - 2026-12-22
+
+- Backend, Admin-Panel (Wartung): **„Inaktive Accounts löschen“ ist jetzt abgesichert.** Die Frist darf nicht mehr unter 30 Tagen liegen (Eingabefeld, Server und Skript `db-cleanup.js` lehnen kleinere Werte ab), damit ein Tippfehler nicht Nutzer löscht, die nur ein oder zwei Wochen pausiert haben. Der Probelauf listet jeden betroffenen Account jetzt mit E-Mail-Adresse, Anlegedatum und letztem Sync (bis 100 Einträge) statt nur mit einem ID-Anfang. Anlass: Ein Lauf mit 10 statt 90 Tagen hat 47 Accounts gelöscht.
+
 ## [2.6.069] - 2026-12-22
 
 - Android, Player: **Eine in den Details gewählte Quelle startet jetzt mit ihren Format-Hinweisen und der Quellenliste.** Extensionslose HLS-Links der Addons (Hinweis „HLS“ im Namen oder in der Beschreibung) werden als HLS geöffnet statt als Datei, und bei einer kaputten Quelle wechselt der Player sofort zur nächsten, statt auf die eigene Quellensuche zu warten. Bei „Format nicht erkannt“ gibt es keinen zweiten Versuch mit derselben Quelle mehr, wenn andere zur Auswahl stehen (spart bis zu 45 Sekunden). Aus ARVIO übernommen und angepasst.

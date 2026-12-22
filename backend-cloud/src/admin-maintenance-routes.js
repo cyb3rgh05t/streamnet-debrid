@@ -7,6 +7,7 @@ import {
   cleanupDefaults,
   cleanupSteps,
   cleanupStepKeys,
+  minAccountDays,
   parseCleanupDays,
   requiredConfirmation,
   runCleanup,
@@ -97,8 +98,8 @@ export function registerMaintenanceRoutes(
     return {
       database: { sizeBytes: Number(size.rows[0].size_bytes), tables },
       automatic: automaticOverview(),
-      steps: cleanupSteps.map(({ key, label, description, param, paramLabel, defaultOn, danger, confirmation }) => ({
-        key, label, description, param: param ?? null, paramLabel: paramLabel ?? null, defaultOn, danger,
+      steps: cleanupSteps.map(({ key, label, description, param, paramLabel, minDays, defaultOn, danger, confirmation }) => ({
+        key, label, description, param: param ?? null, paramLabel: paramLabel ?? null, minDays: minDays ?? 1, defaultOn, danger,
         confirmation: confirmation ?? null,
       })),
       defaults: cleanupDefaults,
@@ -159,7 +160,7 @@ export function registerMaintenanceRoutes(
         eventDays: parseCleanupDays(given.eventDays, cleanupDefaults.eventDays, "Tage für alte Ereignisse"),
         supersededDays: parseCleanupDays(given.supersededDays, cleanupDefaults.supersededDays, "Tage für ersetzte Geräte"),
         orphanDays: parseCleanupDays(given.orphanDays, cleanupDefaults.orphanDays, "Tage für gelöschte Profile"),
-        accountDays: parseCleanupDays(given.accountDays, cleanupDefaults.accountDays, "Tage für inaktive Accounts"),
+        accountDays: parseCleanupDays(given.accountDays, cleanupDefaults.accountDays, "Tage für inaktive Accounts", minAccountDays),
       };
     } catch (error) {
       return reply.code(400).send({ error: error.message });

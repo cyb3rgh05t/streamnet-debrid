@@ -173,6 +173,16 @@ test("a dry run never needs a confirmation, applying the dangerous step does", a
   assert.equal(audit.params[4], "Aufräumen");
 });
 
+test("a period for inactive accounts below the minimum is refused before anything runs", async (t) => {
+  const { post, state } = fixture(t);
+  for (const apply of [false, true]) {
+    const response = await post("/admin-api/maintenance/run", { steps: ["accounts"], params: { accountDays: 10 }, apply, confirmation: "ACCOUNTS LÖSCHEN" });
+    assert.equal(response.statusCode, 400);
+    assert.match(response.json().error, /30 bis 3650/);
+  }
+  assert.equal(state.connects, 0);
+  assert.equal((await post("/admin-api/maintenance/run", { steps: ["accounts"], params: { accountDays: 30 } })).statusCode, 200);
+});
 test("the removed step for duplicate logins is gone, not merely hidden", async (t) => {
   const { post } = fixture(t);
   const response = await post("/admin-api/maintenance/run", { steps: ["duplicates"], apply: true, confirmation: "LOGINS ABMELDEN" });

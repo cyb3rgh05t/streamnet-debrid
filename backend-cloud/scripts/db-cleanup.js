@@ -20,7 +20,7 @@
 // The same steps are available on the "Wartung" page of the admin panel (src/db-cleanup.js).
 import pg from "pg";
 import { config } from "../src/config.js";
-import { cleanupDefaults, cleanupStepKeys, cleanupSteps, parseCleanupDays, runCleanup } from "../src/db-cleanup.js";
+import { cleanupDefaults, cleanupStepKeys, cleanupSteps, minAccountDays, parseCleanupDays, runCleanup } from "../src/db-cleanup.js";
 
 const args = Object.fromEntries(
   process.argv.slice(2).map((arg) => {
@@ -38,7 +38,7 @@ const params = {
   supersededDays: parseCleanupDays(args["superseded-days"], cleanupDefaults.supersededDays, "--superseded-days"),
   eventDays: parseCleanupDays(args["event-days"], cleanupDefaults.eventDays, "--event-days"),
   orphanDays: parseCleanupDays(args["orphan-days"], cleanupDefaults.orphanDays, "--orphan-days"),
-  accountDays: parseCleanupDays(args["account-days"], cleanupDefaults.accountDays, "--account-days"),
+  accountDays: parseCleanupDays(args["account-days"], cleanupDefaults.accountDays, "--account-days", minAccountDays),
 };
 
 const pool = new pg.Pool({ connectionString: config.databaseUrl });

@@ -5534,12 +5534,12 @@ function maintenanceSwitchRow({ dataName, key, label: titleText, description: te
 }
 
 // The number field behind a step: "7  Tage tot". It sits inside the label, so a click on it must not toggle the step.
-function maintenanceParamField({ value, paramName, paramLabel, ariaLabel, dataName = "param" }) {
+function maintenanceParamField({ value, paramName, paramLabel, ariaLabel, dataName = "param", min = 1 }) {
   const field = document.createElement("span");
   field.className = "maintenance-step-param";
   const input = document.createElement("input");
   input.type = "number";
-  input.min = "1";
+  input.min = String(min);
   input.max = "3650";
   input.step = "1";
   input.value = String(value);
@@ -5562,7 +5562,7 @@ function renderMaintenanceSteps(steps, defaults) {
     });
     if (step.param) {
       label.append(maintenanceParamField({
-        value: defaults[step.param], paramName: step.param, paramLabel: step.paramLabel, ariaLabel: `${step.label}: ${step.paramLabel}`,
+        value: defaults[step.param], paramName: step.param, paramLabel: step.paramLabel, ariaLabel: `${step.label}: ${step.paramLabel}`, min: step.minDays ?? 1,
       }));
     }
     container.append(label);
