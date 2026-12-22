@@ -1213,7 +1213,10 @@ fun HomeScreen(
             .distinctUntilChanged()
             .collectLatest { focusSnapshot ->
                 val categoriesSnapshot = latestDisplayCategories
-                if (categoriesSnapshot.isEmpty() || focusState.isSidebarFocused) return@collectLatest
+                // The billboard keeps running while the sidebar has the focus: the hero shows its slides.
+                val heroFrozenBySidebar = focusState.isSidebarFocused &&
+                    categoriesSnapshot.getOrNull(focusSnapshot.rowIndex)?.id != HOME_FOR_YOU_ROW_ID
+                if (categoriesSnapshot.isEmpty() || heroFrozenBySidebar) return@collectLatest
                 if (focusSnapshot.focusedItemKey.isBlank()) return@collectLatest
                 categoriesSnapshot.getOrNull(focusSnapshot.rowIndex)
                     ?.items
@@ -1227,7 +1230,8 @@ fun HomeScreen(
                     if (
                         focusState.currentRowIndex != focusSnapshot.rowIndex ||
                         focusState.currentItemIndex != focusSnapshot.itemIndex ||
-                        focusState.isSidebarFocused
+                        (focusState.isSidebarFocused &&
+                            categoriesSnapshot.getOrNull(focusSnapshot.rowIndex)?.id != HOME_FOR_YOU_ROW_ID)
                     ) {
                         return@collectLatest
                     }
@@ -1251,7 +1255,7 @@ fun HomeScreen(
         snapshotFlow {
             val row = latestDisplayCategories.getOrNull(focusState.currentRowIndex)
             val onBillboard = row?.id == HOME_FOR_YOU_ROW_ID &&
-                !focusState.isSidebarFocused && !focusState.isTipFocused &&
+                !focusState.isTipFocused &&
                 !showContextMenu && programDetailsItem == null
             if (onBillboard) {
                 Triple(focusState.currentItemIndex, focusState.lastNavEventTime, row?.items?.size ?: 0)
@@ -4589,7 +4593,7 @@ private fun TvHomeRowsLayer(
         categories.firstOrNull { it.id == HOME_FOR_YOU_ROW_ID }?.let { billboard ->
             HomeBillboardIndicator(
                 category = billboard,
-                isCurrentRow = !focusState.isSidebarFocused && !focusState.isTipFocused &&
+                isCurrentRow = !focusState.isTipFocused &&
                     categories.getOrNull(focusState.currentRowIndex)?.id == HOME_FOR_YOU_ROW_ID,
                 activeIndex = focusState.currentItemIndex,
                 modifier = Modifier
