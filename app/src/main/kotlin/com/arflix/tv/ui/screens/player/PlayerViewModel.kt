@@ -291,6 +291,7 @@ class PlayerViewModel @Inject constructor(
     private var currentStartPositionMs: Long? = null
     private var currentPreferredAddonId: String? = null
     private var currentPreferredSourceName: String? = null
+    private var currentPickedSource: PickedSourceHandoff.Picked? = null
     private var currentPreferredBingeGroup: String? = null
     private var currentAddonOrderedIds: List<String> = emptyList()
     private var currentInstalledAddons: List<Addon> = emptyList()
@@ -753,7 +754,16 @@ class PlayerViewModel @Inject constructor(
             )
 
             val providedIsMagnet = providedStreamUrl?.startsWith("magnet:", ignoreCase = true) == true
-            val providedStreamCandidate = providedStreamUrl
+            // The source as the details screen listed it, with its format hints and siblings.
+            // Kept for this player's own reloads (retry, busy IPTV account) of the same URL.
+            val pickedSource = (
+                PickedSourceHandoff.take(providedStreamUrl)
+                    ?: currentPickedSource?.takeIf { it.stream.url?.trim() == providedStreamUrl?.trim() }
+                )
+                ?.takeUnless { providedIsMagnet }
+            currentPickedSource = pickedSource
+            val providedStreamCandidate = pickedSource?.stream
+                ?: providedStreamUrl
                 ?.takeUnless { providedIsMagnet }
                 ?.let { url ->
                     StreamSource(
@@ -838,10 +848,18 @@ class PlayerViewModel @Inject constructor(
                     return@launch
                 }
 
+                // With the picked list the player can fail over right away instead of waiting
+                // for its own source search to finish.
+                val providedStreams = when {
+                    resolvedProvidedStream == null -> emptyList()
+                    pickedSource != null -> pickedSourceListFor(pickedSource, resolvedProvidedStream)
+                    else -> emptyList()
+                }
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
                     isLoadingStreams = false,
                     sourceSearchActive = true,
+                    streams = if (providedStreams.isEmpty()) _uiState.value.streams else providedStreams,
                     selectedStream = resolvedProvidedStream,
                     selectedStreamUrl = resolvedProvidedUrl,
                     savedPosition = resumeData.positionMs
