@@ -1,0 +1,86 @@
+package com.arflix.tv.ui.screens.home
+
+import com.arflix.tv.data.model.Category
+import com.arflix.tv.data.model.MediaItem
+
+/*
+ * The TV Home "For you" billboard: a strip on top of the rows whose slides mix a few reasons to
+ * press OK. It is an ordinary Home row to the focus logic, so Left/Right browses the slides, the
+ * hero above shows the focused one and OK opens it; only its drawing differs (dots, no cards).
+ */
+
+internal const val HOME_FOR_YOU_ROW_ID = "home_for_you"
+internal const val HOME_FOR_YOU_MAX_SLIDES = 6
+internal const val HOME_FOR_YOU_MIN_SLIDES = 3
+
+/** Why a slide is shown. */
+internal enum class HomeForYouKind { CONTINUE, WATCHLIST, POPULAR }
+
+/** The strip's row and, aligned with its items, the reason of each slide. */
+internal data class HomeForYou(val category: Category, val kinds: List<HomeForYouKind>)
+
+private fun MediaItem.slideKey(): String = "${mediaType.name}-$id"
+
+private fun MediaItem.hasArtwork(): Boolean = !(backdrop ?: image).isNullOrBlank()
+
+private fun MediaItem.isSpecialRowItem(): Boolean {
+    val value = status.orEmpty()
+    return value.startsWith("iptv:") || value.startsWith("collection:") ||
+        value.startsWith("sports_collection:") ||
+        com.arflix.tv.data.model.SportsAddonCapabilities.isSportsHomeStatus(value)
+}
+
+/**
+ * Up to [HOME_FOR_YOU_MAX_SLIDES] slides, taking in turn from Continue Watching, the watchlist and
+ * today's popular titles (movies and series alternating), so the first slides show one of each. A
+ * title appears once, under the first reason that has it. Returns null when fewer than
+ * [HOME_FOR_YOU_MIN_SLIDES] usable slides exist: a strip of one or two would add a row for nothing.
+ */
+internal fun buildHomeForYou(
+    continueWatching: List<MediaItem>,
+    watchlist: List<MediaItem>,
+    popularMovies: List<MediaItem>,
+    popularSeries: List<MediaItem>,
+    title: String,
+): HomeForYou? {
+    fun usable(items: List<MediaItem>, allowWatched: Boolean): List<MediaItem> = items.filter {
+        it.id > 0 && !it.isPlaceholder && it.hasArtwork() && !it.isSpecialRowItem() && (allowWatched || !it.isWatched)
+    }
+
+    val popular = usable(popularMovies, allowWatched = false).zipAlternating(usable(popularSeries, allowWatched = false))
+    val sources = listOf(
+        HomeForYouKind.CONTINUE to usable(continueWatching, allowWatched = true),
+        HomeForYouKind.WATCHLIST to usable(watchlist, allowWatched = false),
+        HomeForYouKind.POPULAR to popular,
+    )
+    val pointers = IntArray(sources.size)
+    val used = hashSetOf<String>()
+    val slides = mutableListOf<MediaItem>()
+    val kinds = mutableListOf<HomeForYouKind>()
+
+    // Two passes over the reasons: the first slide of each, then the second of each.
+    repeat(2) {
+        sources.forEachIndexed { index, (kind, items) ->
+            if (slides.size >= HOME_FOR_YOU_MAX_SLIDES) return@forEachIndexed
+            while (pointers[index] < items.size) {
+                val candidate = items[pointers[index]++]
+                if (used.add(candidate.slideKey())) {
+                    slides += candidate
+                    kinds += kind
+                    break
+                }
+            }
+        }
+    }
+    if (slides.size < HOME_FOR_YOU_MIN_SLIDES) return null
+    return HomeForYou(Category(id = HOME_FOR_YOU_ROW_ID, title = title, items = slides), kinds)
+}
+
+private fun List<MediaItem>.zipAlternating(other: List<MediaItem>): List<MediaItem> {
+    val out = ArrayList<MediaItem>(size + other.size)
+    for (i in 0 until maxOf(size, other.size)) {
+        getOrNull(i)?.let(out::add)
+        other.getOrNull(i)?.let(out::add)
+    }
+    return out
+}

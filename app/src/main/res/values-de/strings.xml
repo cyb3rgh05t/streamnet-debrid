@@ -122,6 +122,10 @@
     <string name="player_preparing_stream">Stream wird vorbereitet</string>
     <string name="player_preparing_sources">Quellen werden vorbereitet</string>
     <string name="player_searching_sources">Quellensuche – %1$d/%2$d Quellen abgefragt</string>
+    <string name="home_for_you">Für dich</string>
+    <string name="home_for_you_continue">Weiter schauen</string>
+    <string name="home_for_you_watchlist">Aus deiner Merkliste</string>
+    <string name="home_for_you_popular">Heute beliebt</string>
     <string name="player_found_sources">%1$d Quellen gefunden (%2$d/%3$d abgefragt)</string>
     <string name="live">Live</string>
     <string name="now">Jetzt</string>

@@ -99,6 +99,10 @@
     <string name="player_preparing_stream">Preparing stream</string>
     <string name="player_preparing_sources">Preparing sources</string>
     <string name="player_searching_sources">Searching sources – %1$d/%2$d checked</string>
+    <string name="home_for_you">For you</string>
+    <string name="home_for_you_continue">Continue watching</string>
+    <string name="home_for_you_watchlist">From your watchlist</string>
+    <string name="home_for_you_popular">Popular today</string>
     <string name="player_found_sources">Found %1$d sources (%2$d/%3$d checked)</string>
     <string name="live">Live</string>
     <string name="now">Now</string>

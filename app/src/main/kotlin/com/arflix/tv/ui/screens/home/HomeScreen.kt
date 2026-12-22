@@ -71,6 +71,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.tv.material3.ButtonDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import coil.request.CachePolicy
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -532,6 +535,7 @@ internal fun homeFocusedItemLoadKey(categories: List<Category>, rowIndex: Int, i
 
 internal fun preferredHomeStartRowIndex(categories: List<Category>): Int {
     val preferredCategoryIds = listOf(
+        HOME_FOR_YOU_ROW_ID,
         "continue_watching",
         HomeViewModel.FAVORITE_TV_CATEGORY_ID,
     )
@@ -962,8 +966,29 @@ fun HomeScreen(
     val rawDisplayCategories = remember(rawDisplayCategoriesBase, sportsHomeRows) {
         viewModel.withSportsHomeRows(rawDisplayCategoriesBase, sportsHomeRows)
     }
-    val displayCategories = remember(rawDisplayCategories) {
+    val baseDisplayCategories = remember(rawDisplayCategories) {
         deduplicateHomeCategories(rawDisplayCategories).filter(::shouldDisplayHomeCategory)
+    }
+    // "For you" strip above the rows (TV): Continue Watching, watchlist and today's popular titles.
+    val watchlistItems by viewModel.watchlistItems.collectAsStateWithLifecycle()
+    val forYouTitle = stringResource(R.string.home_for_you)
+    val forYou = remember(isMobile, uiState.iptvOnlyMode, baseDisplayCategories, watchlistItems, forYouTitle) {
+        if (isMobile || uiState.iptvOnlyMode) {
+            null
+        } else {
+            fun rowItems(id: String) = baseDisplayCategories.firstOrNull { it.id == id }?.items.orEmpty()
+            buildHomeForYou(
+                continueWatching = rowItems("continue_watching"),
+                watchlist = watchlistItems,
+                popularMovies = rowItems("trending_movies"),
+                popularSeries = rowItems("trending_tv"),
+                title = forYouTitle,
+            )
+        }
+    }
+    val forYouKinds = forYou?.kinds.orEmpty()
+    val displayCategories = remember(baseDisplayCategories, forYou) {
+        if (forYou == null) baseDisplayCategories else listOf(forYou.category) + baseDisplayCategories
     }
 
     // Use rememberSaveable to persist focus position across navigation (back from details page)
@@ -1604,6 +1629,7 @@ fun HomeScreen(
         } // end if (!isMobile) backdrop
 
         Box(modifier = Modifier.fillMaxSize().graphicsLayer { alpha = trailerOverlayAlpha.value }) {
+        CompositionLocalProvider(LocalHomeForYouKinds provides forYouKinds) {
         HomeInputLayer(
             categories = displayCategories,
             cardLogoUrls = cardLogoUrls,
@@ -1684,6 +1710,7 @@ fun HomeScreen(
                 showContextMenu = true
             }
         )
+        } // end For-you kinds provider
         } // end trailer-dim wrapper
 
         if (showCinematicHomeLayer) {
@@ -4301,6 +4328,7 @@ private fun TvHomeRowsLayer(
     val catalogueLayouts = rememberCatalogueRowLayouts()
     val rowLayoutModes = remember(renderedCategories, catalogueLayouts) { renderedCategories.map { category ->
         !isFixedLandscapeHomeCategory(category.id) &&
+            category.id != HOME_FOR_YOU_ROW_ID &&
             catalogueLayouts.forRow("home:${category.id}") == CardLayoutMode.POSTER
     } }
     val showTipUnderFirstRow = tipBanner != null && rowWindowStart == 0
@@ -4309,9 +4337,9 @@ private fun TvHomeRowsLayer(
         renderedCategories.firstOrNull()?.items?.firstOrNull()?.collectionHideTitle == true
     ) 36.dp else 0.dp
     val categoryHeightsPx = remember(renderedCategories, rowLayoutModes, density, showTipUnderFirstRow) {
-        renderedCategories.mapIndexed { idx, _ ->
+        renderedCategories.mapIndexed { idx, category ->
             val usePoster = rowLayoutModes.getOrNull(idx) ?: false
-            val heightDp = (if (usePoster) 245.dp else 202.dp) +
+            val heightDp = homeRowHeight(category.id, usePoster) +
                 if (idx == 0 && showTipUnderFirstRow) HOME_TIP_TV_HEIGHT - tipRowTrim else 0.dp
             with(density) { heightDp.toPx() }
         }
@@ -4410,7 +4438,10 @@ private fun TvHomeRowsLayer(
                 return@LaunchedEffect
             }
             if (focusState.isTipFocused) {
-                val firstRowDp = (if (rowLayoutModes.getOrNull(0) == true) 245.dp else 202.dp) - tipRowTrim
+                val firstRowDp = homeRowHeight(
+                    renderedCategories.firstOrNull()?.id.orEmpty(),
+                    rowLayoutModes.getOrNull(0) == true
+                ) - tipRowTrim
                 val overflowPx = with(density) {
                     (firstRowDp + HOME_TIP_TV_HEIGHT - rowsViewportHeight).toPx()
                 }
@@ -4455,6 +4486,7 @@ private fun TvHomeRowsLayer(
                     contentType = { _, category ->
                         when {
                             category.id.startsWith("collection_row_") -> "home_collection_row"
+                            category.id == HOME_FOR_YOU_ROW_ID -> "home_for_you_strip"
                             category.title.contains("Top 10", ignoreCase = true) -> "home_ranked_row"
                             else -> "home_category_row"
                         }
@@ -4464,7 +4496,7 @@ private fun TvHomeRowsLayer(
                     val rowIsFocused = !focusState.isSidebarFocused && !focusState.isTipFocused &&
                         actualRowIndex == focusState.currentRowIndex
                     val rowUsePosterCards = rowLayoutModes.getOrElse(index) { false }
-                    val rowHeight = if (rowUsePosterCards) 245.dp else 202.dp
+                    val rowHeight = homeRowHeight(category.id, rowUsePosterCards)
                     val onRowLoadMore = remember(category.id) {
                         { onLoadMoreCategory(category.id) }
                     }
@@ -4484,6 +4516,18 @@ private fun TvHomeRowsLayer(
                         .height(rowHeight)
                         .clipToBounds()
                     ) {
+                        if (category.id == HOME_FOR_YOU_ROW_ID) {
+                            HomeForYouStrip(
+                                category = category,
+                                isCurrentRow = rowIsFocused,
+                                activeIndex = if (rowIsFocused) {
+                                    focusState.currentItemIndex
+                                } else {
+                                    focusState.rowItemIndicesByCategoryId[category.id] ?: 0
+                                },
+                                startPadding = contentStartPadding
+                            )
+                        } else {
                         ContentRow(
                             category = category,
                             cardLogoUrls = cardLogoUrls,
@@ -4504,6 +4548,7 @@ private fun TvHomeRowsLayer(
                             onItemClick = onItemClick,
                             onItemFocused = onRowItemFocused
                         )
+                        }
                     }
                     if (index == 0 && showTipUnderFirstRow) {
                         Box(
@@ -4517,6 +4562,117 @@ private fun TvHomeRowsLayer(
                         }
                     }
                     }
+                }
+            }
+        }
+    }
+}
+
+/** The reason of each "For you" slide, aligned with the strip's items; set where the rows are drawn. */
+private val LocalHomeForYouKinds = staticCompositionLocalOf<List<HomeForYouKind>> { emptyList() }
+
+private val HOME_FOR_YOU_STRIP_HEIGHT = 64.dp
+
+private fun homeRowHeight(categoryId: String, usePoster: Boolean) = when {
+    categoryId == HOME_FOR_YOU_ROW_ID -> HOME_FOR_YOU_STRIP_HEIGHT
+    usePoster -> 245.dp
+    else -> 202.dp
+}
+
+/**
+ * The "For you" billboard strip: its title, why the current slide is shown and one dot per slide.
+ * The focus logic treats it as a normal row, so Left/Right changes the slide and the hero above
+ * shows it; this only draws the position.
+ */
+@Composable
+private fun HomeForYouStrip(
+    category: Category,
+    isCurrentRow: Boolean,
+    activeIndex: Int,
+    startPadding: Dp,
+) {
+    val kinds = LocalHomeForYouKinds.current
+    val context = LocalContext.current
+    val accent = resolveAccentColor(ArvioSkin.colors.accent)
+    val slideCount = category.items.size
+    val active = activeIndex.coerceIn(0, (slideCount - 1).coerceAtLeast(0))
+    val reason = when (kinds.getOrNull(active)) {
+        HomeForYouKind.CONTINUE -> stringResource(R.string.home_for_you_continue)
+        HomeForYouKind.WATCHLIST -> stringResource(R.string.home_for_you_watchlist)
+        HomeForYouKind.POPULAR -> stringResource(R.string.home_for_you_popular)
+        null -> ""
+    }
+
+    // Warm the disk cache with the slides' backdrops so browsing does not wait for the network.
+    LaunchedEffect(category.items) {
+        val loader = context.imageLoader
+        category.items.forEach { item ->
+            (item.backdrop ?: item.image).takeIf { it.isNotBlank() }?.let { url ->
+                loader.enqueue(
+                    ImageRequest.Builder(context)
+                        .data(url)
+                        .size(HOME_BACKDROP_MAX_WIDTH_PX, HOME_BACKDROP_MAX_HEIGHT_PX)
+                        .memoryCachePolicy(CachePolicy.DISABLED)
+                        .build()
+                )
+            }
+        }
+    }
+
+    val shape = RoundedCornerShape(14.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(start = startPadding, end = 48.dp, top = 8.dp, bottom = 8.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.White.copy(alpha = if (isCurrentRow) 0.08f else 0.04f), shape)
+                .border(
+                    width = if (isCurrentRow) 2.5.dp else 0.dp,
+                    color = ArvioSkin.colors.focusOutline,
+                    shape = shape
+                )
+                .padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = category.title,
+                style = ArflixTypography.sectionTitle.copy(fontSize = 16.sp),
+                color = TextPrimary
+            )
+            Spacer(modifier = Modifier.width(14.dp))
+            Text(
+                text = reason,
+                style = ArflixTypography.body,
+                color = if (isCurrentRow) accent else TextSecondary,
+                maxLines = 1
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                repeat(slideCount) { index ->
+                    val width by animateDpAsState(
+                        targetValue = if (index == active) 24.dp else 8.dp,
+                        animationSpec = tween(durationMillis = 150),
+                        label = "forYouDot"
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(width)
+                            .height(8.dp)
+                            .background(
+                                color = when {
+                                    index == active && isCurrentRow -> accent
+                                    index == active -> Color.White.copy(alpha = 0.7f)
+                                    else -> Color.White.copy(alpha = 0.3f)
+                                },
+                                shape = RoundedCornerShape(4.dp)
+                            )
+                    )
                 }
             }
         }

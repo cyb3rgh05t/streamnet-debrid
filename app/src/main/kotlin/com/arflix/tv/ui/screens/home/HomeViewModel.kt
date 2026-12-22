@@ -616,6 +616,9 @@ class HomeViewModel @Inject constructor(
     }
     private var selectedSportsCategoryId: String? = null
 
+    /** The library's watchlist, for the "For you" strip on Home. */
+    val watchlistItems: StateFlow<List<MediaItem>> get() = watchlistRepository.watchlistItems
+
     companion object {
         const val RECENTLY_WATCHED_MOVIES_CATEGORY_ID = "recently_watched_movies"
         const val RECENTLY_WATCHED_SERIES_CATEGORY_ID = "recently_watched_series"
