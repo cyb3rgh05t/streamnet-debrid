@@ -4595,6 +4595,7 @@ private fun TvHomeRowsLayer(
                 category = billboard,
                 isCurrentRow = !focusState.isTipFocused &&
                     categories.getOrNull(focusState.currentRowIndex)?.id == HOME_FOR_YOU_ROW_ID,
+                isFocused = !focusState.isSidebarFocused,
                 activeIndex = focusState.currentItemIndex,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
@@ -4622,6 +4623,7 @@ private fun homeRowHeight(categoryId: String, usePoster: Boolean) = when {
 private fun HomeBillboardIndicator(
     category: Category,
     isCurrentRow: Boolean,
+    isFocused: Boolean,
     activeIndex: Int,
     modifier: Modifier = Modifier,
 ) {
@@ -4654,7 +4656,8 @@ private fun HomeBillboardIndicator(
     }
 
     val shape = RoundedCornerShape(22.dp)
-    // Visible only while the billboard has the focus; the hero shows the slide it is on.
+    // Shown while the billboard is the active row: complete with the focus on it, only the dots while
+    // the sidebar has the focus. The hero shows the slide it is on.
     val alpha by animateFloatAsState(
         targetValue = if (isCurrentRow) 1f else 0f,
         animationSpec = tween(durationMillis = 180),
@@ -4664,24 +4667,33 @@ private fun HomeBillboardIndicator(
     Row(
         modifier = modifier
             .graphicsLayer { this.alpha = alpha }
-            .background(Color.Black.copy(alpha = 0.55f), shape)
-            .border(width = 2.dp, color = accent, shape = shape)
+            .then(
+                if (isFocused) {
+                    Modifier
+                        .background(Color.Black.copy(alpha = 0.55f), shape)
+                        .border(width = 2.dp, color = accent, shape = shape)
+                } else {
+                    Modifier
+                }
+            )
             .padding(horizontal = 18.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = "\u2039",
-            style = ArflixTypography.sectionTitle.copy(fontSize = 22.sp),
-            color = TextPrimary
-        )
-        Spacer(modifier = Modifier.width(12.dp))
-        Text(
-            text = reason,
-            style = ArflixTypography.body,
-            color = TextPrimary,
-            maxLines = 1
-        )
-        Spacer(modifier = Modifier.width(14.dp))
+        if (isFocused) {
+            Text(
+                text = "\u2039",
+                style = ArflixTypography.sectionTitle.copy(fontSize = 22.sp),
+                color = TextPrimary
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = reason,
+                style = ArflixTypography.body,
+                color = TextPrimary,
+                maxLines = 1
+            )
+            Spacer(modifier = Modifier.width(14.dp))
+        }
         Row(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -4703,12 +4715,14 @@ private fun HomeBillboardIndicator(
                 )
             }
         }
-        Spacer(modifier = Modifier.width(12.dp))
-        Text(
-            text = "\u203A",
-            style = ArflixTypography.sectionTitle.copy(fontSize = 22.sp),
-            color = TextPrimary
-        )
+        if (isFocused) {
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = "\u203A",
+                style = ArflixTypography.sectionTitle.copy(fontSize = 22.sp),
+                color = TextPrimary
+            )
+        }
     }
 }
 
