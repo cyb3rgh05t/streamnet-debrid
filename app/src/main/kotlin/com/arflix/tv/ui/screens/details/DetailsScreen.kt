@@ -2615,18 +2615,20 @@ private fun DetailsTvRows(
     val contentStartPadding = 12.dp
     val contentOuterStartPadding = 24.dp
 
+    // The left margin is content padding, not a modifier before the clip: rails that scroll sideways
+    // then show the edge of the previous card in the margin, as on Home.
     LazyColumn(
         state = contentScrollState,
         modifier = modifier
             .fillMaxWidth()
             .height(contentRowHeight)
-            .padding(start = 24.dp, bottom = contentRowBottomPadding)
+            .padding(bottom = contentRowBottomPadding)
             .graphicsLayer { translationY = detailsStackOffsetPx.value }
             .arvioManualBringIntoViewBoundary()
             .arvioDpadFocusGroup(enableFocusRestorer = false)
             .clipToBounds(),
         verticalArrangement = Arrangement.spacedBy(4.dp),
-        contentPadding = PaddingValues(top = 6.dp)
+        contentPadding = PaddingValues(start = 24.dp, top = 6.dp)
     ) {
         item(key = "details_hero") { heroContent() }
         if (item.mediaType == MediaType.TV && episodes.isNotEmpty()) {
