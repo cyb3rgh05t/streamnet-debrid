@@ -229,6 +229,7 @@ import com.arflix.tv.ui.components.AppTopBar
 import com.arflix.tv.ui.components.AppNotificationSurface
 import com.arflix.tv.ui.components.AppTopBarContentTopInset
 import com.arflix.tv.ui.components.CatalogueRowLayoutToggleButton
+import com.arflix.tv.ui.screens.home.HomeForYouSource
 import com.arflix.tv.ui.screens.home.isFixedLandscapeHomeCategory
 import com.arflix.tv.util.LocalDeviceType
 import com.arflix.tv.util.PinUtil
@@ -320,7 +321,7 @@ internal fun tvGeneralRowsForSection(section: String): List<Int> {
         "subtitles" -> listOf(4, 5, 6, 7, 43, 8, 38, 39, 9)
         "ai_subtitles" -> listOf(28, 29, 30, 31, 32, 33)
         "playback" -> listOf(10, 11, 12, 13, 14, 37, 34, 16, 15, 40, 27)
-        "appearance" -> listOf(18, 53, 54, 17, 42, 21, 55, 22, 23, 46, 52, 57, 24, 41, 36)
+        "appearance" -> listOf(18, 53, 54, 17, 42, 21, 55, 22, 23, 46, 52, 57, 58, 24, 41, 36)
         "profiles" -> listOf(44, 45, 19)
         "network" -> listOf(25, 26, 35)
         else -> emptyList()
@@ -1183,6 +1184,7 @@ fun SettingsScreen(
                                                 46 -> viewModel.setShowCertification(!uiState.showCertification)
                                                 52 -> viewModel.setAutoScrollHomeOverview(!uiState.autoScrollHomeOverview)
                                                 57 -> viewModel.setHomeBillboard(!uiState.homeBillboard)
+                                                58 -> viewModel.cycleHomeBillboardSource()
                                                 41 -> viewModel.setShowEpisodeRatings(!uiState.showEpisodeRatings)
                                                  36 -> viewModel.setSmoothScrolling(!uiState.smoothScrolling)
                                                 24 -> viewModel.setSpoilerBlurEnabled(!uiState.spoilerBlurEnabled)
@@ -6200,6 +6202,8 @@ private fun TvGeneralSettingsSection(
         onSmoothScrollingToggle = { viewModel.setSmoothScrolling(it) },
         homeBillboard = uiState.homeBillboard,
         onHomeBillboardToggle = { viewModel.setHomeBillboard(it) },
+        homeBillboardSource = uiState.homeBillboardSource,
+        onHomeBillboardSourceClick = { viewModel.cycleHomeBillboardSource() },
         tvUiScalePercent = uiState.tvUiScalePercent,
         onTvUiScaleClick = { viewModel.toggleTvUiScale() },
         tvNavigationSoundEnabled = uiState.tvNavigationSoundEnabled,
@@ -6875,6 +6879,7 @@ private fun TvGeneralSettingsRows(
     showEpisodeRatings: Boolean = true,
     smoothScrolling: Boolean = true,
     homeBillboard: Boolean = false,
+    homeBillboardSource: String = "mix",
     tvUiScalePercent: Int = 100,
     tvNavigationSoundEnabled: Boolean = true,
     spoilerBlurEnabled: Boolean = false,
@@ -6906,6 +6911,7 @@ private fun TvGeneralSettingsRows(
     onShowEpisodeRatingsToggle: (Boolean) -> Unit = {},
     onSmoothScrollingToggle: (Boolean) -> Unit = {},
     onHomeBillboardToggle: (Boolean) -> Unit = {},
+    onHomeBillboardSourceClick: () -> Unit = {},
     onTvUiScaleClick: () -> Unit = {},
     onTvNavigationSoundToggle: (Boolean) -> Unit = {},
     onSpoilerBlurToggle: (Boolean) -> Unit = {},
@@ -7076,6 +7082,22 @@ private fun TvGeneralSettingsRows(
                 52 -> SettingsRow(Icons.Default.Subject, stringResource(R.string.home_overview_mode), stringResource(R.string.home_overview_mode_desc), stringResource(if (autoScrollHomeOverview) R.string.home_overview_auto else R.string.home_overview_ellipsis), focusedIndex == localIndex, onHomeOverviewModeClick, Modifier.settingsFocusSlot(localIndex))
                 41 -> SettingsToggleRow(Icons.Default.Star, stringResource(R.string.show_episode_ratings), stringResource(R.string.show_episode_ratings_desc), showEpisodeRatings, focusedIndex == localIndex, onShowEpisodeRatingsToggle, Modifier.settingsFocusSlot(localIndex))
                 57 -> SettingsToggleRow(Icons.Default.Widgets, stringResource(R.string.home_billboard_setting), stringResource(R.string.home_billboard_setting_desc), homeBillboard, focusedIndex == localIndex, onHomeBillboardToggle, Modifier.settingsFocusSlot(localIndex))
+                58 -> SettingsRow(
+                    Icons.Default.Widgets,
+                    stringResource(R.string.home_billboard_source),
+                    stringResource(R.string.home_billboard_source_desc),
+                    stringResource(
+                        when (HomeForYouSource.fromKey(homeBillboardSource)) {
+                            HomeForYouSource.MIX -> R.string.home_billboard_source_mix
+                            HomeForYouSource.CONTINUE -> R.string.home_billboard_source_continue
+                            HomeForYouSource.WATCHLIST -> R.string.home_billboard_source_watchlist
+                            HomeForYouSource.POPULAR -> R.string.home_billboard_source_popular
+                        }
+                    ),
+                    focusedIndex == localIndex,
+                    onHomeBillboardSourceClick,
+                    Modifier.settingsFocusSlot(localIndex)
+                )
                 36 -> SettingsToggleRow(Icons.Default.Widgets, stringResource(R.string.smooth_scrolling), stringResource(R.string.smooth_scrolling_desc), smoothScrolling, focusedIndex == localIndex, onSmoothScrollingToggle, Modifier.settingsFocusSlot(localIndex))
                 24 -> SettingsToggleRow(Icons.Default.VisibilityOff, stringResource(R.string.spoiler_blur), stringResource(R.string.spoiler_blur_desc), spoilerBlurEnabled, focusedIndex == localIndex, onSpoilerBlurToggle, Modifier.settingsFocusSlot(localIndex))
                 42 -> SettingsRow(Icons.Default.Palette, stringResource(R.string.accent_color), stringResource(R.string.accent_color_desc), accentColor, focusedIndex == localIndex, onAccentColorClick, Modifier.settingsFocusSlot(localIndex))

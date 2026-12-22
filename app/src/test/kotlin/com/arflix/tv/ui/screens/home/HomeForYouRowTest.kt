@@ -15,7 +15,42 @@ class HomeForYouRowTest {
         wl: List<MediaItem> = emptyList(),
         movies: List<MediaItem> = emptyList(),
         series: List<MediaItem> = emptyList(),
-    ) = buildHomeForYou(cw, wl, movies, series, "For you")
+        source: HomeForYouSource = HomeForYouSource.MIX,
+    ) = buildHomeForYou(cw, wl, movies, series, "For you", source)
+
+    @Test
+    fun aSingleSourceUsesOnlyThatReasonAndFillsUpToTheCap() {
+        val result = build(
+            cw = (1..8).map { item(it) },
+            wl = (10..15).map { item(it) },
+            movies = (20..25).map { item(it) },
+            source = HomeForYouSource.WATCHLIST,
+        )!!
+
+        assertThat(result.category.items.map { it.id }).containsExactly(10, 11, 12, 13, 14, 15).inOrder()
+        assertThat(result.kinds.toSet()).containsExactly(HomeForYouKind.WATCHLIST)
+    }
+
+    @Test
+    fun aSingleSourceWithTooFewTitlesFallsBackToTheMix() {
+        val result = build(
+            cw = listOf(item(1)),
+            wl = listOf(item(2), item(3)),
+            movies = listOf(item(4)),
+            source = HomeForYouSource.CONTINUE,
+        )!!
+
+        assertThat(result.kinds.toSet()).containsExactly(
+            HomeForYouKind.CONTINUE, HomeForYouKind.WATCHLIST, HomeForYouKind.POPULAR,
+        )
+    }
+
+    @Test
+    fun anUnknownSourceKeyMeansMix() {
+        assertThat(HomeForYouSource.fromKey("popular")).isEqualTo(HomeForYouSource.POPULAR)
+        assertThat(HomeForYouSource.fromKey("nonsense")).isEqualTo(HomeForYouSource.MIX)
+        assertThat(HomeForYouSource.fromKey(null)).isEqualTo(HomeForYouSource.MIX)
+    }
 
     @Test
     fun takesOneOfEachReasonFirstThenTheSecondOfEach() {

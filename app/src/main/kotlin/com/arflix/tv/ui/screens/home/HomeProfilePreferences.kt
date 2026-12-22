@@ -19,6 +19,7 @@ internal data class HomeProfilePreferences(
     val clockFormat: String,
     val smoothScrolling: Boolean,
     val homeBillboard: Boolean,
+    val homeBillboardSource: String,
     val contentLanguage: String
 )
 
@@ -42,6 +43,8 @@ internal fun readHomeProfilePreferences(
         clockFormat = preferences[stringPreferencesKey("${prefix}clock_format")] ?: "24h",
         smoothScrolling = preferences[booleanPreferencesKey("${prefix}smooth_scrolling")] ?: true,
         homeBillboard = preferences[booleanPreferencesKey("${prefix}home_billboard")] ?: false,
+        homeBillboardSource = preferences[stringPreferencesKey("${prefix}home_billboard_source")]
+            ?: HomeForYouSource.MIX.key,
         contentLanguage = contentLang
     )
 }

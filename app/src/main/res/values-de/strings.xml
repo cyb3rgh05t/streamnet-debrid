@@ -125,6 +125,12 @@
     <string name="home_for_you">Für dich</string>
     <string name="home_billboard_setting">Home-Billboard</string>
     <string name="home_billboard_setting_desc">TV: großes „Für dich“-Banner oben auf Home – mit Links und Rechts blättern (Weiter schauen, Merkliste, Beliebt)</string>
+    <string name="home_billboard_source">Billboard-Inhalte</string>
+    <string name="home_billboard_source_desc">Woher die Billboard-Slides kommen; bei zu wenigen Titeln wird gemischt</string>
+    <string name="home_billboard_source_mix">Gemischt</string>
+    <string name="home_billboard_source_continue">Nur Weiter schauen</string>
+    <string name="home_billboard_source_watchlist">Nur Merkliste</string>
+    <string name="home_billboard_source_popular">Nur Beliebt</string>
     <string name="home_for_you_continue">Weiter schauen</string>
     <string name="home_for_you_watchlist">Aus deiner Merkliste</string>
     <string name="home_for_you_popular">Heute beliebt</string>

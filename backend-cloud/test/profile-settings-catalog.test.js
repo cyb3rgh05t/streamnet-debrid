@@ -27,6 +27,8 @@ test("remote setting changes accept only values the app knows", () => {
   assert.equal(billboard.profileSettingsById.main.homeBillboard, true);
   assert.equal(billboard.fieldUpdatedAt["p:main:homeBillboard"], 1234);
   assert.throws(() => setField("homeBillboard", "on"), /true or false/);
+  assert.equal(setField("homeBillboardSource", "watchlist").profileSettingsById.main.homeBillboardSource, "watchlist");
+  assert.throws(() => setField("homeBillboardSource", "everything"), /unsupported value/);
   // OLED and the AI subtitle options belong to the profile, so another profile keeps its own value.
   const oled = setField("oledBlackBackground", true);
   assert.equal(oled.profileSettingsById.main.oledBlackBackground, true);

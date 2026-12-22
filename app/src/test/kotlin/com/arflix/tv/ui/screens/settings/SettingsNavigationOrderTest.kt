@@ -37,6 +37,7 @@ class SettingsNavigationOrderTest {
     fun `home billboard switch sits once in appearance`() {
         val rows = tvGeneralRowsForSection("appearance")
         assertThat(rows.count { it == 57 }).isEqualTo(1)
+        assertThat(rows.indexOf(58)).isEqualTo(rows.indexOf(57) + 1)
         assertThat(rows.distinct()).isEqualTo(rows)
     }
 

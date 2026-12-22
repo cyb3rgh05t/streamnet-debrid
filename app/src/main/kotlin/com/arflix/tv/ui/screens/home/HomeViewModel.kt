@@ -449,7 +449,8 @@ data class HomeUiState(
     val categoryHasMoreMap: Map<String, Boolean> = emptyMap(),
     val loadingCategoryIds: Set<String> = emptySet(),
     val smoothScrolling: Boolean = true,
-    val homeBillboard: Boolean = false
+    val homeBillboard: Boolean = false,
+    val homeBillboardSource: String = "mix"
 )
 
 internal fun projectHomeForIptvOnlyMode(
@@ -2771,7 +2772,8 @@ class HomeViewModel @Inject constructor(
                         autoScrollHomeOverview = preferences.autoScrollHomeOverview,
                         clockFormat = preferences.clockFormat,
                         smoothScrolling = preferences.smoothScrolling,
-                        homeBillboard = preferences.homeBillboard
+                        homeBillboard = preferences.homeBillboard,
+                        homeBillboardSource = preferences.homeBillboardSource
                     )
 
                     if (langChanged || logoLanguageChanged) {

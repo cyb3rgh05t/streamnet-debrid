@@ -907,6 +907,7 @@ class CloudSyncRepository @Inject constructor(
         val smoothScrolling: Boolean? = null,
         // Null until a device stores one: a missing value must not reset the local choice.
         val homeBillboard: Boolean? = null,
+        val homeBillboardSource: String? = null,
         val spoilerBlurEnabled: Boolean = false,
         val volumeBoostDb: Int = 0,
         val includeSpecials: Boolean = false,
@@ -963,6 +964,8 @@ class CloudSyncRepository @Inject constructor(
         profileManager.profileBooleanKeyFor(profileId, "smooth_scrolling")
     private fun homeBillboardKeyFor(profileId: String) =
         profileManager.profileBooleanKeyFor(profileId, "home_billboard")
+    private fun homeBillboardSourceKeyFor(profileId: String) =
+        profileManager.profileStringKeyFor(profileId, "home_billboard_source")
     private fun spoilerBlurKeyFor(profileId: String) =
         profileManager.profileBooleanKeyFor(profileId, "spoiler_blur")
     private fun volumeBoostDbKeyFor(profileId: String) =
@@ -1343,6 +1346,7 @@ class CloudSyncRepository @Inject constructor(
                         showLoadingStats = prefs[showLoadingStatsKeyFor(profile.id)] ?: true,
                         smoothScrolling = prefs[smoothScrollingKeyFor(profile.id)] ?: true,
                         homeBillboard = prefs[homeBillboardKeyFor(profile.id)],
+                        homeBillboardSource = prefs[homeBillboardSourceKeyFor(profile.id)],
                         spoilerBlurEnabled = prefs[spoilerBlurKeyFor(profile.id)] ?: false,
                         volumeBoostDb = prefs[volumeBoostDbKeyFor(profile.id)]?.toIntOrNull()?.coerceIn(0, 15) ?: 0,
                         dnsProvider = prefs[dnsProviderKeyFor(profile.id)] ?: globalDnsProvider,
@@ -2362,6 +2366,9 @@ class CloudSyncRepository @Inject constructor(
                         state.showLoadingStats?.let { prefs[showLoadingStatsKeyFor(profileId)] = it }
                         state.smoothScrolling?.let { prefs[smoothScrollingKeyFor(profileId)] = it }
                         state.homeBillboard?.let { prefs[homeBillboardKeyFor(profileId)] = it }
+                        state.homeBillboardSource?.takeIf { it.isNotBlank() }?.let {
+                            prefs[homeBillboardSourceKeyFor(profileId)] = it
+                        }
                         prefs[spoilerBlurKeyFor(profileId)] = state.spoilerBlurEnabled
                         prefs[volumeBoostDbKeyFor(profileId)] = state.volumeBoostDb.coerceIn(0, 15).toString()
                         prefs[dnsProviderKeyFor(profileId)] = state.dnsProvider.ifBlank { "system" }

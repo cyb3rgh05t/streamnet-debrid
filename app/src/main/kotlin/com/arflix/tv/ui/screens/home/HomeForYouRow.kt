@@ -18,6 +18,18 @@ internal const val HOME_FOR_YOU_AUTOSCROLL_MS = 8_000L
 /** Why a slide is shown. */
 internal enum class HomeForYouKind { CONTINUE, WATCHLIST, POPULAR }
 
+/** Which reasons the billboard draws its slides from, chosen in Settings. */
+internal enum class HomeForYouSource(val key: String, val only: HomeForYouKind?) {
+    MIX("mix", null),
+    CONTINUE("continue", HomeForYouKind.CONTINUE),
+    WATCHLIST("watchlist", HomeForYouKind.WATCHLIST),
+    POPULAR("popular", HomeForYouKind.POPULAR);
+
+    companion object {
+        fun fromKey(key: String?): HomeForYouSource = entries.firstOrNull { it.key == key } ?: MIX
+    }
+}
+
 /** The strip's row and, aligned with its items, the reason of each slide. */
 internal data class HomeForYou(val category: Category, val kinds: List<HomeForYouKind>)
 
@@ -44,38 +56,49 @@ internal fun buildHomeForYou(
     popularMovies: List<MediaItem>,
     popularSeries: List<MediaItem>,
     title: String,
+    source: HomeForYouSource = HomeForYouSource.MIX,
 ): HomeForYou? {
     fun usable(items: List<MediaItem>, allowWatched: Boolean): List<MediaItem> = items.filter {
         it.id > 0 && !it.isPlaceholder && it.hasArtwork() && !it.isSpecialRowItem() && (allowWatched || !it.isWatched)
     }
 
     val popular = usable(popularMovies, allowWatched = false).zipAlternating(usable(popularSeries, allowWatched = false))
-    val sources = listOf(
+    val allSources = listOf(
         HomeForYouKind.CONTINUE to usable(continueWatching, allowWatched = true),
         HomeForYouKind.WATCHLIST to usable(watchlist, allowWatched = false),
         HomeForYouKind.POPULAR to popular,
     )
-    val pointers = IntArray(sources.size)
-    val used = hashSetOf<String>()
-    val slides = mutableListOf<MediaItem>()
-    val kinds = mutableListOf<HomeForYouKind>()
 
-    // Two passes over the reasons: the first slide of each, then the second of each.
-    repeat(2) {
-        sources.forEachIndexed { index, (kind, items) ->
-            if (slides.size >= HOME_FOR_YOU_MAX_SLIDES) return@forEachIndexed
-            while (pointers[index] < items.size) {
-                val candidate = items[pointers[index]++]
-                if (used.add(candidate.slideKey())) {
-                    slides += candidate
-                    kinds += kind
-                    break
+    fun build(sources: List<Pair<HomeForYouKind, List<MediaItem>>>, passes: Int): HomeForYou? {
+        val pointers = IntArray(sources.size)
+        val used = hashSetOf<String>()
+        val slides = mutableListOf<MediaItem>()
+        val kinds = mutableListOf<HomeForYouKind>()
+
+        // In turn over the reasons: the first slide of each, then the second of each.
+        repeat(passes) {
+            sources.forEachIndexed { index, (kind, items) ->
+                if (slides.size >= HOME_FOR_YOU_MAX_SLIDES) return@forEachIndexed
+                while (pointers[index] < items.size) {
+                    val candidate = items[pointers[index]++]
+                    if (used.add(candidate.slideKey())) {
+                        slides += candidate
+                        kinds += kind
+                        break
+                    }
                 }
             }
         }
+        if (slides.size < HOME_FOR_YOU_MIN_SLIDES) return null
+        return HomeForYou(Category(id = HOME_FOR_YOU_ROW_ID, title = title, items = slides), kinds)
     }
-    if (slides.size < HOME_FOR_YOU_MIN_SLIDES) return null
-    return HomeForYou(Category(id = HOME_FOR_YOU_ROW_ID, title = title, items = slides), kinds)
+
+    val only = source.only
+    if (only != null) {
+        // A single reason with too few titles falls back to the mix instead of removing the billboard.
+        build(allSources.filter { it.first == only }, HOME_FOR_YOU_MAX_SLIDES)?.let { return it }
+    }
+    return build(allSources, passes = 2)
 }
 
 private fun List<MediaItem>.zipAlternating(other: List<MediaItem>): List<MediaItem> {

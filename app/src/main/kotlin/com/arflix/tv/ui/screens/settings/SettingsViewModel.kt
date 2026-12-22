@@ -17,6 +17,7 @@ import androidx.lifecycle.viewModelScope
 import com.arflix.tv.BuildConfig
 import com.arflix.tv.R
 import com.arflix.tv.server.AiKeyConfigServer
+import com.arflix.tv.ui.screens.home.HomeForYouSource
 import com.arflix.tv.ui.screens.player.SubtitleAiModel
 import com.arflix.tv.ui.screens.player.SubtitleFontOption
 import com.arflix.tv.util.AppLogger
@@ -295,6 +296,7 @@ data class SettingsUiState(
     val aiKeyServerState: AiKeyServerState = AiKeyServerState(),
     val smoothScrolling: Boolean = true,
     val homeBillboard: Boolean = false,
+    val homeBillboardSource: String = "mix",
     val tvUiScalePercent: Int = 100,
     val tvNavigationSoundEnabled: Boolean = true
 )
@@ -399,6 +401,7 @@ class SettingsViewModel @Inject constructor(
     private fun accentColorKey() = profileManager.profileStringKey("accent_color")
     private fun smoothScrollingKey() = profileManager.profileBooleanKey("smooth_scrolling")
     private fun homeBillboardKey() = profileManager.profileBooleanKey("home_billboard")
+    private fun homeBillboardSourceKey() = profileManager.profileStringKey("home_billboard_source")
     private fun spoilerBlurKey() = profileManager.profileBooleanKey("spoiler_blur")
     // Stored as a string because ProfileManager has no int helper and we only persist
     // a handful of discrete dB values. Parsed back to Int on read.
@@ -739,6 +742,7 @@ class SettingsViewModel @Inject constructor(
             val showLoadingStats = prefs[showLoadingStatsKey()] ?: true
             val smoothScrolling = prefs[smoothScrollingKey()] ?: true
             val homeBillboard = prefs[homeBillboardKey()] ?: false
+            val homeBillboardSource = HomeForYouSource.fromKey(prefs[homeBillboardSourceKey()]).key
             val iptvVodSearchEnabled = iptvRepository.isVodSearchEnabled()
 
             val subtitleSize = prefs[subtitleSizeKey()] ?: "Medium"
@@ -907,6 +911,7 @@ class SettingsViewModel @Inject constructor(
                 subtitleRemoveHearingImpaired = subtitleRemoveHearingImpaired,
                 smoothScrolling = smoothScrolling,
                 homeBillboard = homeBillboard,
+                homeBillboardSource = homeBillboardSource,
             )
 
             refreshIntegrationUsernames(loadProfileId, isTrakt, isMdbList, isSimkl)
@@ -1853,6 +1858,16 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             context.settingsDataStore.edit { it[homeBillboardKey()] = enabled }
             _uiState.value = _uiState.value.copy(homeBillboard = enabled)
+            syncLocalStateToCloud(silent = true)
+        }
+    }
+
+    fun cycleHomeBillboardSource() {
+        val sources = HomeForYouSource.entries
+        val next = sources[(sources.indexOfFirst { it.key == _uiState.value.homeBillboardSource } + 1) % sources.size].key
+        viewModelScope.launch {
+            context.settingsDataStore.edit { it[homeBillboardSourceKey()] = next }
+            _uiState.value = _uiState.value.copy(homeBillboardSource = next)
             syncLocalStateToCloud(silent = true)
         }
     }

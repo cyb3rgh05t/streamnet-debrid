@@ -973,9 +973,10 @@ fun HomeScreen(
     // Continue Watching, watchlist and today's popular titles. Its row is invisible; the hero shows the
     // slide it is on.
     val billboardEnabled = uiState.homeBillboard
+    val billboardSource = HomeForYouSource.fromKey(uiState.homeBillboardSource)
     val watchlistItems by viewModel.watchlistItems.collectAsStateWithLifecycle()
     val forYouTitle = stringResource(R.string.home_for_you)
-    val forYou = remember(isMobile, billboardEnabled, uiState.iptvOnlyMode, baseDisplayCategories, watchlistItems, forYouTitle) {
+    val forYou = remember(isMobile, billboardEnabled, billboardSource, uiState.iptvOnlyMode, baseDisplayCategories, watchlistItems, forYouTitle) {
         if (isMobile || !billboardEnabled || uiState.iptvOnlyMode) {
             null
         } else {
@@ -986,6 +987,7 @@ fun HomeScreen(
                 popularMovies = rowItems("trending_movies"),
                 popularSeries = rowItems("trending_tv"),
                 title = forYouTitle,
+                source = billboardSource,
             )
         }
     }

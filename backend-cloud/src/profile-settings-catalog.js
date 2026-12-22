@@ -120,6 +120,11 @@ export const profileSettingGroups = [
       { field: "clockFormat", type: "select", default: "24h", label: "Uhrzeit", options: [choice("24h", "24 Stunden"), choice("12h", "12 Stunden")] },
       { field: "smoothScrolling", type: "boolean", default: true, label: "Flüssigeres Scrollen", hint: "Weiche Übergänge beim Wechsel zwischen Reihen und Postern." },
       { field: "homeBillboard", type: "boolean", default: false, label: "Home-Billboard", hint: "Großes „Für dich“-Banner oben auf Home (Weiter schauen, Merkliste, Beliebt), mit Links und Rechts blätterbar. Nur am TV." },
+      {
+        field: "homeBillboardSource", type: "select", default: "mix", label: "Billboard-Inhalte",
+        hint: "Woher die Billboard-Slides kommen. Hat die gewählte Quelle zu wenige Titel, wird gemischt.",
+        options: [choice("mix", "Gemischt"), choice("continue", "Nur Weiter schauen"), choice("watchlist", "Nur Merkliste"), choice("popular", "Nur Beliebt")],
+      },
       { field: "autoScrollHomeOverview", type: "boolean", default: false, label: "Beschreibung scrollt automatisch", hint: "Aus: Die Beschreibung wird mit … gekürzt." },
       { field: "showBudget", type: "boolean", default: true, label: "Budget anzeigen" },
       { field: "showCertification", type: "boolean", default: true, label: "Altersfreigabe anzeigen" },
