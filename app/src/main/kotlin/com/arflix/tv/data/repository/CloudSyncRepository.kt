@@ -20,6 +20,7 @@ import com.arflix.tv.ui.components.normalizeCardLayoutMode
 import com.arflix.tv.ui.components.profileCatalogueRowLayoutModeKey
 import com.arflix.tv.util.LAST_APP_LANGUAGE_KEY
 import com.arflix.tv.util.AppLogger
+import com.arflix.tv.util.BackgroundThreadPriority
 import com.arflix.tv.util.ACCENT_COLOR_KEY
 import com.arflix.tv.util.OLED_BLACK_BACKGROUND_KEY
 import com.arflix.tv.util.ProfileSettingName
@@ -42,6 +43,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.max
@@ -1648,16 +1650,16 @@ class CloudSyncRepository @Inject constructor(
     //  PUSH LOCAL STATE TO CLOUD
     // ══════════════════════════════════════════════════════════
 
-    suspend fun pushToCloud(force: Boolean = false): Result<Unit> {
+    suspend fun pushToCloud(force: Boolean = false): Result<Unit> = withContext(Dispatchers.IO + BackgroundThreadPriority) {
         if (System.currentTimeMillis() < automaticPushBlockedUntil) {
             AppLogger.breadcrumb(
                 tag = "CloudSync",
                 message = "push_skipped_forced_restore_guard",
                 severity = "info",
             )
-            return Result.success(Unit)
+            return@withContext Result.success(Unit)
         }
-        return cloudSyncMutex.withLock {
+        cloudSyncMutex.withLock {
             pushToCloudLocked(force = force, allowRemoteRestoreBeforePush = !force)
         }
     }
@@ -1667,15 +1669,17 @@ class CloudSyncRepository @Inject constructor(
      * upload a snapshot that is identical to the last successful upload: change events also fire without a real change,
      * and every such upload moved ~300 KB only for the server to answer "unchanged".
      */
-    suspend fun pushChangesToCloud(): Result<Unit> {
-        if (System.currentTimeMillis() < automaticPushBlockedUntil) return Result.success(Unit)
-        return cloudSyncMutex.withLock {
+    suspend fun pushChangesToCloud(): Result<Unit> = withContext(Dispatchers.IO + BackgroundThreadPriority) {
+        if (System.currentTimeMillis() < automaticPushBlockedUntil) return@withContext Result.success(Unit)
+        cloudSyncMutex.withLock {
             pushToCloudLocked(force = true, allowRemoteRestoreBeforePush = false, skipIfIdentical = true)
         }
     }
 
-    suspend fun pushLocalSnapshotToCloud(): Result<Unit> = cloudSyncMutex.withLock {
-        pushToCloudLocked(force = true, allowRemoteRestoreBeforePush = false)
+    suspend fun pushLocalSnapshotToCloud(): Result<Unit> = withContext(Dispatchers.IO + BackgroundThreadPriority) {
+        cloudSyncMutex.withLock {
+            pushToCloudLocked(force = true, allowRemoteRestoreBeforePush = false)
+        }
     }
 
     private suspend fun pushToCloudLocked(
@@ -1983,6 +1987,15 @@ class CloudSyncRepository @Inject constructor(
     suspend fun pullFromCloud(
         pushPendingLocalFirst: Boolean = true,
         forceApplyRemote: Boolean = false,
+    ): RestoreResult = withContext(Dispatchers.IO + BackgroundThreadPriority) {
+        pullFromCloudOffMain(pushPendingLocalFirst, forceApplyRemote)
+    }
+
+    // The snapshot is often over 1 MB: downloading, parsing and applying it must not run on the
+    // caller's thread (several callers are on Main) nor at normal priority next to the player.
+    private suspend fun pullFromCloudOffMain(
+        pushPendingLocalFirst: Boolean,
+        forceApplyRemote: Boolean,
     ): RestoreResult {
         if (forceApplyRemote) {
             automaticPushBlockedUntil = System.currentTimeMillis() + FORCED_RESTORE_PUSH_GUARD_MS
