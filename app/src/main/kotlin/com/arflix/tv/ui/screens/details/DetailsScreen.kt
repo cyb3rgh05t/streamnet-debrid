@@ -94,6 +94,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -3129,12 +3130,17 @@ private fun DetailsEpisodeRail(
 
     val currentOnEpisodeClick = rememberUpdatedState(onEpisodeClick)
 
-    Box(modifier = Modifier.fillMaxWidth()) {
+    // The row reaches into the screen's left margin (its bounds start at the edge, as on Home) and the
+    // start padding grows by the same amount, so the cards stay put while the previous card shows at the edge.
+    val bleed = contentOuterStartPadding
+    val railStartPadding = contentStartPadding + bleed
+
+    Box(modifier = Modifier.bleedStart(bleed).fillMaxWidth()) {
         LazyRow(
             state = episodeRowState,
             modifier = Modifier.arvioDpadFocusGroup(enableFocusRestorer = false),
             contentPadding = PaddingValues(
-                start = contentStartPadding,
+                start = railStartPadding,
                 end = lockedDetailsRailEndPadding(
                     itemWidth = episodeCardWidth,
                     startPadding = contentStartPadding,
@@ -3165,12 +3171,29 @@ private fun DetailsEpisodeRail(
         }
         if (episodeFixedFocus) {
             FixedDetailsRailFocusOverlay(
-                startPadding = contentStartPadding,
+                startPadding = railStartPadding,
                 topPadding = 6.dp,
                 width = episodeCardWidth,
                 aspectRatio = 16f / 9f
             )
         }
+    }
+}
+
+/**
+ * Lets the content reach [amount] into the margin to the left of where it is placed: it is measured
+ * that much wider and drawn that much further left, while taking up its normal width in the parent.
+ */
+private fun Modifier.bleedStart(amount: Dp): Modifier = layout { measurable, constraints ->
+    val extra = amount.roundToPx()
+    val placeable = measurable.measure(
+        constraints.copy(
+            minWidth = if (constraints.hasBoundedWidth) constraints.minWidth + extra else constraints.minWidth,
+            maxWidth = if (constraints.hasBoundedWidth) constraints.maxWidth + extra else constraints.maxWidth
+        )
+    )
+    layout((placeable.width - extra).coerceAtLeast(0), placeable.height) {
+        placeable.place(-extra, 0)
     }
 }
 
