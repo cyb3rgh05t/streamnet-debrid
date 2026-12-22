@@ -5437,7 +5437,7 @@ window.matchMedia("(max-width: 720px)").addEventListener("change", () => setMobi
 
 // ---- Wartung -------------------------------------------------------------------------------------------------
 
-const maintenanceState = { data: null, dryRun: null, running: false, measuring: false };
+const maintenanceState = { data: null, dryRun: null, running: false, measuring: false, measurement: null };
 const maintenanceAutomaticLabels = {
   logins: "Logins",
   tvPairings: "TV-Kopplungscodes",
@@ -7157,6 +7157,51 @@ function renderMeasureResults(outcome) {
   byId("maintenance-measure-results").replaceChildren(heading, ...items);
 }
 
+const measureCellText = (cell) => (cell && typeof cell === "object" ? cell.text || cell.level || "" : String(cell ?? ""));
+
+// Semicolons and a BOM, so German Excel opens the file with the right columns and umlauts.
+function measurementCsv(outcome) {
+  const field = (value) => {
+    const text = String(value ?? "");
+    return /[;"\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  };
+  const lines = [["Gemessen am", outcome.generatedAt].map(field).join(";"), ""];
+  for (const result of outcome.results) {
+    lines.push(field(result.title));
+    if (result.error) lines.push(["Fehler", result.error].map(field).join(";"));
+    for (const fact of result.facts ?? []) lines.push([fact.label, fact.text].map(field).join(";"));
+    for (const note of result.notes ?? []) lines.push(field(note));
+    for (const table of result.tables ?? []) {
+      lines.push("", field(table.title), table.columns.map(field).join(";"));
+      for (const row of table.rows) lines.push(row.map((cell) => field(measureCellText(cell))).join(";"));
+    }
+    lines.push("");
+  }
+  return `\uFEFF${lines.join("\r\n")}`;
+}
+
+function exportMeasurement(format) {
+  const outcome = maintenanceState.measurement;
+  if (!outcome) return;
+  const stamp = new Date(outcome.generatedAt).toISOString().slice(0, 16).replace(/[-:]/g, "").replace("T", "-");
+  const [text, type] = format === "csv"
+    ? [measurementCsv(outcome), "text/csv;charset=utf-8"]
+    : [JSON.stringify(outcome, null, 2), "application/json"];
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `streamnet-messung-${stamp}.${format}`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  // The export is the end of a measurement: the results leave the page and the next one starts clean.
+  maintenanceState.measurement = null;
+  byId("maintenance-measure-results").replaceChildren();
+  byId("maintenance-measure-export-json").disabled = true;
+  byId("maintenance-measure-export-csv").disabled = true;
+}
+
 async function runMeasurement() {
   const sections = measureSelection();
   if (!sections.length || maintenanceState.measuring) return;
@@ -7167,6 +7212,9 @@ async function runMeasurement() {
   try {
     const outcome = await api("/admin-api/maintenance/measure", { method: "POST", body: JSON.stringify({ sections }) });
     renderMeasureResults(outcome);
+    maintenanceState.measurement = outcome;
+    byId("maintenance-measure-export-json").disabled = false;
+    byId("maintenance-measure-export-csv").disabled = false;
     const failed = outcome.results.filter((result) => result.error).length;
     showToast(failed ? `Messung fertig, ${failed} Teil${failed === 1 ? "" : "e"} fehlgeschlagen.` : "Messung fertig.", failed ? "warning" : "success");
   } catch (error) {
@@ -7187,6 +7235,8 @@ byId("maintenance-vacuum-plain").addEventListener("click", (event) => runVacuum(
 byId("maintenance-vacuum-full").addEventListener("click", (event) => runVacuum(null, "full", event.currentTarget));
 byId("maintenance-measure-steps").addEventListener("change", updateMeasureButton);
 byId("maintenance-measure-run").addEventListener("click", runMeasurement);
+byId("maintenance-measure-export-json").addEventListener("click", () => exportMeasurement("json"));
+byId("maintenance-measure-export-csv").addEventListener("click", () => exportMeasurement("csv"));
 
 function selectView(view) {
   if (byId("mobile-menu-toggle").getAttribute("aria-expanded") === "true") {

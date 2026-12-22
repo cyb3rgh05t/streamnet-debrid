@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.134] - 2026-12-22
+
+- Backend, Admin-Panel (Wartung → Messen): **Die Messergebnisse lassen sich exportieren.** Nach einer Messung gibt es die Knöpfe „Export JSON“ (alle Werte, wie sie der Server liefert) und „Export CSV“ (Semikolon-getrennt mit BOM, öffnet in Excel direkt mit Umlauten und Spalten). Der Export enthält genau, was die Seite anzeigt, nichts zusätzlich. Nach dem Export verschwinden die Ergebnisse von der Seite wieder, die nächste Messung beginnt sauber.
+
 ## [Backend 2.6.133] - 2026-12-22
 
 - Backend, Admin-Panel (Wartung): **„Inaktive Accounts löschen“ ist jetzt abgesichert.** Die Frist darf nicht mehr unter 30 Tagen liegen (Eingabefeld, Server und Skript `db-cleanup.js` lehnen kleinere Werte ab), damit ein Tippfehler nicht Nutzer löscht, die nur ein oder zwei Wochen pausiert haben. Der Probelauf listet jeden betroffenen Account jetzt mit E-Mail-Adresse, Anlegedatum und letztem Sync (bis 100 Einträge) statt nur mit einem ID-Anfang. Anlass: Ein Lauf mit 10 statt 90 Tagen hat 47 Accounts gelöscht.
