@@ -1481,13 +1481,14 @@ private fun LibraryHero(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(128.dp)
-            .padding(start = 24.dp, end = 24.dp, top = 2.dp, bottom = 4.dp)
+            .height(150.dp)
+            .padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 4.dp)
     ) {
         Text(
             text = label.uppercase(),
             style = ArflixTypography.caption.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
-            color = accent
+            color = accent,
+            modifier = Modifier.padding(bottom = 8.dp)
         )
         if (item == null) return@Column
         key(item.mediaType, item.id) {
@@ -1525,7 +1526,7 @@ private fun LibraryHero(
                 style = ArflixTypography.caption.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
                 color = Color.White.copy(alpha = 0.78f),
                 maxLines = 1,
-                modifier = Modifier.padding(top = 3.dp)
+                modifier = Modifier.padding(top = 8.dp)
             )
             if (item.overview.isNotBlank()) {
                 Text(
@@ -1534,7 +1535,7 @@ private fun LibraryHero(
                     color = Color.White.copy(alpha = 0.72f),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth(0.55f).padding(top = 3.dp)
+                    modifier = Modifier.fillMaxWidth(0.55f).padding(top = 6.dp)
                 )
             }
         }
