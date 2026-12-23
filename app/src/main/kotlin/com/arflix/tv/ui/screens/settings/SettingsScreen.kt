@@ -10608,47 +10608,26 @@ private fun StremioAddonsSettings(
     } else {
         // TV UI
         Column {
-            Row(
-                modifier = Modifier
-                    .settingsFocusSlot(0)
-                    .fillMaxWidth()
-                    .clickable(enabled = !isRefreshingAddons, onClick = onRefreshAddons)
-                    .background(if (focusedIndex == 0) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.05f), RoundedCornerShape(12.dp))
-                    .border(width = if (focusedIndex == 0) 2.dp else 0.dp, color = if (focusedIndex == 0) accentColor else Color.Transparent, shape = RoundedCornerShape(12.dp))
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-                Icon(Icons.Default.Refresh, contentDescription = null, tint = accentColor, modifier = Modifier.size(20.dp))
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(
-                    text = stringResource(
-                        if (isRefreshingAddons) {
-                            R.string.settings_pulling_latest_addon
-                        } else {
-                            R.string.refresh_addons
-                        }
-                    ),
-                    style = ArflixTypography.button,
-                    color = accentColor
-                )
-            }
+            SettingsRow(
+                icon = Icons.Default.Refresh,
+                title = stringResource(R.string.refresh_addons),
+                subtitle = stringResource(R.string.settings_refresh_addons_desc),
+                value = stringResource(if (isRefreshingAddons) R.string.settings_badge_loading else R.string.settings_badge_refresh),
+                isFocused = focusedIndex == 0,
+                enabled = !isRefreshingAddons,
+                onClick = onRefreshAddons,
+                modifier = Modifier.settingsFocusSlot(0)
+            )
             Spacer(modifier = Modifier.height(12.dp))
-            Row(
-                modifier = Modifier
-                    .settingsFocusSlot(1)
-                    .fillMaxWidth()
-                    .clickable(onClick = onAddCustomAddon)
-                    .background(if (focusedIndex == 1) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.05f), RoundedCornerShape(12.dp))
-                    .border(width = if (focusedIndex == 1) 2.dp else 0.dp, color = if (focusedIndex == 1) accentColor else Color.Transparent, shape = RoundedCornerShape(12.dp))
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-                Icon(Icons.Default.Widgets, contentDescription = null, tint = accentColor, modifier = Modifier.size(20.dp))
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(stringResource(R.string.add_addon), style = ArflixTypography.button, color = accentColor)
-            }
+            SettingsRow(
+                icon = Icons.Default.Widgets,
+                title = stringResource(R.string.add_addon),
+                subtitle = stringResource(R.string.settings_install_custom_addon),
+                value = stringResource(R.string.settings_badge_add),
+                isFocused = focusedIndex == 1,
+                onClick = onAddCustomAddon,
+                modifier = Modifier.settingsFocusSlot(1)
+            )
             Spacer(modifier = Modifier.height(24.dp))
             Text(stringResource(R.string.settings_section_stremio_addons), style = ArflixTypography.caption.copy(fontSize = 12.sp, letterSpacing = 1.sp), color = TextSecondary, modifier = Modifier.padding(bottom = 10.dp))
             if (addons.isEmpty()) {
