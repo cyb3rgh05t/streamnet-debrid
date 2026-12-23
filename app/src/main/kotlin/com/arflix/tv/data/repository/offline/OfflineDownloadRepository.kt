@@ -114,7 +114,8 @@ class OfflineDownloadRepository @Inject constructor(
         subtitle: String?,
         posterUrl: String? = null,
         backdropUrl: String? = null,
-        stream: StreamSource
+        stream: StreamSource,
+        headers: Map<String, String> = emptyMap()
     ): Result<Unit> = runCatching {
         val url = stream.url?.trim().orEmpty()
         require(canDownload(stream)) { "Source is not downloadable" }
@@ -138,11 +139,13 @@ class OfflineDownloadRepository @Inject constructor(
                     .put("addonId", stream.addonId)
                     .put("sourceName", stream.source)
                     .put("quality", stream.quality)
+                    .put("headers", JSONObject(headers))
                     .toString()
                     .toByteArray(Charsets.UTF_8)
             )
             .build()
         OfflineDownloadComponents.downloadManager(context)
+        OfflineDownloadComponents.registerHeaders(url, headers)
         DownloadService.sendAddDownload(
             context,
             OfflineDownloadService::class.java,

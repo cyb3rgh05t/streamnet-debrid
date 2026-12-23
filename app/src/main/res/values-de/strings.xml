@@ -1037,6 +1037,7 @@
     <string name="offline_download_notification_channel">Downloads</string>
     <string name="offline_download_started">Download gestartet</string>
     <string name="offline_download_unavailable">Diese Quelle kann nicht heruntergeladen werden.</string>
+    <string name="offline_download_no_space">Nicht genug freier Speicher für diesen Download.</string>
     <string name="offline_downloads_title">DOWNLOADS</string>
     <string name="offline_downloads_section">Downloads</string>
     <string name="offline_downloads_empty_title">Noch keine Downloads</string>

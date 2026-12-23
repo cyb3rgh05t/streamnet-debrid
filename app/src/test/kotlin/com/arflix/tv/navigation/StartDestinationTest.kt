@@ -32,6 +32,18 @@ class StartDestinationTest {
             .isEqualTo(Screen.Home.route)
     }
 
+    @Test
+    fun offlineLaunchOpensTheSavedTitlesUnlessTheProfileIsLocked() {
+        assertThat(resolveStartDestination(true, false, false, hasActiveProfile = true, offlineLaunch = true))
+            .isEqualTo(Screen.Offline.route)
+        assertThat(resolveStartDestination(false, false, false, hasActiveProfile = true, offlineLaunch = true))
+            .isEqualTo(Screen.Offline.route)
+        assertThat(resolveStartDestination(true, false, true, hasActiveProfile = true, offlineLaunch = true, activeProfileLocked = true))
+            .isEqualTo(Screen.Home.route)
+        assertThat(resolveStartDestination(true, false, false, hasActiveProfile = false, offlineLaunch = true))
+            .isEqualTo(Screen.ProfileSelection.route)
+    }
+
     private fun resolve(cloud: Boolean, dismissed: Boolean, skip: Boolean, profile: Boolean) =
         resolveStartDestination(
             isCloudConnected = cloud,

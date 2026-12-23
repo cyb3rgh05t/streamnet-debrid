@@ -136,7 +136,12 @@ internal fun resolveStartDestination(
     cloudConnectDismissed: Boolean,
     skipProfileSelection: Boolean,
     hasActiveProfile: Boolean,
+    // No connection at launch and titles saved on the device: go straight to them instead of a Home
+    // that cannot load. A PIN-locked profile still asks for its PIN first, so it is not skipped.
+    offlineLaunch: Boolean = false,
+    activeProfileLocked: Boolean = false,
 ): String = when {
+    offlineLaunch && hasActiveProfile && !activeProfileLocked -> Screen.Offline.route
     !isCloudConnected && !cloudConnectDismissed -> Screen.CloudConnect.route
     skipProfileSelection && hasActiveProfile -> Screen.Home.route
     else -> Screen.ProfileSelection.route

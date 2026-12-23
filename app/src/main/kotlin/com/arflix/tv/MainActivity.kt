@@ -785,8 +785,21 @@ fun ArflixApp(
     LaunchedEffect(Unit) {
         cloudConnectDismissed = context.settingsDataStore.data.first()[CLOUD_CONNECT_DISMISSED_KEY] ?: false
     }
+    // Decided once at launch: no connection, but titles saved on the device.
+    var startOffline by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(Unit) {
+        startOffline = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val connectivity = context.getSystemService(android.net.ConnectivityManager::class.java)
+            val online = runCatching {
+                connectivity?.getNetworkCapabilities(connectivity.activeNetwork)
+                    ?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+            }.getOrDefault(true)
+            !online && com.arflix.tv.data.repository.offline.OfflineDownloadComponents.hasCompletedDownloads(context)
+        }
+    }
     val startupReady = skipProfileSelection != null &&
         cloudConnectDismissed != null &&
+        startOffline != null &&
         activeProfileState is ActiveProfileLoadState.Loaded &&
         authState !is AuthState.Loading
 
@@ -845,6 +858,8 @@ fun ArflixApp(
             cloudConnectDismissed = cloudConnectDismissed == true,
             skipProfileSelection = skipProfileSelection == true,
             hasActiveProfile = activeProfile != null,
+            offlineLaunch = startOffline == true,
+            activeProfileLocked = activeProfile?.isLocked == true,
         )
     }
 

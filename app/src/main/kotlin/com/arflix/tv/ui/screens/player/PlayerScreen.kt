@@ -259,7 +259,7 @@ private fun isSafePlaybackHeader(name: String, value: String): Boolean {
         value.all { ch -> ch == '\t' || ch.code in 32..126 }
 }
 
-private fun Map<String, String>.safePlaybackHeaders(): Map<String, String> {
+internal fun Map<String, String>.safePlaybackHeaders(): Map<String, String> {
     if (isEmpty()) return emptyMap()
     return filter { (name, value) -> isSafePlaybackHeader(name.trim(), value.trim()) }
         .mapKeys { (name, _) -> name.trim() }

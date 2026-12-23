@@ -3,6 +3,7 @@ package com.arflix.tv.ui.screens.details
 import android.content.Context
 import android.util.Log
 import com.arflix.tv.R
+import com.arflix.tv.ui.screens.player.safePlaybackHeaders
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.arflix.tv.data.model.Addon
@@ -242,6 +243,9 @@ internal fun selectBestOverview(
         base
     }
 }
+
+// Headroom kept free next to a download, so the device does not run completely full.
+private const val OFFLINE_FREE_SPACE_RESERVE_BYTES = 200L * 1024 * 1024
 
 @HiltViewModel
 class DetailsViewModel @Inject constructor(
@@ -1609,6 +1613,21 @@ class DetailsViewModel @Inject constructor(
             val episodeKey = episode?.identity?.let { identity ->
                 "s${identity.displaySeason}e${identity.displayEpisode}:tmdb${identity.tmdbSeason}x${identity.tmdbEpisode}"
             }
+            // Resolve now, like the player does: a listed debrid/proxy link may have expired, and the
+            // resolved source brings the request headers its server wants.
+            val resolved = runCatching { streamRepository.resolveStreamForPlayback(stream) }.getOrNull()
+                ?.takeIf { offlineDownloadRepository.canDownload(it) }
+                ?: stream
+            val neededBytes = resolved.sizeBytes ?: stream.sizeBytes
+            if (neededBytes != null && neededBytes > 0L) {
+                val freeBytes = runCatching {
+                    android.os.StatFs(context.filesDir.absolutePath).availableBytes
+                }.getOrDefault(Long.MAX_VALUE)
+                if (freeBytes < neededBytes + OFFLINE_FREE_SPACE_RESERVE_BYTES) {
+                    showToast(context.getString(R.string.offline_download_no_space), ToastType.ERROR)
+                    return@launch
+                }
+            }
             val result = offlineDownloadRepository.enqueue(
                 mediaType = mediaType,
                 mediaId = mediaId,
@@ -1617,7 +1636,8 @@ class DetailsViewModel @Inject constructor(
                 subtitle = subtitle,
                 posterUrl = item?.image,
                 backdropUrl = item?.backdrop,
-                stream = stream
+                stream = resolved,
+                headers = resolved.behaviorHints?.proxyHeaders?.request.orEmpty().safePlaybackHeaders()
             )
             if (result.isSuccess) {
                 showToast(context.getString(R.string.offline_download_started), ToastType.SUCCESS)

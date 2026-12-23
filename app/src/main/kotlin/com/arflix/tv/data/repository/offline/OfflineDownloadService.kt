@@ -5,6 +5,8 @@ import android.content.Context
 import androidx.media3.common.util.NotificationUtil
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.cache.Cache
 import androidx.media3.datasource.cache.NoOpCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
@@ -16,7 +18,9 @@ import androidx.media3.exoplayer.offline.DownloadService
 import androidx.media3.exoplayer.scheduler.Scheduler
 import com.arflix.tv.R
 import com.arflix.tv.network.OkHttpProvider
+import org.json.JSONObject
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
 @UnstableApi
@@ -56,6 +60,44 @@ object OfflineDownloadComponents {
     private var downloadManager: DownloadManager? = null
     private var notificationHelper: DownloadNotificationHelper? = null
 
+    // True when something is saved on the device: the app then opens the Downloads page if it starts
+    // without a connection. Reads the small download index, call it off the main thread.
+    fun hasCompletedDownloads(context: Context): Boolean = runCatching {
+        downloadManager(context).downloadIndex.getDownloads(Download.STATE_COMPLETED).use { it.count > 0 }
+    }.getOrDefault(false)
+
+    // The source's own request headers (Referer, User-Agent, tokens), like the player sends them.
+    // Keyed by exact URL first, then by host, so the segments of a playlist get them too.
+    private val headersByUrl = ConcurrentHashMap<String, Map<String, String>>()
+    private val headersByHost = ConcurrentHashMap<String, Map<String, String>>()
+
+    fun registerHeaders(url: String, headers: Map<String, String>) {
+        if (headers.isEmpty()) return
+        headersByUrl[url] = headers
+        runCatching { android.net.Uri.parse(url).host }.getOrNull()?.lowercase()?.let { headersByHost[it] = headers }
+    }
+
+    private fun headersFor(uri: android.net.Uri): Map<String, String> =
+        headersByUrl[uri.toString()]
+            ?: uri.host?.lowercase()?.let { headersByHost[it] }
+            ?: emptyMap()
+
+    // Downloads restarted by the service after the app was killed still need their headers.
+    private fun restoreHeaders(manager: DownloadManager) {
+        runCatching {
+            manager.downloadIndex.getDownloads().use { cursor ->
+                while (cursor.moveToNext()) {
+                    val request = cursor.download.request
+                    val headers = runCatching {
+                        JSONObject(request.data.toString(Charsets.UTF_8)).optJSONObject("headers")
+                    }.getOrNull() ?: continue
+                    val map = buildMap { headers.keys().forEach { name -> put(name, headers.optString(name)) } }
+                    registerHeaders(request.uri.toString(), map)
+                }
+            }
+        }
+    }
+
     @Synchronized
     fun downloadManager(context: Context): DownloadManager {
         val appContext = context.applicationContext
@@ -70,11 +112,17 @@ object OfflineDownloadComponents {
                 appContext,
                 database,
                 downloadCache,
-                OkHttpDataSource.Factory(OkHttpProvider.client),
+                ResolvingDataSource.Factory(
+                    OkHttpDataSource.Factory(OkHttpProvider.client)
+                ) { dataSpec: DataSpec ->
+                    val extra = headersFor(dataSpec.uri)
+                    if (extra.isEmpty()) dataSpec else dataSpec.withAdditionalHeaders(extra)
+                },
                 Executors.newFixedThreadPool(3)
             ).also {
                 it.maxParallelDownloads = 2
                 downloadManager = it
+                restoreHeaders(it)
             }
         }
     }
