@@ -971,8 +971,7 @@ fun HomeScreen(
         deduplicateHomeCategories(rawDisplayCategories).filter(::shouldDisplayHomeCategory)
     }
     // "For you" billboard on top of the rows (TV, switched on in Settings > Interface, synced per profile):
-    // Continue Watching, watchlist and today's popular titles. Its row is invisible; the hero shows the
-    // slide it is on.
+    // watchlist and today's popular titles. Its row is invisible; the hero shows the slide it is on.
     val billboardEnabled = uiState.homeBillboard
     val billboardSource = HomeForYouSource.fromKey(uiState.homeBillboardSource)
     val watchlistItems by viewModel.watchlistItems.collectAsStateWithLifecycle()
@@ -983,7 +982,6 @@ fun HomeScreen(
         } else {
             fun rowItems(id: String) = baseDisplayCategories.firstOrNull { it.id == id }?.items.orEmpty()
             buildHomeForYou(
-                continueWatching = rowItems("continue_watching"),
                 watchlist = watchlistItems,
                 popularMovies = rowItems("trending_movies"),
                 popularSeries = rowItems("trending_tv"),
@@ -1753,10 +1751,21 @@ fun HomeScreen(
             val focusedCategoryId = displayCategories
                 .getOrNull(focusState.currentRowIndex)
                 ?.id
+            // The billboard pill names the reason only while it has the focus; otherwise a badge by the logo does.
+            val billboardBadge = if (focusedCategoryId == HOME_FOR_YOU_ROW_ID && focusState.isSidebarFocused) {
+                when (forYouKinds.getOrNull(focusState.currentItemIndex)) {
+                    HomeForYouKind.WATCHLIST -> stringResource(R.string.home_for_you_badge_watchlist)
+                    HomeForYouKind.POPULAR -> stringResource(R.string.home_for_you_badge_popular)
+                    null -> null
+                }
+            } else {
+                null
+            }
             HomeHeroLayer(
                 heroItem = displayHeroItem,
                 heroLogoUrl = if (isHeroIptv) iptvHeroProgramLogo else displayHeroLogo,
                 heroOverviewOverride = displayHeroOverview,
+                heroBadge = billboardBadge,
                 scrollIptvFallbackTitle = isHeroIptv &&
                     focusedCategoryId == HomeViewModel.RECENT_TV_CATEGORY_ID,
                 contentStartPadding = contentStartPadding,
@@ -2404,6 +2413,8 @@ internal fun HeroSection(
     showCertification: Boolean = true,
     autoScrollHomeOverview: Boolean = false,
     overviewMaxHeight: Dp = 72.dp,
+    // A small badge beside the logo, e.g. why a billboard slide is shown.
+    badgeText: String? = null,
     modifier: Modifier = Modifier,
     measurementOnly: Boolean = false
 ) {
@@ -2512,6 +2523,24 @@ internal fun HeroSection(
                             modifier = Modifier
                                 .width(heroTextWidth)
                                 .height(72.dp)
+                        )
+                    }
+                }
+
+                if (!measurementOnly && badgeText != null) {
+                    val badgeAccent = resolveAccentColor(ArvioSkin.colors.accent)
+                    Box(
+                        modifier = Modifier
+                            .background(badgeAccent, RoundedCornerShape(6.dp))
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = badgeText.uppercase(),
+                            style = ArflixTypography.caption.copy(
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = Color.Black
                         )
                     }
                 }
@@ -2795,6 +2824,7 @@ private fun HomeHeroLayer(
     heroItem: MediaItem?,
     heroLogoUrl: String?,
     heroOverviewOverride: String?,
+    heroBadge: String? = null,
     scrollIptvFallbackTitle: Boolean = false,
     contentStartPadding: androidx.compose.ui.unit.Dp,
     isMobile: Boolean = false,
@@ -2889,6 +2919,7 @@ private fun HomeHeroLayer(
                             autoScrollHomeOverview = autoScrollHomeOverview,
                             overviewMaxHeight = fittedOverviewHeight,
                             scrollIptvFallbackTitle = scrollIptvFallbackTitle,
+                            badgeText = heroBadge,
                             modifier = modifier,
                         )
                         isGenreCollection -> HomeHeroMarqueeTitle(
@@ -4637,7 +4668,6 @@ private fun HomeBillboardIndicator(
     val slideCount = category.items.size
     val active = activeIndex.coerceIn(0, (slideCount - 1).coerceAtLeast(0))
     val reason = when (kinds.getOrNull(active)) {
-        HomeForYouKind.CONTINUE -> stringResource(R.string.home_for_you_continue)
         HomeForYouKind.WATCHLIST -> stringResource(R.string.home_for_you_watchlist)
         HomeForYouKind.POPULAR -> stringResource(R.string.home_for_you_popular)
         null -> ""

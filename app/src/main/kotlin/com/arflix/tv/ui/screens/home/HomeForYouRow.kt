@@ -22,12 +22,11 @@ internal const val HOME_FOR_YOU_AUTOSCROLL_MS = 8_000L
 internal val homeForYouSessionSeed: Long = System.nanoTime()
 
 /** Why a slide is shown. */
-internal enum class HomeForYouKind { CONTINUE, WATCHLIST, POPULAR }
+internal enum class HomeForYouKind { WATCHLIST, POPULAR }
 
-/** Which reasons the billboard draws its slides from, chosen in Settings. */
+/** Which reasons the billboard draws its slides from, chosen in Settings. An old stored key means the mix. */
 internal enum class HomeForYouSource(val key: String, val only: HomeForYouKind?) {
     MIX("mix", null),
-    CONTINUE("continue", HomeForYouKind.CONTINUE),
     WATCHLIST("watchlist", HomeForYouKind.WATCHLIST),
     POPULAR("popular", HomeForYouKind.POPULAR);
 
@@ -51,13 +50,12 @@ private fun MediaItem.isSpecialRowItem(): Boolean {
 }
 
 /**
- * Up to [HOME_FOR_YOU_MAX_SLIDES] slides, taking in turn from Continue Watching, the watchlist and
- * today's popular titles (movies and series alternating), so the first slides show one of each. A
- * title appears once, under the first reason that has it. Returns null when fewer than
+ * Up to [HOME_FOR_YOU_MAX_SLIDES] slides, taking in turn from the watchlist and today's popular titles
+ * (movies and series alternating), so the first slides show one of each. A title appears once, under
+ * the first reason that has it. Returns null when fewer than
  * [HOME_FOR_YOU_MIN_SLIDES] usable slides exist: a strip of one or two would add a row for nothing.
  */
 internal fun buildHomeForYou(
-    continueWatching: List<MediaItem>,
     watchlist: List<MediaItem>,
     popularMovies: List<MediaItem>,
     popularSeries: List<MediaItem>,
@@ -65,19 +63,16 @@ internal fun buildHomeForYou(
     source: HomeForYouSource = HomeForYouSource.MIX,
     random: Random? = null,
 ): HomeForYou? {
-    fun usable(items: List<MediaItem>, allowWatched: Boolean): List<MediaItem> = items.filter {
-        it.id > 0 && !it.isPlaceholder && it.hasArtwork() && !it.isSpecialRowItem() && (allowWatched || !it.isWatched)
+    fun usable(items: List<MediaItem>): List<MediaItem> = items.filter {
+        it.id > 0 && !it.isPlaceholder && it.hasArtwork() && !it.isSpecialRowItem() && !it.isWatched
     }
-    // Watchlist and popular titles are drawn from the first few instead of always showing the same ones;
-    // Continue Watching stays in order of recency.
+    // Drawn from the first few instead of always showing the same titles.
     fun varied(items: List<MediaItem>): List<MediaItem> =
         if (random == null) items else items.take(HOME_FOR_YOU_POOL).shuffled(random)
 
-    val popular = varied(usable(popularMovies, allowWatched = false))
-        .zipAlternating(varied(usable(popularSeries, allowWatched = false)))
+    val popular = varied(usable(popularMovies)).zipAlternating(varied(usable(popularSeries)))
     val allSources = listOf(
-        HomeForYouKind.CONTINUE to usable(continueWatching, allowWatched = true),
-        HomeForYouKind.WATCHLIST to varied(usable(watchlist, allowWatched = false)),
+        HomeForYouKind.WATCHLIST to varied(usable(watchlist)),
         HomeForYouKind.POPULAR to popular,
     )
 
@@ -87,7 +82,7 @@ internal fun buildHomeForYou(
         val slides = mutableListOf<MediaItem>()
         val kinds = mutableListOf<HomeForYouKind>()
 
-        // In turn over the reasons: the first slide of each, then the second of each.
+        // In turn over the reasons: the first slide of each, then the second of each, and so on.
         repeat(passes) {
             sources.forEachIndexed { index, (kind, items) ->
                 if (slides.size >= HOME_FOR_YOU_MAX_SLIDES) return@forEachIndexed
@@ -110,7 +105,7 @@ internal fun buildHomeForYou(
         // A single reason with too few titles falls back to the mix instead of removing the billboard.
         build(allSources.filter { it.first == only }, HOME_FOR_YOU_MAX_SLIDES)?.let { return it }
     }
-    return build(allSources, passes = 2)
+    return build(allSources, passes = HOME_FOR_YOU_MAX_SLIDES)
 }
 
 private fun List<MediaItem>.zipAlternating(other: List<MediaItem>): List<MediaItem> {

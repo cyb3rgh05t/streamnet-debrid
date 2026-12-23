@@ -7105,7 +7105,6 @@ private fun TvGeneralSettingsRows(
                     stringResource(
                         when (HomeForYouSource.fromKey(homeBillboardSource)) {
                             HomeForYouSource.MIX -> R.string.home_billboard_source_mix
-                            HomeForYouSource.CONTINUE -> R.string.home_billboard_source_continue
                             HomeForYouSource.WATCHLIST -> R.string.home_billboard_source_watchlist
                             HomeForYouSource.POPULAR -> R.string.home_billboard_source_popular
                         }
