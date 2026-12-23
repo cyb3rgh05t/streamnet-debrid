@@ -4,6 +4,16 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [2.6.070] - 2026-12-23
+
+- Android, Home (TV): **Home-Billboard überarbeitet.** „Weiter schauen“ ist aus dem Billboard entfernt, es mischt nur noch Merkliste und Beliebt („Billboard-Inhalte“: Gemischt, Nur Merkliste, Nur Beliebt; ein früher gewähltes „Nur Weiter schauen“ gilt als Gemischt). Die Slides werden bei jedem App-Start aus den ersten 12 Titeln jeder Quelle neu gemischt. Der Grund steht als Akzent-Badge mit Icon neben dem Hero-Logo, die Leiste zeigt nur Pfeile und Punkte. Den Akzent-Rahmen hat sie nur mit Fokus auf dem Billboard. Das Billboard läuft auch bei Fokus in der Navigationsleiste weiter. Auf dem TV noch nicht geprüft.
+- Android, Merkliste (TV): **Neues Aussehen nach dem ARVIO-Upstream.** Tabs als Text mit Akzentbalken, Titelanzahl, Typ-Filter, Sortieren, Suche und Aktualisieren rechts daneben, darunter ein Hero mit Logo, Fakten und Beschreibung des fokussierten Titels. Die Quellen stehen als Chip-Reihe über dem Raster statt in einer Spalte links, das Raster nutzt die volle Breite, und das Titelbild liegt hinter der ganzen Seite. Suche und Sortierung sind jetzt auf Deutsch. Auf dem TV noch nicht geprüft.
+
+## [Backend 2.6.135] - 2026-12-23
+
+- Backend: **Die Billboard-Einstellung „Billboard-Inhalte“ kennt „Nur Weiter schauen“ nicht mehr** (Gemischt, Nur Merkliste, Nur Beliebt). Die App-Einstellungen im Admin-Panel (Remote-Config und Einzel-Configs) sind so geordnet wie in der TV-App: Oberfläche, Wiedergabe, Sprache & Region, Untertitel, KI-Untertitel, Live TV, Netzwerk (Trailer-Einstellungen in „Wiedergabe“, Werte und Standardwerte unverändert).
+- Backend: **Die Vorseite `/panels` hat zwei neue Karten, „Web-Player“ und „Cloud-Konto erstellen“,** in einem Bereich „Für Nutzer“. Die vier Panels (Cloud, IPTV, NZBStreamer, Komandorr) stehen darunter unter „Verwaltung“. Neu gestaltet mit Akzent-Schimmer, Schatten und Hover-Effekt. Keine Migration nötig.
+
 ## [Backend 2.6.134] - 2026-12-22
 
 - Backend, Admin-Panel (Wartung → Messen): **Die Messergebnisse lassen sich exportieren.** Nach einer Messung gibt es die Knöpfe „Export JSON“ (alle Werte, wie sie der Server liefert) und „Export CSV“ (Semikolon-getrennt mit BOM, öffnet in Excel direkt mit Umlauten und Spalten). Der Export enthält genau, was die Seite anzeigt, nichts zusätzlich. Nach dem Export verschwinden die Ergebnisse von der Seite wieder, die nächste Messung beginnt sauber.
