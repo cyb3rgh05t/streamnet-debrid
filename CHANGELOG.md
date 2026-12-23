@@ -4,6 +4,13 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [2.6.071] - 2026-12-23
+
+- Android, Quellen: **Usenet (NNTP) als neue Quelle** (Einstellungen → Quellen → Usenet, auf dem Handy unter „Quellen“). Eigenen Usenet-Anbieter (optional mit Backup-/Block-Account) und mindestens einen Newznab-Indexer eintragen; Filme und Folgen zeigen dann Usenet-Releases unter „Quellen“, StreamNet streamt sie direkt vom Anbieter, ohne den ganzen Download abzuwarten. Spielt einfache Video-Posts und unkomprimierte (stored) RAR-Sets; passwortgeschützte oder komprimierte Archive und fehlende Artikel werden mit einer klaren Meldung angezeigt. Qualitätsfilter (Auflösung, Größe, Quelle, CAM/TS ausblenden, Sortierung). Aus ARVIO übernommen; auf einem echten Anbieter noch nicht geprüft, nur mit den mitgelieferten Tests.
+- Android, Offline: **Downloads senden die Header der Quelle** (Referer, User-Agent, Token) wie der Player und lösen die Quelle vor dem Download neu auf, damit abgelaufene oder geschützte Links nicht fehlschlagen. Vor dem Start wird der freie Speicher geprüft („Nicht genug freier Speicher“).
+- Android, Offline: **Ohne Verbindung öffnet die App direkt die gespeicherten Titel**, wenn welche vorhanden sind. Ein mit PIN geschütztes Profil geht weiter zuerst zur Profilauswahl.
+- Android, Live TV: **Das Guide-Archiv reicht bis zu 7 Tage zurück** (bisher 2 Tage), wenn der Sender selbst so viel Archiv hat. Jeder Sender behält weiter nur seine eigenen Archivtage.
+
 ## [2.6.070] - 2026-12-23
 
 - Android, Home (TV): **Home-Billboard überarbeitet.** „Weiter schauen“ ist aus dem Billboard entfernt, es mischt nur noch Merkliste und Beliebt („Billboard-Inhalte“: Gemischt, Nur Merkliste, Nur Beliebt; ein früher gewähltes „Nur Weiter schauen“ gilt als Gemischt). Die Slides werden bei jedem App-Start aus den ersten 12 Titeln jeder Quelle neu gemischt. Der Grund steht als Akzent-Badge mit Icon neben dem Hero-Logo, die Leiste zeigt nur Pfeile und Punkte. Den Akzent-Rahmen hat sie nur mit Fokus auf dem Billboard. Das Billboard läuft auch bei Fokus in der Navigationsleiste weiter. Auf dem TV noch nicht geprüft.
