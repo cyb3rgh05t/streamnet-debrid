@@ -251,7 +251,7 @@ export const profileSettingGroups = [
       },
       {
         field: "usenetLanguage", type: "select", default: "auto", label: "Sprache",
-        hint: "Automatisch folgt der Standard-Audiosprache (bei Auto/Original der App-Sprache). Zeigt nur Releases mit dieser Sprachkennung oder Multi; Releases ohne Kennung gelten als Englisch.",
+        hint: "Automatisch folgt der Audiosprache; ohne Treffer wird alles gezeigt.",
         options: [
           choice("auto", "Automatisch (Audiosprache)"), choice("Any", "Alle"), choice("de", "Deutsch"), choice("en", "Englisch"), choice("fr", "Französisch"),
           choice("es", "Spanisch"), choice("it", "Italienisch"), choice("nl", "Niederländisch"),

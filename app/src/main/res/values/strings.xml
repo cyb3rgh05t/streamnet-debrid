@@ -1846,7 +1846,7 @@
     <string name="usenet_quality_source">Preferred source</string>
     <string name="usenet_quality_source_desc">Shown first within the same resolution</string>
     <string name="usenet_quality_language">Language</string>
-    <string name="usenet_quality_language_desc">Automatic follows your default audio language (the app language while that is Auto/Original). Only releases tagged with the language (or Multi) show; releases without a tag count as English. With Automatic, everything shows if nothing carries the language.</string>
+    <string name="usenet_quality_language_desc">Automatic follows the audio language; shows everything if nothing matches</string>
     <string name="usenet_quality_language_auto">Automatic</string>
     <string name="usenet_quality_none">None</string>
     <string name="usenet_quality_min_size">Smallest file</string>
