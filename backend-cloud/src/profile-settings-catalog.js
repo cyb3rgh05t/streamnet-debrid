@@ -215,6 +215,42 @@ export const profileSettingGroups = [
       { field: "showLoadingStats", type: "boolean", default: true, label: "Ladestatistik anzeigen", hint: "Zeigt beim Start eines Streams technische Details." },
     ],
   },
+  {
+    // Account-wide, like "account": the app keeps one Usenet setup per account and stamps these "g:<field>".
+    // The provider and indexer logins themselves are text and are set up in the app.
+    id: "usenet",
+    title: "Usenet",
+    scope: "account",
+    settings: [
+      { field: "usenetEnabled", type: "boolean", default: true, label: "Usenet-Releases in Quellen", hint: "Zeigt Usenet unter Quellen, sobald Anbieter und Indexer eingerichtet sind." },
+      {
+        field: "usenetMinResolution", type: "select", default: "Any", label: "Niedrigste Auflösung",
+        options: [choice("Any", "Alle"), choice("SD", "SD"), choice("720p", "720p"), choice("1080p", "1080p"), choice("4K", "4K")],
+      },
+      {
+        field: "usenetMaxResolution", type: "select", default: "Any", label: "Höchste Auflösung",
+        options: [choice("Any", "Alle"), choice("SD", "SD"), choice("720p", "720p"), choice("1080p", "1080p"), choice("4K", "4K")],
+      },
+      {
+        field: "usenetPreferredSource", type: "select", default: "None", label: "Bevorzugte Quelle",
+        hint: "Wird innerhalb derselben Auflösung zuerst gezeigt.",
+        options: [choice("None", "Keine"), choice("Remux", "Remux"), choice("BluRay", "BluRay"), choice("WEB-DL", "WEB-DL"), choice("WEBRip", "WEBRip"), choice("HDTV", "HDTV"), choice("DVD", "DVD")],
+      },
+      {
+        field: "usenetMinSizeMb", type: "select", default: "0", label: "Kleinste Datei",
+        options: [choice("0", "Alle"), choice("300", "300 MB"), choice("1024", "1 GB"), choice("2048", "2 GB"), choice("5120", "5 GB")],
+      },
+      {
+        field: "usenetMaxSizeMb", type: "select", default: "0", label: "Größte Datei",
+        options: [choice("0", "Alle"), choice("2048", "2 GB"), choice("5120", "5 GB"), choice("10240", "10 GB"), choice("20480", "20 GB"), choice("40960", "40 GB"), choice("61440", "60 GB")],
+      },
+      { field: "usenetHideCam", type: "boolean", default: true, label: "CAM- und TS-Releases ausblenden" },
+      {
+        field: "usenetSort", type: "select", default: "quality", label: "Sortierung",
+        options: [choice("quality", "Beste Qualität"), choice("size_desc", "Größte zuerst"), choice("size_asc", "Kleinste zuerst")],
+      },
+    ],
+  },
 ];
 
 const definitions = new Map(

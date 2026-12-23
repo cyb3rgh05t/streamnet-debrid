@@ -62,6 +62,23 @@ test("account-wide settings are written at the top and stamped for the global me
   assert.throws(() => setAccount("subtitleAiApiKey", "x"), /not an account-wide/);
 });
 
+test("usenet settings are account-wide and only take the values the app offers", () => {
+  const setAccount = (field, data) =>
+    applyAdminSnapshotMutation(snapshot(), { operation: "set_account_setting", field, data }, 5555);
+  const next = setAccount("usenetMaxResolution", "1080p");
+  assert.equal(next.usenetMaxResolution, "1080p");
+  assert.equal(next.fieldUpdatedAt["g:usenetMaxResolution"], 5555);
+  assert.equal(setAccount("usenetEnabled", false).usenetEnabled, false);
+  assert.equal(setAccount("usenetMinSizeMb", "1024").usenetMinSizeMb, "1024");
+  assert.equal(setAccount("usenetSort", "size_desc").usenetSort, "size_desc");
+  assert.equal(setAccount("usenetPreferredSource", "None").usenetPreferredSource, "None");
+  assert.throws(() => setAccount("usenetMaxResolution", "8K"), /unsupported value/);
+  assert.throws(() => setAccount("usenetMinSizeMb", 1024), /unsupported value/);
+  assert.throws(() => setAccount("usenetHideCam", "yes"), /true or false/);
+  // The provider and indexer logins are not catalog settings.
+  assert.equal(profileSettingGroups.flatMap((group) => group.settings).some((s) => s.field === "usenetServers"), false);
+});
+
 test("language and region settings accept the values the app offers", () => {
   assert.equal(setField("contentLanguage", "en-US").profileSettingsById.main.contentLanguage, "en-US");
   assert.equal(setField("streamingRegion", "AT").profileSettingsById.main.streamingRegion, "AT");

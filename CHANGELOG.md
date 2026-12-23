@@ -4,9 +4,15 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.136] - 2026-12-23
+
+- Backend, Admin-Panel: **Neue Einstellungsgruppe „Usenet“** (kontoweit) in den Remote-Config-Einstellungen für neue Konten und einzeln pro Konto: „Usenet-Releases in Quellen“, niedrigste und höchste Auflösung, bevorzugte Quelle, kleinste und größte Datei, CAM/TS ausblenden und Sortierung. Anbieter- und Indexer-Zugangsdaten sind Text und werden in der App eingerichtet (sie werden dort mit der Cloud abgeglichen und im Admin-Panel geschwärzt). Keine Migration nötig.
+
 ## [2.6.071] - 2026-12-23
 
 - Android, Quellen: **Usenet (NNTP) als neue Quelle** (Einstellungen → Quellen → Usenet, auf dem Handy unter „Quellen“). Eigenen Usenet-Anbieter (optional mit Backup-/Block-Account) und mindestens einen Newznab-Indexer eintragen; Filme und Folgen zeigen dann Usenet-Releases unter „Quellen“, StreamNet streamt sie direkt vom Anbieter, ohne den ganzen Download abzuwarten. Spielt einfache Video-Posts und unkomprimierte (stored) RAR-Sets; passwortgeschützte oder komprimierte Archive und fehlende Artikel werden mit einer klaren Meldung angezeigt. Qualitätsfilter (Auflösung, Größe, Quelle, CAM/TS ausblenden, Sortierung). Aus ARVIO übernommen; auf einem echten Anbieter noch nicht geprüft, nur mit den mitgelieferten Tests.
+- Android, Quellen: **Die Usenet-Einstellungen werden mit der Cloud abgeglichen** (Anbieter, Indexer und Qualität, wie die anderen kontoweiten Einstellungen pro Feld mit Zeitstempel) und lassen sich im Admin-Panel als Remote-Config und pro Konto setzen. Ein Gerät ohne eigene Einrichtung übernimmt die Werte; ein bereits eingerichtetes Gerät wird nie von einem leeren, nicht gestempelten Stand überschrieben. Zugangsdaten liegen damit auch im Cloud-Snapshot.
+- Android, Einstellungen: **Nach der Usenet-Seite geht es in derselben Rubrik weiter** (statt in „Oberfläche“), und der D-Pad-Fokus ist auf der Usenet-Seite sichtbar (Zurück-Pfeil mit Akzentrahmen, Start auf der ersten Zeile).
 - Android, Offline: **Downloads senden die Header der Quelle** (Referer, User-Agent, Token) wie der Player und lösen die Quelle vor dem Download neu auf, damit abgelaufene oder geschützte Links nicht fehlschlagen. Vor dem Start wird der freie Speicher geprüft („Nicht genug freier Speicher“).
 - Android, Offline: **Ohne Verbindung öffnet die App direkt die gespeicherten Titel**, wenn welche vorhanden sind. Ein mit PIN geschütztes Profil geht weiter zuerst zur Profilauswahl.
 - Android, Live TV: **Der Guide hält höchstens 1 Tag Vergangenheit** (bisher 2 Tage), da kein Catchup angeboten wird. Das spart Speicher und Arbeit beim Einlesen großer EPG-Dateien.

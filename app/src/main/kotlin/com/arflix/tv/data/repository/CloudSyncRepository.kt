@@ -21,6 +21,8 @@ import com.arflix.tv.ui.components.profileCatalogueRowLayoutModeKey
 import com.arflix.tv.util.LAST_APP_LANGUAGE_KEY
 import com.arflix.tv.util.AppLogger
 import com.arflix.tv.util.BackgroundThreadPriority
+import com.arflix.tv.data.usenet.putCloudFields
+import com.arflix.tv.data.usenet.withCloudFields
 import com.arflix.tv.util.ACCENT_COLOR_KEY
 import com.arflix.tv.util.OLED_BLACK_BACKGROUND_KEY
 import com.arflix.tv.util.ProfileSettingName
@@ -698,7 +700,8 @@ class CloudSyncRepository @Inject constructor(
     private val watchlistRepository: WatchlistRepository,
     private val profileAvatarImageManager: ProfileAvatarImageManager,
     private val invalidationBus: CloudSyncInvalidationBus,
-    private val syncProviderStore: com.arflix.tv.data.repository.sync.SyncProviderStore
+    private val syncProviderStore: com.arflix.tv.data.repository.sync.SyncProviderStore,
+    private val usenetRepository: dagger.Lazy<com.arflix.tv.data.usenet.UsenetRepository>
 ) {
     private companion object {
         const val FORCED_RESTORE_PUSH_GUARD_MS = 15_000L
@@ -1124,7 +1127,7 @@ class CloudSyncRepository @Inject constructor(
     private val globalMergeKeys = listOf(
         "accentColor", "skipProfileSelection", "customUserAgent",
         "dnsProvider", "dolbyVisionCompatEnabled", "subtitleAiApiKey"
-    )
+    ) + com.arflix.tv.data.usenet.USENET_CLOUD_KEYS
     // Per-profile fields excluded from the generic merge (handled by their own logic / not values).
     private val profileMergeExclude = setOf("defaultSubtitle", "subtitleSettingsUpdatedAt")
     private val iptvMergeExclude = setOf(
@@ -1435,6 +1438,8 @@ class CloudSyncRepository @Inject constructor(
         // Device/account-wide settings
         root.put("dolbyVisionCompatEnabled", prefs[dolbyVisionCompatKey] ?: true)
         root.put("subtitleAiApiKey", prefs[subtitleAiApiKeyKey] ?: "")
+        // Usenet provider, indexers and quality (device-local data, synced like the other account-wide settings).
+        runCatching { usenetRepository.get().currentSettings().putCloudFields(root) }
 
         root.put("activeProfileId", profileRepository.getActiveProfileId() ?: JSONObject.NULL)
         root.put("profiles", JSONArray(gson.toJson(profiles)))
@@ -2537,6 +2542,20 @@ class CloudSyncRepository @Inject constructor(
         if (root.has("skipProfileSelection")) {
             context.settingsDataStore.edit { prefs ->
                 prefs[SKIP_PROFILE_SELECTION_KEY] = root.optBoolean("skipProfileSelection", false)
+            }
+        }
+
+        // Usenet: only fields the snapshot carries; unstamped ones never wipe a configured provider.
+        if (com.arflix.tv.data.usenet.USENET_CLOUD_KEYS.any { root.has(it) }) {
+            val stamps = root.optJSONObject("fieldUpdatedAt")
+            val stamped = com.arflix.tv.data.usenet.USENET_CLOUD_KEYS
+                .filter { (stamps?.optLong("g:$it", 0L) ?: 0L) > 0L }
+                .toSet()
+            runCatching {
+                usenetRepository.get().updateSettings(fromCloud = true) { it.withCloudFields(root, stamped) }
+            }.onFailure {
+                if (it is kotlinx.coroutines.CancellationException) throw it
+                AppLogger.recordException(it, mapOf("error_area" to "CloudSync", "cloud_flow" to "apply_usenet"))
             }
         }
 

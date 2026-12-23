@@ -75,7 +75,8 @@ private val Context.usenetDataStore: DataStore<Preferences> by preferencesDataSt
 @Singleton
 class UsenetRepository @Inject constructor(
     @ApplicationContext private val context: Context,
-    okHttpClient: OkHttpClient
+    okHttpClient: OkHttpClient,
+    private val invalidationBus: com.arflix.tv.data.repository.CloudSyncInvalidationBus
 ) {
     companion object {
         private const val TAG = "Usenet"
@@ -137,8 +138,11 @@ class UsenetRepository @Inject constructor(
 
     suspend fun currentSettings(): UsenetSettings = decode(context.usenetDataStore.data.first()[SETTINGS_KEY])
 
-    /** Changes the saved settings in one step, so quick taps after each other all count. */
-    suspend fun updateSettings(change: (UsenetSettings) -> UsenetSettings) {
+    /**
+     * Changes the saved settings in one step, so quick taps after each other all count. [fromCloud]:
+     * the change came from the cloud itself, so it must not trigger an upload again.
+     */
+    suspend fun updateSettings(fromCloud: Boolean = false, change: (UsenetSettings) -> UsenetSettings) {
         var settings = UsenetSettings()
         context.usenetDataStore.edit { prefs ->
             settings = change(decode(prefs[SETTINGS_KEY]))
@@ -148,6 +152,9 @@ class UsenetRepository @Inject constructor(
             if (engine?.configs != settings.activeProviders) closeEngine()
         }
         server?.reset()
+        if (!fromCloud) {
+            invalidationBus.markDirty(com.arflix.tv.data.repository.CloudSyncScope.ACCOUNT, reason = "usenet settings")
+        }
     }
 
     suspend fun isActive(): Boolean = currentSettings().isReady
