@@ -12,7 +12,7 @@ class UsenetCloudTest {
         enabled = false,
         servers = listOf(server),
         indexers = listOf(indexer),
-        quality = UsenetQualityFilter(minResolution = "720p", maxResolution = "1080p", preferredSource = "BluRay", hideCam = false, minSizeMb = 300, maxSizeMb = 20480, sort = UsenetQualityFilter.SORT_SIZE_DESC)
+        quality = UsenetQualityFilter(minResolution = "720p", maxResolution = "1080p", preferredSource = "BluRay", hideCam = false, minSizeMb = 300, maxSizeMb = 20480, sort = UsenetQualityFilter.SORT_SIZE_DESC, language = "de")
     )
 
     private fun snapshot(settings: UsenetSettings) = JSONObject().also { settings.putCloudFields(it) }

@@ -210,6 +210,37 @@ object UsenetReleaseMatch {
         return false
     }
 
+    private val languageTags = mapOf(
+        "de" to setOf("german", "deutsch", "ger"),
+        "en" to setOf("english", "eng"),
+        "fr" to setOf("french", "truefrench", "vff", "vfq", "vfi", "vf2"),
+        "es" to setOf("spanish", "castellano", "latino"),
+        "it" to setOf("italian", "ita"),
+        "nl" to setOf("dutch"),
+        "pl" to setOf("polish", "lektor"),
+        "pt" to setOf("portuguese", "brazilian"),
+        "ru" to setOf("russian", "rus")
+    )
+
+    /**
+     * The languages a release title names, as codes ("de", "fr", ...), plus "multi" for a multi-audio
+     * release. No tag at all means the original audio, which scene releases leave unmarked (mostly
+     * English). "DL" is dual language (German and English) unless it is the "WEB-DL" source.
+     */
+    fun languages(name: String): Set<String> {
+        val tokens = name.lowercase(Locale.US).split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
+        val found = linkedSetOf<String>()
+        tokens.forEachIndexed { index, token ->
+            languageTags.forEach { (code, tags) -> if (token in tags) found += code }
+            if (token == "multi") found += "multi"
+            if (token == "dl" && tokens.getOrNull(index - 1) != "web") {
+                found += "de"
+                found += "en"
+            }
+        }
+        return found
+    }
+
     fun quality(name: String): String {
         val n = name.lowercase(Locale.US)
         return when {
@@ -279,13 +310,16 @@ data class UsenetQualityFilter(
     val hideCam: Boolean = true,
     val minSizeMb: Int = 0,
     val maxSizeMb: Int = 0,
-    val sort: String = SORT_QUALITY
+    val sort: String = SORT_QUALITY,
+    /** "" = any; otherwise a code from [LANGUAGES]: only releases tagged with it (or Multi) show. */
+    val language: String = ""
 ) {
     companion object {
         const val SORT_QUALITY = "quality"
         const val SORT_SIZE_DESC = "size_desc"
         const val SORT_SIZE_ASC = "size_asc"
         val RESOLUTIONS = listOf("4K", "1080p", "720p", "SD")
+        val LANGUAGES = listOf("de", "en", "fr", "es", "it", "nl", "pl", "pt", "ru")
 
         fun resolutionRank(q: String) = when (q) { "4K" -> 4; "1080p" -> 3; "720p" -> 2; "SD" -> 1; else -> 0 }
     }
@@ -299,12 +333,22 @@ data class UsenetQualityFilter(
             if (maxResolution.isNotEmpty() && rank > resolutionRank(maxResolution)) return false
         }
         if (hideCam && UsenetReleaseMatch.source(title) == UsenetSource.CAM) return false
+        if (language.isNotEmpty() && !matchesLanguage(title)) return false
         val mb = sizeBytes / (1024 * 1024)
         if (sizeBytes > 0) {
             if (minSizeMb > 0 && mb < minSizeMb) return false
             if (maxSizeMb > 0 && mb > maxSizeMb) return false
         }
         return true
+    }
+
+    /**
+     * Whether a release suits [language]: tagged with it, multi-audio, or (for English) untagged,
+     * since scene releases leave the original audio unmarked. Any other language needs its tag.
+     */
+    private fun matchesLanguage(title: String): Boolean {
+        val tags = UsenetReleaseMatch.languages(title)
+        return language in tags || "multi" in tags || (language == "en" && tags.isEmpty())
     }
 
     fun <T> sorted(items: List<T>, title: (T) -> String, size: (T) -> Long): List<T> {

@@ -20,7 +20,8 @@ internal val USENET_CLOUD_KEYS = listOf(
     "usenetMinSizeMb",
     "usenetMaxSizeMb",
     "usenetHideCam",
-    "usenetSort"
+    "usenetSort",
+    "usenetLanguage"
 )
 
 private val cloudGson = Gson()
@@ -43,6 +44,7 @@ internal fun UsenetSettings.putCloudFields(root: JSONObject) {
     root.put("usenetMaxSizeMb", quality.maxSizeMb.toString())
     root.put("usenetHideCam", quality.hideCam)
     root.put("usenetSort", quality.sort)
+    root.put("usenetLanguage", quality.language.ifEmpty { ANY })
 }
 
 /**
@@ -95,6 +97,10 @@ internal fun UsenetSettings.withCloudFields(root: JSONObject, stamped: Set<Strin
     }
     if (take("usenetSort", quality.sort == q.sort)) {
         root.optString("usenetSort").takeIf { it in sorts }?.let { quality = quality.copy(sort = it) }
+    }
+    if (take("usenetLanguage", quality.language == q.language)) {
+        root.optString("usenetLanguage").unlessAny(ANY).takeIf { it.isEmpty() || it in UsenetQualityFilter.LANGUAGES }
+            ?.let { quality = quality.copy(language = it) }
     }
     return next.copy(quality = quality)
 }

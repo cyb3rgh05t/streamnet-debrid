@@ -249,6 +249,15 @@ export const profileSettingGroups = [
         field: "usenetSort", type: "select", default: "quality", label: "Sortierung",
         options: [choice("quality", "Beste Qualität"), choice("size_desc", "Größte zuerst"), choice("size_asc", "Kleinste zuerst")],
       },
+      {
+        field: "usenetLanguage", type: "select", default: "Any", label: "Sprache",
+        hint: "Zeigt nur Releases mit dieser Sprachkennung oder Multi. Releases ohne Kennung gelten als Englisch.",
+        options: [
+          choice("Any", "Alle"), choice("de", "Deutsch"), choice("en", "Englisch"), choice("fr", "Französisch"),
+          choice("es", "Spanisch"), choice("it", "Italienisch"), choice("nl", "Niederländisch"),
+          choice("pl", "Polnisch"), choice("pt", "Portugiesisch"), choice("ru", "Russisch"),
+        ],
+      },
     ],
   },
 ];

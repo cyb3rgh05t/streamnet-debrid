@@ -1769,6 +1769,8 @@
     <string name="usenet_quality_max_res">Höchste Auflösung</string>
     <string name="usenet_quality_source">Bevorzugte Quelle</string>
     <string name="usenet_quality_source_desc">Wird innerhalb derselben Auflösung zuerst gezeigt</string>
+    <string name="usenet_quality_language">Sprache</string>
+    <string name="usenet_quality_language_desc">Zeigt nur Releases mit dieser Sprachkennung (oder Multi). Releases ohne Sprachkennung gelten als Englisch.</string>
     <string name="usenet_quality_none">Keine</string>
     <string name="usenet_quality_min_size">Kleinste Datei</string>
     <string name="usenet_quality_max_size">Größte Datei</string>

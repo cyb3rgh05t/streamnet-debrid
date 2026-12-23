@@ -1845,6 +1845,8 @@
     <string name="usenet_quality_max_res">Highest resolution</string>
     <string name="usenet_quality_source">Preferred source</string>
     <string name="usenet_quality_source_desc">Shown first within the same resolution</string>
+    <string name="usenet_quality_language">Language</string>
+    <string name="usenet_quality_language_desc">Only releases tagged with this language (or Multi) show. Releases without a language tag count as English.</string>
     <string name="usenet_quality_none">None</string>
     <string name="usenet_quality_min_size">Smallest file</string>
     <string name="usenet_quality_max_size">Largest file</string>

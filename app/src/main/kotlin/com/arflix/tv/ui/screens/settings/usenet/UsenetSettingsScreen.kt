@@ -394,6 +394,13 @@ private fun QualitySection(quality: UsenetQualityFilter, update: ((UsenetQuality
         value = quality.preferredSource.ifBlank { stringResource(R.string.usenet_quality_none) },
         onClick = { update { it.copy(preferredSource = next(sources, it.preferredSource)) } }
     )
+    val languages = listOf("") + UsenetQualityFilter.LANGUAGES
+    UsenetRow(
+        title = stringResource(R.string.usenet_quality_language),
+        subtitle = stringResource(R.string.usenet_quality_language_desc),
+        value = quality.language.takeIf { it.isNotBlank() }?.let { languageName(it) } ?: any,
+        onClick = { update { it.copy(language = next(languages, it.language.takeIf { l -> l in languages } ?: "")) } }
+    )
     val minSizes = listOf(0, 300, 1024, 2048, 5120)
     UsenetRow(
         title = stringResource(R.string.usenet_quality_min_size),
@@ -425,6 +432,13 @@ private fun QualitySection(quality: UsenetQualityFilter, update: ((UsenetQuality
         ),
         onClick = { update { it.copy(sort = next(sorts, it.sort.takeIf { s -> s in sorts } ?: UsenetQualityFilter.SORT_QUALITY)) } }
     )
+}
+
+/** The language's own name in the app's language ("de" -> "Deutsch" / "German"). */
+private fun languageName(code: String): String {
+    val locale = java.util.Locale.forLanguageTag(code)
+    return locale.getDisplayLanguage(java.util.Locale.getDefault()).ifBlank { code }
+        .replaceFirstChar { it.uppercase() }
 }
 
 private fun sizeLabel(mb: Int, any: String): String = when {
