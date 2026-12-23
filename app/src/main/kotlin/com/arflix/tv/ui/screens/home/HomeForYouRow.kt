@@ -2,6 +2,7 @@ package com.arflix.tv.ui.screens.home
 
 import com.arflix.tv.data.model.Category
 import com.arflix.tv.data.model.MediaItem
+import kotlin.random.Random
 
 /*
  * The TV Home "For you" billboard: a strip on top of the rows whose slides mix a few reasons to
@@ -12,8 +13,13 @@ import com.arflix.tv.data.model.MediaItem
 internal const val HOME_FOR_YOU_ROW_ID = "home_for_you"
 internal const val HOME_FOR_YOU_MAX_SLIDES = 6
 internal const val HOME_FOR_YOU_MIN_SLIDES = 3
+/** How many of the first watchlist / popular titles the slides are drawn from. */
+internal const val HOME_FOR_YOU_POOL = 12
 /** How long the billboard stays on a slide before it moves on by itself. */
 internal const val HOME_FOR_YOU_AUTOSCROLL_MS = 8_000L
+
+/** Fixed for the app's lifetime: the billboard varies from start to start, not while browsing or coming back. */
+internal val homeForYouSessionSeed: Long = System.nanoTime()
 
 /** Why a slide is shown. */
 internal enum class HomeForYouKind { CONTINUE, WATCHLIST, POPULAR }
@@ -57,15 +63,21 @@ internal fun buildHomeForYou(
     popularSeries: List<MediaItem>,
     title: String,
     source: HomeForYouSource = HomeForYouSource.MIX,
+    random: Random? = null,
 ): HomeForYou? {
     fun usable(items: List<MediaItem>, allowWatched: Boolean): List<MediaItem> = items.filter {
         it.id > 0 && !it.isPlaceholder && it.hasArtwork() && !it.isSpecialRowItem() && (allowWatched || !it.isWatched)
     }
+    // Watchlist and popular titles are drawn from the first few instead of always showing the same ones;
+    // Continue Watching stays in order of recency.
+    fun varied(items: List<MediaItem>): List<MediaItem> =
+        if (random == null) items else items.take(HOME_FOR_YOU_POOL).shuffled(random)
 
-    val popular = usable(popularMovies, allowWatched = false).zipAlternating(usable(popularSeries, allowWatched = false))
+    val popular = varied(usable(popularMovies, allowWatched = false))
+        .zipAlternating(varied(usable(popularSeries, allowWatched = false)))
     val allSources = listOf(
         HomeForYouKind.CONTINUE to usable(continueWatching, allowWatched = true),
-        HomeForYouKind.WATCHLIST to usable(watchlist, allowWatched = false),
+        HomeForYouKind.WATCHLIST to varied(usable(watchlist, allowWatched = false)),
         HomeForYouKind.POPULAR to popular,
     )
 

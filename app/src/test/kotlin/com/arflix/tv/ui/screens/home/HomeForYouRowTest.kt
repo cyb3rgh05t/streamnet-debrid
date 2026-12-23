@@ -16,7 +16,29 @@ class HomeForYouRowTest {
         movies: List<MediaItem> = emptyList(),
         series: List<MediaItem> = emptyList(),
         source: HomeForYouSource = HomeForYouSource.MIX,
-    ) = buildHomeForYou(cw, wl, movies, series, "For you", source)
+        random: kotlin.random.Random? = null,
+    ) = buildHomeForYou(cw, wl, movies, series, "For you", source, random)
+
+    @Test
+    fun withARandomWatchlistAndPopularVaryButContinueWatchingKeepsItsOrder() {
+        fun run(seed: Int) = build(
+            cw = listOf(item(1), item(2)),
+            wl = (100..130).map { item(it) },
+            movies = (200..230).map { item(it) },
+            series = (300..330).map { item(it, MediaType.TV) },
+            random = kotlin.random.Random(seed),
+        )!!
+
+        val results = (1..8).map { run(it) }
+        results.forEach { result ->
+            val ids = result.category.items.map { it.id }
+            assertThat(ids.first()).isEqualTo(1)
+            ids.filter { it in 100..130 }.forEach { assertThat(it).isIn(100 until 100 + HOME_FOR_YOU_POOL) }
+            ids.filter { it in 200..230 }.forEach { assertThat(it).isIn(200 until 200 + HOME_FOR_YOU_POOL) }
+        }
+        assertThat(results.map { it.category.items.map { item -> item.id } }.toSet().size).isGreaterThan(1)
+        assertThat(run(3).category.items.map { it.id }).isEqualTo(run(3).category.items.map { it.id })
+    }
 
     @Test
     fun aSingleSourceUsesOnlyThatReasonAndFillsUpToTheCap() {

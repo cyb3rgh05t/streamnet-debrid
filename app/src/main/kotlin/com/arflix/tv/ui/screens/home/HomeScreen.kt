@@ -231,6 +231,7 @@ import kotlinx.coroutines.withContext
 import dagger.hilt.android.EntryPointAccessors
 import com.arflix.tv.ui.components.TrailerPlayerEntryPoint
 import kotlin.math.max
+import kotlin.random.Random
 import kotlin.math.min
 import kotlin.math.abs
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -988,6 +989,7 @@ fun HomeScreen(
                 popularSeries = rowItems("trending_tv"),
                 title = forYouTitle,
                 source = billboardSource,
+                random = Random(homeForYouSessionSeed),
             )
         }
     }
