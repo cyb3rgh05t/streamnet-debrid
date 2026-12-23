@@ -24,6 +24,7 @@
         --muted: #a3a3a3;
         --accent: #e5a209;
         --accent-soft: rgba(229, 162, 9, 0.12);
+        --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 17 17 7M8 7h9v9'/%3E%3C/svg%3E");
       }
       * {
         box-sizing: border-box;
@@ -33,7 +34,7 @@
         min-height: 100vh;
         display: grid;
         place-items: center;
-        padding: 32px 16px;
+        padding: 40px 16px;
         color: var(--text);
         background: var(--bg);
         font-family:
@@ -45,10 +46,10 @@
           sans-serif;
       }
       .page {
-        width: min(760px, 100%);
+        width: min(1040px, 100%);
       }
       header {
-        margin-bottom: 36px;
+        margin-bottom: 40px;
         text-align: center;
       }
       .brand {
@@ -66,16 +67,37 @@
         margin: 0;
         color: var(--muted);
       }
+      .section + .section {
+        margin-top: 36px;
+      }
+      .eyebrow {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin: 0 0 14px;
+        color: var(--accent);
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+      .eyebrow::after {
+        content: "";
+        flex: 1;
+        height: 1px;
+        background: var(--line);
+      }
       .cards {
         display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: 20px;
       }
       .card {
+        position: relative;
         display: grid;
-        grid-template-rows: 96px auto 1fr auto;
-        gap: 16px;
-        padding: 28px 24px 24px;
+        grid-template-rows: 104px auto 1fr auto;
+        gap: 14px;
+        padding: 20px 22px 22px;
         color: inherit;
         text-decoration: none;
         background: var(--surface);
@@ -85,34 +107,43 @@
         transition:
           border-color 0.15s ease,
           background 0.15s ease,
-          transform 0.15s ease;
+          transform 0.15s ease,
+          box-shadow 0.15s ease;
       }
       .card:hover,
       .card:focus-visible {
         background: var(--raised);
         border-color: rgba(229, 162, 9, 0.45);
         border-top-color: var(--accent);
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
         transform: translateY(-2px);
         outline: none;
       }
       .logo {
         display: grid;
         place-items: center;
+        padding: 12px;
+        background: radial-gradient(
+          ellipse at center,
+          var(--accent-soft),
+          transparent 72%
+        );
+        border-radius: 12px;
       }
       .logo img {
         max-width: 100%;
-        max-height: 80px;
+        max-height: 72px;
         object-fit: contain;
       }
       .card h2 {
         margin: 0;
-        font-size: 18px;
+        font-size: 17px;
         text-align: center;
       }
       .card p {
         margin: 0;
         color: var(--muted);
-        font-size: 14px;
+        font-size: 13.5px;
         line-height: 1.55;
         text-align: center;
       }
@@ -127,13 +158,46 @@
         border-radius: 8px;
         font-size: 14px;
         font-weight: 600;
+        transition:
+          background 0.15s ease,
+          color 0.15s ease;
       }
-      .open svg {
+      .open::after {
+        content: "";
         width: 18px;
         height: 18px;
+        background: currentColor;
+        -webkit-mask: var(--arrow) center / contain no-repeat;
+        mask: var(--arrow) center / contain no-repeat;
+      }
+      .card:hover .open,
+      .card:focus-visible .open {
+        color: #141414;
+        background: var(--accent);
+      }
+      /* The two entry points for users are wide cards with the logo on the left. */
+      .card.wide {
+        grid-column: span 2;
+        grid-template-columns: 200px 1fr;
+        grid-template-rows: auto 1fr auto;
+        column-gap: 24px;
+        padding: 22px 24px;
+      }
+      .card.wide .logo {
+        grid-row: 1 / 4;
+        align-self: stretch;
+      }
+      .card.wide h2,
+      .card.wide p {
+        text-align: left;
+      }
+      .card.wide .open {
+        justify-self: start;
+        min-width: 150px;
+        padding: 0 18px;
       }
       footer {
-        margin-top: 32px;
+        margin-top: 40px;
         color: var(--muted);
         font-size: 12px;
         line-height: 1.8;
@@ -142,11 +206,31 @@
       .heart {
         color: #ef4444;
       }
+      @media (max-width: 900px) {
+        .cards {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
       @media (max-width: 640px) {
         .cards {
           grid-template-columns: 1fr;
           max-width: 440px;
           margin: 0 auto;
+        }
+        .card.wide {
+          grid-column: auto;
+          grid-template-columns: 1fr;
+          grid-template-rows: 104px auto 1fr auto;
+        }
+        .card.wide .logo {
+          grid-row: auto;
+        }
+        .card.wide h2,
+        .card.wide p {
+          text-align: center;
+        }
+        .card.wide .open {
+          justify-self: stretch;
         }
       }
     </style>
@@ -163,101 +247,78 @@
         <p>Wähle das Panel, das du öffnen möchtest.</p>
       </header>
 
-      <main class="cards">
-        <a class="card" href="https://auth.mystreamnet.club/admin" target="_blank" rel="noopener noreferrer">
-          <div class="logo">
-            <img src="/assets/streamnet-cloud-logo.svg" alt="" />
-          </div>
-          <h2>StreamNet Cloud</h2>
-          <p>
-            Accounts, Remote Config, Statistiken, E-Mails und Wartung der Cloud.
-          </p>
-          <span class="open">
-            Öffnen
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M7 17 17 7M8 7h9v9" />
-            </svg>
-          </span>
-        </a>
+      <section class="section">
+        <h3 class="eyebrow">Für Nutzer</h3>
+        <div class="cards">
+          <a class="card wide" href="https://web.streamnet.live/" target="_blank" rel="noopener noreferrer">
+            <div class="logo">
+              <img src="/assets/streamnet-app-logo.svg" alt="" />
+            </div>
+            <h2>Web-Player</h2>
+            <p>
+              StreamNet im Browser: Filme, Serien und Live-TV mit deinem
+              Cloud-Konto ansehen.
+            </p>
+            <span class="open">Öffnen</span>
+          </a>
 
-        <a class="card" href="https://nimbus.streamnet.live/pZoEEOmS/" target="_blank" rel="noopener noreferrer">
-          <div class="logo">
-            <img src="/assets/streamnet-tv-logo.svg" alt="" />
-          </div>
-          <h2>IPTV-Panel</h2>
-          <p>Lines, Pakete, Bouquets und Kunden des StreamNet-TV-Panels.</p>
-          <span class="open">
-            Öffnen
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M7 17 17 7M8 7h9v9" />
-            </svg>
-          </span>
-        </a>
+          <a class="card wide" href="https://auth.mystreamnet.club/" target="_blank" rel="noopener noreferrer">
+            <div class="logo">
+              <img src="/assets/streamnet-cloud-icon.svg" alt="" />
+            </div>
+            <h2>Cloud-Konto erstellen</h2>
+            <p>
+              Neues StreamNet-Cloud-Konto anlegen oder anmelden, um Profile und
+              Einstellungen auf allen Geräten zu synchronisieren.
+            </p>
+            <span class="open">Konto erstellen</span>
+          </a>
+        </div>
+      </section>
 
-        <a class="card" href="https://nzbstreamer.mystreamnet.club/admin/" target="_blank" rel="noopener noreferrer">
-          <div class="logo">
-            <img
-              src="/assets/panel-nzbstreamer.svg"
-              alt=""
-              style="height: 72px"
-            />
-          </div>
-          <h2>NZBStreamer</h2>
-          <p>Addon-Einstellungen, Indexer, Profile und Streaming-Aktivität.</p>
-          <span class="open">
-            Öffnen
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M7 17 17 7M8 7h9v9" />
-            </svg>
-          </span>
-        </a>
+      <section class="section">
+        <h3 class="eyebrow">Verwaltung</h3>
+        <main class="cards">
+          <a class="card" href="https://auth.mystreamnet.club/admin" target="_blank" rel="noopener noreferrer">
+            <div class="logo">
+              <img src="/assets/streamnet-cloud-logo.svg" alt="" />
+            </div>
+            <h2>StreamNet Cloud</h2>
+            <p>
+              Accounts, Remote Config, Statistiken, E-Mails und Wartung der
+              Cloud.
+            </p>
+            <span class="open">Öffnen</span>
+          </a>
 
-        <a class="card" href="https://komandorr.mystreamnet.club/" target="_blank" rel="noopener noreferrer">
-          <div class="logo">
-            <img src="/assets/panel-komandorr.svg" alt="" />
-          </div>
-          <h2>Komandorr</h2>
-          <p>Server, Plex, Downloads, Uploads und Speicher im Überblick.</p>
-          <span class="open">
-            Öffnen
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M7 17 17 7M8 7h9v9" />
-            </svg>
-          </span>
-        </a>
-      </main>
+          <a class="card" href="https://nimbus.streamnet.live/pZoEEOmS/" target="_blank" rel="noopener noreferrer">
+            <div class="logo">
+              <img src="/assets/streamnet-tv-logo.svg" alt="" />
+            </div>
+            <h2>IPTV-Panel</h2>
+            <p>Lines, Pakete, Bouquets und Kunden des StreamNet-TV-Panels.</p>
+            <span class="open">Öffnen</span>
+          </a>
+
+          <a class="card" href="https://nzbstreamer.mystreamnet.club/admin/" target="_blank" rel="noopener noreferrer">
+            <div class="logo">
+              <img src="/assets/panel-nzbstreamer.svg" alt="" />
+            </div>
+            <h2>NZBStreamer</h2>
+            <p>Addon-Einstellungen, Indexer, Profile und Streaming-Aktivität.</p>
+            <span class="open">Öffnen</span>
+          </a>
+
+          <a class="card" href="https://komandorr.mystreamnet.club/" target="_blank" rel="noopener noreferrer">
+            <div class="logo">
+              <img src="/assets/panel-komandorr.svg" alt="" />
+            </div>
+            <h2>Komandorr</h2>
+            <p>Server, Plex, Downloads, Uploads und Speicher im Überblick.</p>
+            <span class="open">Öffnen</span>
+          </a>
+        </main>
+      </section>
 
       <footer>
         © 2014 – <span id="year">2026</span><br />
