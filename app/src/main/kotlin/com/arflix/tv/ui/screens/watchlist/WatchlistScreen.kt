@@ -762,14 +762,6 @@ fun WatchlistScreen(
                     countLabel = countLabel,
                     isMobile = true
                 )
-            } else {
-                val heroItem = visibleLibraryItems.getOrNull(focusedItemIndex.coerceAtLeast(0))
-                LibraryHero(
-                    item = heroItem,
-                    logoUrl = heroItem?.let { logoUrls[watchlistLogoKey(it)] },
-                    label = headerTitle,
-                    countLabel = countLabel
-                )
             }
 
             ProviderTabs(
@@ -783,12 +775,22 @@ fun WatchlistScreen(
                 showLibraryControls = true,
                 showProviders = showProviderTabs,
                 isMobile = isMobile,
+                countLabel = countLabel,
                 onSelect = ::activateProvider,
                 onFilterSelect = { index ->
                     filterFocusIndex = index
                     activateFilter(index)
                 }
             )
+
+            if (!isMobile) {
+                val heroItem = visibleLibraryItems.getOrNull(focusedItemIndex.coerceAtLeast(0))
+                LibraryHero(
+                    item = heroItem,
+                    logoUrl = heroItem?.let { logoUrls[watchlistLogoKey(it)] },
+                    label = headerTitle
+                )
+            }
 
             HomeLibraryContent(
                 state = activeLibraryState,
@@ -926,6 +928,7 @@ private fun ProviderTabs(
     showLibraryControls: Boolean,
     showProviders: Boolean,
     isMobile: Boolean,
+    countLabel: String? = null,
     onSelect: (Int) -> Unit,
     onFilterSelect: (Int) -> Unit
 ) {
@@ -941,6 +944,58 @@ private fun ProviderTabs(
             tabListState.animateScrollToItem(focusedTabIndex)
         }
     }
+    if (!isMobile) {
+        // TV: tabs on the left, count and controls (type, sort, search, refresh) on the right.
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(end = 24.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            LazyRow(
+                state = tabListState,
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 1.dp),
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (showProviders) itemsIndexed(providers, key = { _, provider -> provider.id }) { index, provider ->
+                    LibraryTextTab(
+                        label = provider.label,
+                        selected = index == selectedIndex,
+                        focused = index == focusedIndex,
+                        accent = uiAccent
+                    )
+                }
+            }
+            if (countLabel != null) {
+                Text(
+                    text = countLabel,
+                    style = ArflixTypography.caption.copy(fontSize = 12.sp),
+                    color = Color.White.copy(alpha = 0.6f),
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 12.dp)
+                )
+            }
+            if (showLibraryControls) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    filters.forEachIndexed { index, filter ->
+                        LibraryFilterControl(
+                            state = libraryState,
+                            filter = filter,
+                            index = index,
+                            selectedTypeFilter = selectedTypeFilter,
+                            focusedFilterIndex = focusedFilterIndex,
+                            isMobile = false,
+                            onSelect = { onFilterSelect(index) }
+                        )
+                    }
+                }
+            }
+        }
+        return
+    }
     LazyRow(
         state = tabListState,
         modifier = Modifier.fillMaxWidth(),
@@ -949,24 +1004,15 @@ private fun ProviderTabs(
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (showProviders) itemsIndexed(providers, key = { _, provider -> provider.id }) { index, provider ->
-            if (isMobile) {
-                SelectablePill(
-                    label = provider.label,
-                    selected = index == selectedIndex,
-                    focused = index == focusedIndex,
-                    accent = uiAccent,
-                    modifier = Modifier.clickable { onSelect(index) },
-                    leading = if (provider.isWatchlist) null else uiAccent,
-                    compact = true
-                )
-            } else {
-                LibraryTextTab(
-                    label = provider.label,
-                    selected = index == selectedIndex,
-                    focused = index == focusedIndex,
-                    accent = uiAccent
-                )
-            }
+            SelectablePill(
+                label = provider.label,
+                selected = index == selectedIndex,
+                focused = index == focusedIndex,
+                accent = uiAccent,
+                modifier = Modifier.clickable { onSelect(index) },
+                leading = if (provider.isWatchlist) null else uiAccent,
+                compact = true
+            )
         }
         if (showLibraryControls) {
             itemsIndexed(filters, key = { index, filter -> "library-control-$index-${filter.label}" }) { index, filter ->
@@ -1429,8 +1475,7 @@ private fun ColumnScope.LibraryResults(
 private fun LibraryHero(
     item: MediaItem?,
     logoUrl: String?,
-    label: String,
-    countLabel: String?
+    label: String
 ) {
     val accent = resolveAccentColor(fallback = Pink)
     Column(
@@ -1439,21 +1484,11 @@ private fun LibraryHero(
             .height(128.dp)
             .padding(start = 24.dp, end = 24.dp, top = 2.dp, bottom = 4.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = label.uppercase(),
-                style = ArflixTypography.caption.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
-                color = accent
-            )
-            if (countLabel != null) {
-                Text(
-                    text = countLabel,
-                    style = ArflixTypography.caption.copy(fontSize = 11.sp),
-                    color = Color.White.copy(alpha = 0.55f),
-                    modifier = Modifier.padding(start = 10.dp)
-                )
-            }
-        }
+        Text(
+            text = label.uppercase(),
+            style = ArflixTypography.caption.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
+            color = accent
+        )
         if (item == null) return@Column
         key(item.mediaType, item.id) {
             var logoFailed by remember(logoUrl) { mutableStateOf(false) }
