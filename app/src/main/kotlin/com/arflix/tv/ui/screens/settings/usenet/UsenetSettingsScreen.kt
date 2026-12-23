@@ -14,12 +14,21 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.Dns
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,6 +43,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -46,15 +56,19 @@ import com.arflix.tv.data.usenet.NewznabIndexer
 import com.arflix.tv.data.usenet.UsenetQualityFilter
 import com.arflix.tv.data.usenet.UsenetSource
 import com.arflix.tv.data.usenet.UsenetServerConfig
+import com.arflix.tv.ui.components.SettingsToggleRow
 import com.arflix.tv.ui.screens.settings.InputField
 import com.arflix.tv.ui.screens.settings.InputModal
 import com.arflix.tv.ui.screens.settings.ToggleField
+import com.arflix.tv.ui.skin.resolveAccentColor
+import com.arflix.tv.ui.theme.AccentYellow
 import com.arflix.tv.ui.theme.ArflixTypography
 import com.arflix.tv.ui.theme.ErrorRed
 import com.arflix.tv.ui.theme.SuccessGreen
 import com.arflix.tv.ui.theme.TextPrimary
 import com.arflix.tv.ui.theme.TextSecondary
 import com.arflix.tv.ui.theme.appBackgroundDark
+import com.arflix.tv.ui.theme.contrastingContentColor
 import com.arflix.tv.util.LocalDeviceType
 
 /**
@@ -105,6 +119,16 @@ fun UsenetSettingsScreen(
                         tint = TextPrimary,
                         modifier = Modifier.clickable { onBack() }.padding(end = 16.dp)
                     )
+                    val headerAccent = resolveAccentColor(fallback = AccentYellow)
+                    Box(
+                        modifier = Modifier
+                            .padding(end = 12.dp)
+                            .background(headerAccent.copy(alpha = 0.12f), RoundedCornerShape(8.dp))
+                            .border(1.dp, headerAccent.copy(alpha = 0.24f), RoundedCornerShape(8.dp))
+                            .padding(8.dp)
+                    ) {
+                        Icon(imageVector = Icons.Default.Cloud, contentDescription = null, tint = headerAccent, modifier = Modifier.size(20.dp))
+                    }
                     Text(text = stringResource(R.string.usenet_title), style = ArflixTypography.sectionTitle, color = TextPrimary)
                 }
             }
@@ -116,11 +140,18 @@ fun UsenetSettingsScreen(
             )
             Spacer(Modifier.height(6.dp))
 
-            UsenetRow(
+            var enabledFocused by remember { mutableStateOf(false) }
+            SettingsToggleRow(
+                icon = Icons.Default.Cloud,
                 title = stringResource(R.string.usenet_enabled),
-                value = stringResource(if (settings.enabled) R.string.on else R.string.off),
-                modifier = Modifier.focusRequester(firstRow),
-                onClick = { viewModel.setEnabled(!settings.enabled) }
+                subtitle = "",
+                isEnabled = settings.enabled,
+                isFocused = enabledFocused,
+                onToggle = { viewModel.setEnabled(it) },
+                modifier = Modifier
+                    .widthIn(max = 900.dp)
+                    .focusRequester(firstRow)
+                    .onFocusChanged { enabledFocused = it.isFocused }
             )
 
             SectionLabel(stringResource(R.string.usenet_providers))
@@ -129,6 +160,7 @@ fun UsenetSettingsScreen(
                 UsenetRow(
                     title = stringResource(R.string.usenet_provider_not_set),
                     value = stringResource(R.string.usenet_set_up),
+                    icon = Icons.Default.Dns,
                     onClick = { editServerIndex = -1 }
                 )
             }
@@ -145,6 +177,7 @@ fun UsenetSettingsScreen(
                     subtitle = "$role · " + checkText(check).ifBlank { details },
                     subtitleColor = checkColor(check),
                     value = stringResource(R.string.usenet_edit),
+                    icon = Icons.Default.Dns,
                     onClick = { editServerIndex = index }
                 )
             }
@@ -152,12 +185,14 @@ fun UsenetSettingsScreen(
                 UsenetRow(
                     title = stringResource(R.string.usenet_add_provider),
                     subtitle = stringResource(R.string.usenet_add_provider_desc),
-                    value = "+",
+                    value = "",
+                    icon = Icons.Default.Add,
                     onClick = { editServerIndex = -1 }
                 )
                 UsenetRow(
                     title = stringResource(if (providers.size > 1) R.string.usenet_test_connections else R.string.usenet_test_connection),
                     value = "",
+                    icon = Icons.Default.Refresh,
                     onClick = { viewModel.testAllServers() }
                 )
             }
@@ -170,12 +205,14 @@ fun UsenetSettingsScreen(
                     subtitle = checkText(check).ifBlank { idx.url },
                     subtitleColor = checkColor(check),
                     value = stringResource(R.string.usenet_edit),
+                    icon = Icons.Default.Search,
                     onClick = { editIndexerId = idx.id }
                 )
             }
             UsenetRow(
                 title = stringResource(R.string.usenet_add_indexer),
-                value = "+",
+                value = "",
+                icon = Icons.Default.Add,
                 onClick = { editIndexerId = "" }
             )
 
@@ -342,12 +379,14 @@ private fun QualitySection(quality: UsenetQualityFilter, update: ((UsenetQuality
     UsenetRow(
         title = stringResource(R.string.usenet_quality_min_size),
         value = sizeLabel(quality.minSizeMb, any),
+        icon = Icons.Default.Storage,
         onClick = { update { it.copy(minSizeMb = next(minSizes, it.minSizeMb.takeIf { v -> v in minSizes } ?: 0)) } }
     )
     val maxSizes = listOf(0, 2048, 5120, 10240, 20480, 40960, 61440)
     UsenetRow(
         title = stringResource(R.string.usenet_quality_max_size),
         value = sizeLabel(quality.maxSizeMb, any),
+        icon = Icons.Default.Storage,
         onClick = { update { it.copy(maxSizeMb = next(maxSizes, it.maxSizeMb.takeIf { v -> v in maxSizes } ?: 0)) } }
     )
     UsenetRow(
@@ -394,46 +433,60 @@ private fun UsenetRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     subtitle: String = "",
-    subtitleColor: Color = TextSecondary
+    subtitleColor: Color = TextSecondary,
+    icon: ImageVector = Icons.Default.Tune
 ) {
     var focused by remember { mutableStateOf(false) }
+    val accent = resolveAccentColor(fallback = AccentYellow)
     val shape = RoundedCornerShape(12.dp)
     Row(
         modifier = modifier
             .fillMaxWidth()
             .widthIn(max = 900.dp)
             .onFocusChanged { focused = it.isFocused }
-            .background(if (focused) Color.White else Color.White.copy(alpha = 0.05f), shape)
-            .border(1.dp, Color.White.copy(alpha = if (focused) 0f else 0.08f), shape)
+            .background(if (focused) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.05f), shape)
+            .border(if (focused) 2.dp else 0.dp, if (focused) accent else Color.Transparent, shape)
             .clickable { onClick() }
-            .padding(horizontal = 18.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        Icon(imageVector = icon, contentDescription = null, tint = accent, modifier = Modifier.size(19.dp))
+        Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = ArflixTypography.cardTitle.copy(fontSize = 15.sp),
-                color = if (focused) Color.Black else TextPrimary,
+                style = ArflixTypography.cardTitle.copy(fontSize = 16.sp),
+                color = TextPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             if (subtitle.isNotBlank()) {
                 Text(
                     text = subtitle,
-                    style = ArflixTypography.caption.copy(fontSize = 12.sp),
-                    color = if (focused) Color.Black.copy(alpha = 0.7f) else subtitleColor,
+                    style = ArflixTypography.caption.copy(fontSize = 13.sp, lineHeight = 17.sp),
+                    color = subtitleColor,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
         }
         if (value.isNotBlank()) {
-            Text(
-                text = value,
-                style = ArflixTypography.label.copy(fontSize = 13.sp),
-                color = if (focused) Color.Black else TextSecondary,
-                modifier = Modifier.padding(start = 12.dp)
-            )
+            Spacer(Modifier.width(12.dp))
+            Box(
+                modifier = Modifier
+                    .background(if (focused) accent else accent.copy(alpha = 0.14f), RoundedCornerShape(999.dp))
+                    .border(1.dp, accent.copy(alpha = if (focused) 0.85f else 0.32f), RoundedCornerShape(999.dp))
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = value.uppercase(),
+                    style = ArflixTypography.label.copy(fontSize = 11.sp, letterSpacing = 0.5.sp),
+                    color = if (focused) contrastingContentColor(accent) else accent,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
