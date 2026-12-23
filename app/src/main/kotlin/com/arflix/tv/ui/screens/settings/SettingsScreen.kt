@@ -296,7 +296,7 @@ private val tvGeneralSectionIds = setOf(
 internal fun settingsSectionOrder(): List<String> = listOf(
     "appearance", "profiles", "cloud_sync", "accounts", "discord", "playback", "language",
     "subtitles", "ai_subtitles", "iptv", "stremio", "offline_downloads",
-    "catalogs", "home_server", "network", "info_updates"
+    "catalogs", "home_server", "usenet", "network", "info_updates"
 )
 
 internal fun settingsAddonIndex(rowIndex: Int, addonCount: Int): Int? =
@@ -412,6 +412,7 @@ fun SettingsScreen(
     onNavigateToWatchlist: () -> Unit = {},
     onNavigateToOffline: () -> Unit = {},
     onNavigateToTelegramSettings: () -> Unit = {},
+    onNavigateToUsenetSettings: () -> Unit = {},
     onPlayOfflineDownload: (OfflineDownloadItem) -> Unit = {},
     onSwitchProfile: () -> Unit = {},
     onBack: () -> Unit = {}
@@ -628,6 +629,7 @@ fun SettingsScreen(
             "offline_downloads" -> uiState.offlineDownloads.size.coerceAtLeast(1) - 1
             "accounts" -> 7 // Accounts and tracking routing
             "discord" -> 0 // Discord Rich Presence
+            "usenet" -> 0 // Opens the Usenet settings page
             "cloud_sync" -> 3 // Cloud account, sync, pull and account deletion
             "info_updates" -> 2 // App update, privacy policy and diagnostics sharing
             else -> 0
@@ -1500,6 +1502,7 @@ fun SettingsScreen(
                                                 }
                                             }
                                         }
+                                        "usenet" -> onNavigateToUsenetSettings()
                                         "offline_downloads" -> {
                                             uiState.offlineDownloads.getOrNull(contentFocusIndex)?.let { download ->
                                                 when {
@@ -1607,6 +1610,7 @@ fun SettingsScreen(
                 onAddCustomAddonClick = { showCustomAddonInput = true },
                 openCustomUserAgentDialog = { showCustomUserAgentDialog = true },
                 onNavigateToTelegram = onNavigateToTelegramSettings,
+                onNavigateToUsenet = onNavigateToUsenetSettings,
                 onDisconnectCloud = { showCloudDisconnectConfirm = true },
                 onDisconnectTrakt = { showTraktDisconnectConfirm = true },
                 onSetupSettingsPin = { showSettingsPinSetup = true }
@@ -1688,6 +1692,7 @@ fun SettingsScreen(
                                     "iptv" -> stringResource(R.string.iptv)
                                     "offline_downloads" -> stringResource(R.string.offline_downloads_section)
                                     "home_server" -> stringResource(R.string.settings_home_server)
+                                    "usenet" -> stringResource(R.string.usenet_title)
                                     "catalogs" -> stringResource(R.string.catalogs)
                                     "stremio" -> stringResource(R.string.addons)
                                     "accounts" -> stringResource(R.string.accounts)
@@ -1888,6 +1893,10 @@ fun SettingsScreen(
                             onTrackingReadMode = viewModel::setTrackingReadMode,
                             onTrackingWriteTarget = viewModel::setTrackingWriteTarget,
                             onNavigateToTelegram = onNavigateToTelegramSettings
+                        )
+                        "usenet" -> UsenetEntrySettings(
+                            focusedIndex = if (activeZone == Zone.CONTENT) contentFocusIndex else -1,
+                            onOpen = onNavigateToUsenetSettings
                         )
                         "discord" -> DiscordSettings(
                             focusedIndex = if (activeZone == Zone.CONTENT) contentFocusIndex else -1
@@ -4769,6 +4778,7 @@ private fun MobileSettingsLayout(
     onAddCustomAddonClick: () -> Unit,
     openCustomUserAgentDialog: () -> Unit = {},
     onNavigateToTelegram: () -> Unit = {},
+    onNavigateToUsenet: () -> Unit = {},
     onDisconnectCloud: () -> Unit = {},
     onDisconnectTrakt: () -> Unit = {},
     onSetupSettingsPin: () -> Unit = {}
@@ -4837,6 +4847,7 @@ private fun MobileSettingsLayout(
                 openAudioLanguagePicker = openAudioLanguagePicker,
                 onSwitchProfile = onSwitchProfile,
                 onNavigateToTelegram = onNavigateToTelegram,
+                onNavigateToUsenet = onNavigateToUsenet,
                 onSetupSettingsPin = onSetupSettingsPin
             )
         }
@@ -4979,6 +4990,7 @@ private fun MobileSettingsMainPage(
     openAudioLanguagePicker: () -> Unit,
     onSwitchProfile: () -> Unit,
     onNavigateToTelegram: () -> Unit = {},
+    onNavigateToUsenet: () -> Unit = {},
     onSetupSettingsPin: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -5101,7 +5113,8 @@ private fun MobileSettingsMainPage(
                 MobileSettingsNavRow(Icons.Default.LiveTv, "TV", onNavigate)
                 MobileSettingsNavRow(Icons.Default.Extension, "Addons", onNavigate)
                 MobileSettingsNavRow(Icons.Default.Widgets, "Catalogs", onNavigate)
-                MobileSettingsNavRow(Icons.Default.Cloud, "Home Server", onNavigate, showDivider = false)
+                MobileSettingsNavRow(Icons.Default.Cloud, "Home Server", onNavigate)
+                MobileSettingsNavRow(Icons.Default.Cloud, "Usenet", { onNavigateToUsenet() }, showDivider = false)
             }
         }
 
@@ -6031,7 +6044,7 @@ private fun tvSettingsSidebarGroup(section: String): String {
     return when (section) {
         "appearance", "accounts", "discord", "cloud_sync", "profiles" -> stringResource(R.string.settings_group_profile)
         "playback", "language", "subtitles", "ai_subtitles" -> stringResource(R.string.playback)
-        "iptv", "stremio", "offline_downloads", "catalogs", "home_server" -> stringResource(R.string.sources)
+        "iptv", "stremio", "offline_downloads", "catalogs", "home_server", "usenet" -> stringResource(R.string.sources)
         else -> stringResource(R.string.settings_group_system)
     }
 }
@@ -6577,6 +6590,7 @@ private fun tvSettingsSectionTitle(section: String): String {
         "network" -> stringResource(R.string.network)
         "iptv" -> stringResource(R.string.iptv)
         "home_server" -> stringResource(R.string.settings_home_server)
+        "usenet" -> stringResource(R.string.usenet_title)
         "catalogs" -> stringResource(R.string.catalogs)
         "stremio" -> stringResource(R.string.addons)
         "offline_downloads" -> stringResource(R.string.offline_downloads_section)
@@ -6600,6 +6614,7 @@ private fun tvSettingsSectionDescription(section: String): String {
         "network" -> stringResource(R.string.settings_desc_network)
         "iptv" -> stringResource(R.string.settings_desc_iptv)
         "home_server" -> stringResource(R.string.settings_desc_home_server)
+        "usenet" -> stringResource(R.string.usenet_settings_desc)
         "catalogs" -> stringResource(R.string.settings_desc_catalogs)
         "stremio" -> stringResource(R.string.settings_desc_stremio)
         "offline_downloads" -> stringResource(R.string.settings_desc_offline_downloads)
@@ -11360,6 +11375,26 @@ private fun AccountsSettings(
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
+private fun UsenetEntrySettings(focusedIndex: Int, onOpen: () -> Unit) {
+    Column {
+        AccountRow(
+            icon = Icons.Default.Cloud,
+            name = stringResource(R.string.usenet_title),
+            description = stringResource(R.string.usenet_settings_desc),
+            isConnected = false,
+            isWorking = false,
+            authCode = null,
+            authUrl = null,
+            isFocused = focusedIndex == 0,
+            onConnect = onOpen,
+            onDisconnect = {},
+            modifier = Modifier.settingsFocusSlot(0)
+        )
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
 private fun DiscordSettings(focusedIndex: Int) {
     val context = LocalContext.current
     val isDiscordLoggedIn by com.arflix.tv.ui.screens.details.discord.DiscordRpcManager.isLoggedInFlow.collectAsStateWithLifecycle(initialValue = false)
@@ -12859,7 +12894,7 @@ private fun InputModalLegacy(
  */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun InputModal(
+internal fun InputModal(
     title: String,
     supportingText: String? = null,
     helpText: String? = null,

@@ -6374,7 +6374,7 @@ private fun playbackErrorMessageFor(
     error: androidx.media3.common.PlaybackException,
     hasPlaybackStarted: Boolean
 ): String {
-    val reason = when (error.errorCode) {
+    val reason = usenetFailureReason(error) ?: when (error.errorCode) {
         androidx.media3.common.PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
         androidx.media3.common.PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED,
         androidx.media3.common.PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
@@ -6404,6 +6404,26 @@ private fun playbackErrorMessageFor(
 }
 
 /**
+ * The app's own Usenet stream server answers a failed start with the reason as text ("password
+ * protected", "articles are gone from your provider"); show that instead of a generic HTTP error.
+ */
+private fun usenetFailureReason(error: androidx.media3.common.PlaybackException): String? {
+    var cause: Throwable? = error
+    while (cause != null) {
+        if (cause is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) {
+            val uri = cause.dataSpec.uri
+            if (uri.host == "127.0.0.1" && uri.path.orEmpty().startsWith("/usenet/")) {
+                val text = cause.responseBody.toString(Charsets.UTF_8).trim().take(200)
+                return if (text.isNotEmpty()) "Usenet: $text" else null
+            }
+            return null
+        }
+        cause = cause.cause
+    }
+    return null
+}
+
+/**
  * Short, user-facing reason for a playback failure — shown on the "switching source" notice and the
  * terminal error. it unwraps the cause chain for an HTTP
  * status (blocked/removed/expired/rate-limited/unavailable) and otherwise distinguishes
@@ -6411,6 +6431,7 @@ private fun playbackErrorMessageFor(
  * a generic "failed".
  */
 private fun classifyPlaybackFailure(context: Context, error: androidx.media3.common.PlaybackException): String {
+    usenetFailureReason(error)?.let { return it }
     // Walk the cause chain looking for an HTTP status — the most actionable signal.
     var cause: Throwable? = error
     var httpStatus = -1

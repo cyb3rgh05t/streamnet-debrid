@@ -74,6 +74,7 @@ sealed class Screen(val route: String) {
         }
     }
     data object TelegramSettings : Screen("telegram_settings")
+    data object UsenetSettings : Screen("usenet_settings")
     data object ProfileSelection : Screen("profile_selection")
 
     data object Details : Screen("details/{mediaType}/{mediaId}?initialSeason={initialSeason}&initialEpisode={initialEpisode}") {
@@ -447,6 +448,7 @@ fun AppNavigation(
                 onNavigateToWatchlist = { navigateTopLevel(Screen.Watchlist.route) },
                 onNavigateToOffline = { navigateTopLevel(Screen.Offline.route) },
                 onNavigateToTelegramSettings = { navController.navigate(Screen.TelegramSettings.route) },
+                onNavigateToUsenetSettings = { navController.navigate(Screen.UsenetSettings.route) },
                 onPlayOfflineDownload = { download ->
                     val type = download.mediaType ?: return@SettingsScreen
                     navController.navigate(
@@ -478,6 +480,11 @@ fun AppNavigation(
         // Telegram settings screen
         composable(Screen.TelegramSettings.route) {
             TelegramSettingsScreen(onBack = { navController.popBackStack() })
+        }
+
+        // Usenet settings screen (provider + Newznab indexers)
+        composable(Screen.UsenetSettings.route) {
+            com.arflix.tv.ui.screens.settings.usenet.UsenetSettingsScreen(onBack = { navController.popBackStack() })
         }
 
         // Profile selection screen

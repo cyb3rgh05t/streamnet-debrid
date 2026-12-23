@@ -20,6 +20,7 @@ import com.arflix.tv.data.model.MediaType
 import com.arflix.tv.data.model.QualityFilterConfig
 import com.arflix.tv.data.model.RuntimeKind
 import com.arflix.tv.data.telegram.TelegramSourceResolver
+import com.arflix.tv.data.usenet.UsenetRepository
 import com.arflix.tv.data.model.ProxyHeaders as ModelProxyHeaders
 import com.arflix.tv.data.model.StreamBehaviorHints as ModelStreamBehaviorHints
 import com.arflix.tv.data.model.StreamSource
@@ -333,7 +334,8 @@ class StreamRepository @Inject constructor(
     private val httpLocalScraperRuntime: HttpLocalScraperRuntime,
     private val homeServerRepository: HomeServerRepository,
     private val invalidationBus: CloudSyncInvalidationBus,
-    private val telegramSourceResolver: TelegramSourceResolver
+    private val telegramSourceResolver: TelegramSourceResolver,
+    private val usenetRepository: dagger.Lazy<UsenetRepository>? = null
 ) {
     private val gson = Gson()
     private val TAG = "StreamRepository"
@@ -2362,7 +2364,7 @@ class StreamRepository @Inject constructor(
                 profileId = profileId,
                 type = "movie",
                 imdbId = imdbId,
-                addonRevision = streamAddonConfigurationRevision(streamAddons)
+                addonRevision = streamAddonConfigurationRevision(streamAddons) + usenetCacheRevision()
             )
             if (!forceRefresh) {
                 var warmCache: CachedStreamResult? = null
@@ -2404,7 +2406,8 @@ class StreamRepository @Inject constructor(
 
             val prioritizedAddons = streamAddons.sortedByDescending { getAddonHealthBias(it.id) }
             val telegramEnabled = telegramSourceResolver.isEnabled()
-            if (prioritizedAddons.isEmpty() && !telegramEnabled) {
+            val usenetEnabled = usenetSourceActive()
+            if (prioritizedAddons.isEmpty() && !telegramEnabled && !usenetEnabled) {
                 Log.w(
                     TAG,
                     "[StreamFetch][Movie] no enabled streaming addons imdbId=$imdbId"
@@ -2436,13 +2439,13 @@ class StreamRepository @Inject constructor(
 
             Log.d(
                 TAG,
-                "[StreamFetch][Movie] querying addons imdbId=$imdbId stremio=${prioritizedAddons.size} telegram=$telegramEnabled"
+                "[StreamFetch][Movie] querying addons imdbId=$imdbId stremio=${prioritizedAddons.size} telegram=$telegramEnabled usenet=$usenetEnabled"
             )
 
             val mutex = Mutex()
             val aggregatedStreams = mutableListOf<StreamSource>()
             var completed = 0
-            val totalAddons = prioritizedAddons.size + (if (telegramEnabled) 1 else 0)
+            val totalAddons = prioritizedAddons.size + (if (telegramEnabled) 1 else 0) + (if (usenetEnabled) 1 else 0)
 
             suspend fun sendProgress() {
                 // Dedup is scoped PER ADDON (addonId in the key, here and at every other stream
@@ -2526,6 +2529,24 @@ class StreamRepository @Inject constructor(
                     }
                     mutex.withLock {
                         aggregatedStreams.addAll(telegramStreams)
+                        completed += 1
+                        sendProgress()
+                    }
+                }
+            }
+
+            if (usenetEnabled) {
+                launch {
+                    val usenetStreams = try {
+                        usenetRepository?.get()?.resolveMovie(imdbId = imdbId, title = title, year = year).orEmpty()
+                    } catch (e: Exception) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
+
+                        Log.e(TAG, "[StreamFetch][Movie] usenet resolve failed", e)
+                        emptyList()
+                    }
+                    mutex.withLock {
+                        aggregatedStreams.addAll(usenetStreams)
                         completed += 1
                         sendProgress()
                     }
@@ -2857,7 +2878,7 @@ class StreamRepository @Inject constructor(
                 season = season,
                 episode = episode,
                 providerEpisodeId = animeQueryOverride,
-                addonRevision = streamAddonConfigurationRevision(streamAddons)
+                addonRevision = streamAddonConfigurationRevision(streamAddons) + usenetCacheRevision()
             )
             if (!forceRefresh) {
                 var staleCache: CachedStreamResult? = null
@@ -2887,7 +2908,8 @@ class StreamRepository @Inject constructor(
 
             val prioritizedAddons = streamAddons.sortedByDescending { getAddonHealthBias(it.id) }
             val telegramEnabled = telegramSourceResolver.isEnabled()
-            if (prioritizedAddons.isEmpty() && !telegramEnabled) {
+            val usenetEnabled = usenetSourceActive()
+            if (prioritizedAddons.isEmpty() && !telegramEnabled && !usenetEnabled) {
                 Log.w(
                     TAG,
                     "[StreamFetch][Episode] no enabled streaming addons imdbId=$imdbId season=$season episode=$episode"
@@ -2912,13 +2934,14 @@ class StreamRepository @Inject constructor(
 
             Log.d(
                 TAG,
-                "[StreamFetch][Episode] querying addons imdbId=$imdbId season=$season episode=$episode stremio=${prioritizedAddons.size} telegram=$telegramEnabled"
+                "[StreamFetch][Episode] querying addons imdbId=$imdbId season=$season episode=$episode " +
+                    "stremio=${prioritizedAddons.size} telegram=$telegramEnabled usenet=$usenetEnabled"
             )
 
             val mutex = Mutex()
             val aggregatedStreams = mutableListOf<StreamSource>()
             var completed = 0
-            val totalAddons = prioritizedAddons.size + (if (telegramEnabled) 1 else 0)
+            val totalAddons = prioritizedAddons.size + (if (telegramEnabled) 1 else 0) + (if (usenetEnabled) 1 else 0)
 
             suspend fun sendProgress() {
                 // Dedup is scoped PER ADDON (addonId in the key, here and at every other stream
@@ -3017,6 +3040,30 @@ class StreamRepository @Inject constructor(
                     }
                     mutex.withLock {
                         aggregatedStreams.addAll(telegramStreams)
+                        completed += 1
+                        sendProgress()
+                    }
+                }
+            }
+
+            if (usenetEnabled) {
+                launch {
+                    val usenetStreams = try {
+                        usenetRepository?.get()?.resolveEpisode(
+                            imdbId = imdbId,
+                            tvdbId = tvdbId,
+                            title = title,
+                            season = season,
+                            episode = episode
+                        ).orEmpty()
+                    } catch (e: Exception) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
+
+                        Log.e(TAG, "[StreamFetch][Episode] usenet resolve failed", e)
+                        emptyList()
+                    }
+                    mutex.withLock {
+                        aggregatedStreams.addAll(usenetStreams)
                         completed += 1
                         sendProgress()
                     }
@@ -3389,11 +3436,36 @@ class StreamRepository @Inject constructor(
     )
 
     private fun playbackHostKey(url: String?): String {
+        // The app's own Usenet server: every release there is a different post, so one dead release
+        // must not mark the whole host bad for the others.
+        if (isLocalUsenetUrl(url)) return ""
         val host = runCatching { java.net.URI(url?.trim().orEmpty()).host?.lowercase(Locale.US) }
             .getOrNull()
             .orEmpty()
             .removePrefix("www.")
         return host
+    }
+
+    private fun isLocalUsenetUrl(url: String?): Boolean {
+        val uri = runCatching { java.net.URI(url?.trim().orEmpty()) }.getOrNull() ?: return false
+        return uri.host == "127.0.0.1" && uri.rawPath.orEmpty().startsWith("/usenet/")
+    }
+
+    private suspend fun usenetSourceActive(): Boolean = try {
+        usenetRepository?.get()?.isActive() == true
+    } catch (e: Exception) {
+        if (e is kotlinx.coroutines.CancellationException) throw e
+        false
+    }
+
+    // Saved source lists must notice changed Usenet settings (indexers, quality), which are not part
+    // of the addon list.
+    private suspend fun usenetCacheRevision(): String = try {
+        usenetRepository?.get()?.currentSettings()?.searchRevision.orEmpty()
+            .let { if (it.isEmpty()) "" else ":usenet:$it" }
+    } catch (e: Exception) {
+        if (e is kotlinx.coroutines.CancellationException) throw e
+        ""
     }
 
     fun isPlaybackHostTemporarilyBad(stream: StreamSource): Boolean {
@@ -3466,6 +3538,7 @@ class StreamRepository @Inject constructor(
     }
 
     private fun shouldAvoidPlaybackProbe(url: String, stream: StreamSource): Boolean {
+        if (stream.addonId == UsenetRepository.ADDON_ID) return true
         if (isLikelyEphemeralPlaybackUrl(url, stream)) return true
         val host = runCatching { java.net.URI(url).host?.lowercase(Locale.US) }.getOrNull().orEmpty()
         if (host.isBlank()) return true
@@ -3654,6 +3727,9 @@ class StreamRepository @Inject constructor(
     fun canPrewarmWithoutSideEffects(stream: StreamSource): Boolean {
         val rawUrl = stream.url?.trim().orEmpty()
         if (rawUrl.isBlank()) return false
+        // Opening a Usenet stream downloads its NZB and checks articles at the provider: only for the
+        // release the user actually plays, never for every row in a source list.
+        if (stream.addonId == UsenetRepository.ADDON_ID) return false
         if (rawUrl.startsWith("magnet:", ignoreCase = true)) return false
         if (!rawUrl.startsWith("http://", ignoreCase = true) && !rawUrl.startsWith("https://", ignoreCase = true)) {
             return false
