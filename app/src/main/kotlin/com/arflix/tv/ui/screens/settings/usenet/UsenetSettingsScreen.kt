@@ -44,6 +44,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -96,6 +98,12 @@ fun UsenetSettingsScreen(
 
     val firstRow = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (!isMobile) runCatching { firstRow.requestFocus() } }
+    // A phone or tablet driven with a D-pad or keyboard starts without a focused row: the first key
+    // press then lands on the first row, with a visible focus ring.
+    val inputMode = LocalInputModeManager.current
+    LaunchedEffect(inputMode.inputMode) {
+        if (inputMode.inputMode == InputMode.Keyboard) runCatching { firstRow.requestFocus() }
+    }
 
     val rootModifier = if (showHeader) Modifier.fillMaxSize().background(appBackgroundDark()) else Modifier.fillMaxWidth()
     val padding = if (isMobile && !showHeader) PaddingValues(horizontal = 20.dp, vertical = 8.dp) else PaddingValues(horizontal = 32.dp, vertical = 24.dp)
@@ -113,12 +121,23 @@ fun UsenetSettingsScreen(
         ) {
             if (showHeader) {
                 Row(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.ArrowBack,
-                        contentDescription = stringResource(R.string.back),
-                        tint = TextPrimary,
-                        modifier = Modifier.clickable { onBack() }.padding(end = 16.dp)
-                    )
+                    var backFocused by remember { mutableStateOf(false) }
+                    val backAccent = resolveAccentColor(fallback = AccentYellow)
+                    Box(
+                        modifier = Modifier
+                            .padding(end = 12.dp)
+                            .onFocusChanged { backFocused = it.isFocused }
+                            .background(if (backFocused) Color.White.copy(alpha = 0.12f) else Color.Transparent, RoundedCornerShape(10.dp))
+                            .border(if (backFocused) 2.dp else 0.dp, if (backFocused) backAccent else Color.Transparent, RoundedCornerShape(10.dp))
+                            .clickable { onBack() }
+                            .padding(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ArrowBack,
+                            contentDescription = stringResource(R.string.back),
+                            tint = TextPrimary
+                        )
+                    }
                     val headerAccent = resolveAccentColor(fallback = AccentYellow)
                     Box(
                         modifier = Modifier

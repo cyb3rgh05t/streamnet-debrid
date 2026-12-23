@@ -149,6 +149,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -487,7 +488,7 @@ fun SettingsScreen(
     com.arflix.tv.ui.components.PreserveTopBarFocus(
         sidebarFocusIndex, hasProfile, hasOfflineDownloads
     ) { sidebarFocusIndex = it }
-    var sectionIndex by remember { mutableIntStateOf(initialSectionIdx ?: 0) }
+    var sectionIndex by rememberSaveable { mutableIntStateOf(initialSectionIdx ?: 0) }
     var mobilePage by remember {
         mutableStateOf(
             if (initialSection == "iptv") "TV" else "MAIN"
