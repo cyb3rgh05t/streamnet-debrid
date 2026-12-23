@@ -1770,7 +1770,8 @@
     <string name="usenet_quality_source">Bevorzugte Quelle</string>
     <string name="usenet_quality_source_desc">Wird innerhalb derselben Auflösung zuerst gezeigt</string>
     <string name="usenet_quality_language">Sprache</string>
-    <string name="usenet_quality_language_desc">Zeigt nur Releases mit dieser Sprachkennung (oder Multi). Releases ohne Sprachkennung gelten als Englisch.</string>
+    <string name="usenet_quality_language_desc">Automatisch folgt deiner Standard-Audiosprache (bei Auto/Original der App-Sprache). Zeigt nur Releases mit dieser Sprachkennung (oder Multi); Releases ohne Kennung gelten als Englisch. Bei Automatisch wird alles gezeigt, wenn keines die Sprache trägt.</string>
+    <string name="usenet_quality_language_auto">Automatisch</string>
     <string name="usenet_quality_none">Keine</string>
     <string name="usenet_quality_min_size">Kleinste Datei</string>
     <string name="usenet_quality_max_size">Größte Datei</string>

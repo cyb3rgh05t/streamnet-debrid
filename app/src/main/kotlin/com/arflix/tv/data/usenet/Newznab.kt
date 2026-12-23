@@ -311,10 +311,11 @@ data class UsenetQualityFilter(
     val minSizeMb: Int = 0,
     val maxSizeMb: Int = 0,
     val sort: String = SORT_QUALITY,
-    /** "" = any; otherwise a code from [LANGUAGES]: only releases tagged with it (or Multi) show. */
-    val language: String = ""
+    /** "auto" = follow the default audio language; "" = any; otherwise a code from [LANGUAGES]. */
+    val language: String = LANGUAGE_AUTO
 ) {
     companion object {
+        const val LANGUAGE_AUTO = "auto"
         const val SORT_QUALITY = "quality"
         const val SORT_SIZE_DESC = "size_desc"
         const val SORT_SIZE_ASC = "size_asc"
@@ -333,13 +334,29 @@ data class UsenetQualityFilter(
             if (maxResolution.isNotEmpty() && rank > resolutionRank(maxResolution)) return false
         }
         if (hideCam && UsenetReleaseMatch.source(title) == UsenetSource.CAM) return false
-        if (language.isNotEmpty() && !matchesLanguage(title)) return false
+        if (language.isNotEmpty() && language != LANGUAGE_AUTO && !matchesLanguage(title)) return false
         val mb = sizeBytes / (1024 * 1024)
         if (sizeBytes > 0) {
             if (minSizeMb > 0 && mb < minSizeMb) return false
             if (maxSizeMb > 0 && mb > maxSizeMb) return false
         }
         return true
+    }
+
+    /**
+     * The items that pass this filter. With the automatic language, [autoLanguage] (from the default
+     * audio language, "" for none) decides; since that is a preference, it never empties the list:
+     * if nothing carries the language, everything else still shows.
+     */
+    fun <T> filtered(items: List<T>, title: (T) -> String, size: (T) -> Long, autoLanguage: String): List<T> {
+        val auto = language == LANGUAGE_AUTO
+        val resolved = if (auto) copy(language = autoLanguage) else this
+        val kept = items.filter { resolved.accepts(title(it), size(it)) }
+        if (auto && kept.isEmpty() && resolved.language.isNotEmpty()) {
+            val anyLanguage = copy(language = "")
+            return items.filter { anyLanguage.accepts(title(it), size(it)) }
+        }
+        return kept
     }
 
     /**

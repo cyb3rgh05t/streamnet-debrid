@@ -46,4 +46,29 @@ class UsenetLanguageTest {
         assertTrue(accepts("", "Der.Film.2024.German.1080p.BluRay.x264-GRP"))
         assertTrue(accepts("", "The.Film.2024.1080p.WEB-DL.H264-GRP"))
     }
+
+    private val german = "Der.Film.2024.German.1080p.BluRay.x264-GRP"
+    private val english = "The.Film.2024.1080p.WEB-DL.H264-GRP"
+
+    private fun shown(filter: UsenetQualityFilter, auto: String, vararg titles: String) =
+        filter.filtered(titles.toList(), { it }, { 4_000_000_000L }, auto)
+
+    @Test
+    fun `automatic follows the language it is given`() {
+        val auto = UsenetQualityFilter()
+        assertEquals(UsenetQualityFilter.LANGUAGE_AUTO, auto.language)
+        assertEquals(listOf(german), shown(auto, "de", german, english))
+        assertEquals(listOf(english), shown(auto, "en", german, english).filter { it == english })
+    }
+
+    @Test
+    fun `automatic never empties the list, a chosen language may`() {
+        assertEquals(listOf(english), shown(UsenetQualityFilter(), "de", english))
+        assertTrue(shown(UsenetQualityFilter(language = "de"), "de", english).isEmpty())
+    }
+
+    @Test
+    fun `automatic without a language shows everything`() {
+        assertEquals(listOf(german, english), shown(UsenetQualityFilter(), "", german, english))
+    }
 }

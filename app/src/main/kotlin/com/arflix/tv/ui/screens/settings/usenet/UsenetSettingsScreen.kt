@@ -394,12 +394,16 @@ private fun QualitySection(quality: UsenetQualityFilter, update: ((UsenetQuality
         value = quality.preferredSource.ifBlank { stringResource(R.string.usenet_quality_none) },
         onClick = { update { it.copy(preferredSource = next(sources, it.preferredSource)) } }
     )
-    val languages = listOf("") + UsenetQualityFilter.LANGUAGES
+    val languages = listOf(UsenetQualityFilter.LANGUAGE_AUTO, "") + UsenetQualityFilter.LANGUAGES
     UsenetRow(
         title = stringResource(R.string.usenet_quality_language),
         subtitle = stringResource(R.string.usenet_quality_language_desc),
-        value = quality.language.takeIf { it.isNotBlank() }?.let { languageName(it) } ?: any,
-        onClick = { update { it.copy(language = next(languages, it.language.takeIf { l -> l in languages } ?: "")) } }
+        value = when (quality.language) {
+            UsenetQualityFilter.LANGUAGE_AUTO -> stringResource(R.string.usenet_quality_language_auto)
+            "" -> any
+            else -> languageName(quality.language)
+        },
+        onClick = { update { it.copy(language = next(languages, it.language.takeIf { l -> l in languages } ?: UsenetQualityFilter.LANGUAGE_AUTO)) } }
     )
     val minSizes = listOf(0, 300, 1024, 2048, 5120)
     UsenetRow(

@@ -161,13 +161,13 @@ class UsenetRepository @Inject constructor(
 
     // ---- search -----------------------------------------------------------------------------
 
-    suspend fun resolveMovie(imdbId: String, title: String, year: Int?): List<StreamSource> =
-        search(imdbId) { idx -> newznab.searchMovie(idx, imdbId, title, year) }
+    suspend fun resolveMovie(imdbId: String, title: String, year: Int?, autoLanguage: String = ""): List<StreamSource> =
+        search(imdbId, autoLanguage) { idx -> newznab.searchMovie(idx, imdbId, title, year) }
 
-    suspend fun resolveEpisode(imdbId: String, tvdbId: Int?, title: String, season: Int, episode: Int): List<StreamSource> =
-        search(imdbId) { idx -> newznab.searchEpisode(idx, imdbId, tvdbId, title, season, episode) }
+    suspend fun resolveEpisode(imdbId: String, tvdbId: Int?, title: String, season: Int, episode: Int, autoLanguage: String = ""): List<StreamSource> =
+        search(imdbId, autoLanguage) { idx -> newznab.searchEpisode(idx, imdbId, tvdbId, title, season, episode) }
 
-    private suspend fun search(imdbId: String, query: (NewznabIndexer) -> List<NewznabResult>): List<StreamSource> {
+    private suspend fun search(imdbId: String, autoLanguage: String, query: (NewznabIndexer) -> List<NewznabResult>): List<StreamSource> {
         val s = currentSettings()
         if (!s.isReady) return emptyList()
         if (imdbId.isNotBlank() && !imdbId.startsWith("tt")) return emptyList()
@@ -190,7 +190,7 @@ class UsenetRepository @Inject constructor(
         }
         val filter = s.quality
         val unique = results.distinctBy { it.title.lowercase(Locale.US) + "|" + (it.sizeBytes / (1024 * 1024)) }
-        val kept = unique.filter { filter.accepts(it.title, it.sizeBytes) }
+        val kept = filter.filtered(unique, { it.title }, { it.sizeBytes }, autoLanguage)
         if (kept.size < unique.size) Log.i(TAG, "Quality settings hid ${unique.size - kept.size} of ${unique.size} results")
         return filter.sorted(kept, { it.title }, { it.sizeBytes })
             .take(MAX_RESULTS)

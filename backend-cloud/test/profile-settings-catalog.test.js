@@ -73,6 +73,7 @@ test("usenet settings are account-wide and only take the values the app offers",
   assert.equal(setAccount("usenetSort", "size_desc").usenetSort, "size_desc");
   assert.equal(setAccount("usenetPreferredSource", "None").usenetPreferredSource, "None");
   assert.equal(setAccount("usenetLanguage", "de").usenetLanguage, "de");
+  assert.equal(setAccount("usenetLanguage", "auto").usenetLanguage, "auto");
   assert.throws(() => setAccount("usenetLanguage", "xx"), /unsupported value/);
   assert.throws(() => setAccount("usenetMaxResolution", "8K"), /unsupported value/);
   assert.throws(() => setAccount("usenetMinSizeMb", 1024), /unsupported value/);

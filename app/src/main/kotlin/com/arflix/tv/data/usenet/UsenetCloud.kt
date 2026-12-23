@@ -99,7 +99,8 @@ internal fun UsenetSettings.withCloudFields(root: JSONObject, stamped: Set<Strin
         root.optString("usenetSort").takeIf { it in sorts }?.let { quality = quality.copy(sort = it) }
     }
     if (take("usenetLanguage", quality.language == q.language)) {
-        root.optString("usenetLanguage").unlessAny(ANY).takeIf { it.isEmpty() || it in UsenetQualityFilter.LANGUAGES }
+        root.optString("usenetLanguage").unlessAny(ANY)
+            .takeIf { it.isEmpty() || it == UsenetQualityFilter.LANGUAGE_AUTO || it in UsenetQualityFilter.LANGUAGES }
             ?.let { quality = quality.copy(language = it) }
     }
     return next.copy(quality = quality)

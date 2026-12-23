@@ -2538,7 +2538,7 @@ class StreamRepository @Inject constructor(
             if (usenetEnabled) {
                 launch {
                     val usenetStreams = try {
-                        usenetRepository?.get()?.resolveMovie(imdbId = imdbId, title = title, year = year).orEmpty()
+                        usenetRepository?.get()?.resolveMovie(imdbId = imdbId, title = title, year = year, autoLanguage = usenetAutoLanguage()).orEmpty()
                     } catch (e: Exception) {
                         if (e is kotlinx.coroutines.CancellationException) throw e
 
@@ -3054,7 +3054,8 @@ class StreamRepository @Inject constructor(
                             tvdbId = tvdbId,
                             title = title,
                             season = season,
-                            episode = episode
+                            episode = episode,
+                            autoLanguage = usenetAutoLanguage()
                         ).orEmpty()
                     } catch (e: Exception) {
                         if (e is kotlinx.coroutines.CancellationException) throw e
@@ -3459,10 +3460,43 @@ class StreamRepository @Inject constructor(
     }
 
     // Saved source lists must notice changed Usenet settings (indexers, quality), which are not part
-    // of the addon list.
+    // of the addon list, and a changed audio language while the Usenet language follows it.
     private suspend fun usenetCacheRevision(): String = try {
-        usenetRepository?.get()?.currentSettings()?.searchRevision.orEmpty()
-            .let { if (it.isEmpty()) "" else ":usenet:$it" }
+        val settings = usenetRepository?.get()?.currentSettings()
+        val revision = settings?.searchRevision.orEmpty()
+        if (settings == null || revision.isEmpty()) {
+            ""
+        } else {
+            val language = if (settings.quality.language == com.arflix.tv.data.usenet.UsenetQualityFilter.LANGUAGE_AUTO) {
+                ":al:${usenetAutoLanguage()}"
+            } else {
+                ""
+            }
+            ":usenet:$revision$language"
+        }
+    } catch (e: Exception) {
+        if (e is kotlinx.coroutines.CancellationException) throw e
+        ""
+    }
+
+    /**
+     * The language Usenet follows in "automatic": the default audio language, or the app language while
+     * that is Auto/Original; "" (no filter) for "None" or a language the Usenet filter does not know.
+     */
+    private suspend fun usenetAutoLanguage(): String = try {
+        val prefs = context.settingsDataStore.data.first()
+        val setting = prefs[profileManager.profileStringKey("default_audio_language")].orEmpty().trim()
+        when {
+            setting.equals("None", ignoreCase = true) -> ""
+            setting.isNotBlank() && !setting.equals("Auto", ignoreCase = true) &&
+                !setting.equals("Auto (Original)", ignoreCase = true) -> {
+                val name = setting.substringBefore('(').trim()
+                com.arflix.tv.data.usenet.UsenetQualityFilter.LANGUAGES.firstOrNull { code ->
+                    Locale.forLanguageTag(code).getDisplayLanguage(Locale.ENGLISH).equals(name, ignoreCase = true)
+                }.orEmpty()
+            }
+            else -> com.arflix.tv.util.normalizeAppLanguage(prefs[com.arflix.tv.util.LAST_APP_LANGUAGE_KEY]).substringBefore('-')
+        }
     } catch (e: Exception) {
         if (e is kotlinx.coroutines.CancellationException) throw e
         ""
