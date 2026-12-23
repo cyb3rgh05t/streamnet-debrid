@@ -82,6 +82,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.luminance
 import com.arflix.tv.ui.screens.tv.live.LiveColors
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -233,10 +234,10 @@ fun WatchlistScreen(
         (((screenWidth - 48.dp) + 12.dp) / (cardWidth + 12.dp))
             .toInt()
             .coerceAtLeast(2)
-    } else if (usePosterCards) {
-        6
     } else {
-        4
+        // The grid has the full width (sources are a chip row above it), so it takes as many cards as fit.
+        val fitting = (((screenWidth - 48.dp) + 12.dp) / (cardWidth + 12.dp)).toInt()
+        maxOf(if (usePosterCards) 6 else 4, fitting).coerceAtMost(8)
     }
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val rootFocusRequester = remember { FocusRequester() }
@@ -394,10 +395,11 @@ fun WatchlistScreen(
     val isLibraryMode = isHomeServerMode || isTrackerMode
     val visibleLibraryItems = activeLibraryState.items
 
-    // Fanart behind the focused card; disabled with the OLED black background and on touch devices.
+    // Fanart of the open title behind the whole page (top bar, tabs and grid); disabled with the OLED black
+    // background and on touch devices.
     val fanartEnabled = !isMobile && !LocalOledBlackBackground.current
-    val fanartUrl: String? = if (fanartEnabled && focusZone == WatchlistFocusZone.CONTENT) {
-        val focused = visibleLibraryItems.getOrNull(focusedItemIndex)
+    val fanartUrl: String? = if (fanartEnabled) {
+        val focused = visibleLibraryItems.getOrNull(focusedItemIndex.coerceAtLeast(0))
         focused?.backdrop?.takeIf { it.isNotBlank() } ?: focused?.image?.takeIf { it.isNotBlank() }
     } else {
         null
@@ -588,7 +590,7 @@ fun WatchlistScreen(
                             when (focusZone) {
                                 WatchlistFocusZone.TOP_BAR -> sidebarFocusIndex = (sidebarFocusIndex - 1).coerceAtLeast(0)
                                 WatchlistFocusZone.PROVIDERS -> providerFocusIndex = (providerFocusIndex - 1).coerceAtLeast(0)
-                                WatchlistFocusZone.LIBRARIES -> Unit
+                                WatchlistFocusZone.LIBRARIES -> libraryFocusIndex = (libraryFocusIndex - 1).coerceAtLeast(0)
                                 WatchlistFocusZone.FILTERS -> {
                                     if (filterFocusIndex == 0) {
                                         if (showProviderTabs) {
@@ -601,7 +603,6 @@ fun WatchlistScreen(
                                 }
                                 WatchlistFocusZone.CONTENT -> {
                                     if (focusedItemIndex % libraryColumns > 0) focusedItemIndex--
-                                    else if (providerLibraries.isNotEmpty()) focusZone = WatchlistFocusZone.LIBRARIES
                                 }
                             }
                             true
@@ -617,7 +618,8 @@ fun WatchlistScreen(
                                         providerFocusIndex = (providerFocusIndex + 1).coerceAtMost(providers.lastIndex)
                                     }
                                 }
-                                WatchlistFocusZone.LIBRARIES -> focusZone = WatchlistFocusZone.FILTERS
+                                WatchlistFocusZone.LIBRARIES ->
+                                    libraryFocusIndex = (libraryFocusIndex + 1).coerceAtMost(providerLibraries.lastIndex.coerceAtLeast(0))
                                 WatchlistFocusZone.FILTERS -> filterFocusIndex = (filterFocusIndex + 1).coerceAtMost(filters.lastIndex)
                                 WatchlistFocusZone.CONTENT -> {
                                     if (focusedItemIndex < visibleLibraryItems.lastIndex) focusedItemIndex++
@@ -630,12 +632,19 @@ fun WatchlistScreen(
                                 WatchlistFocusZone.TOP_BAR -> Unit
                                 WatchlistFocusZone.PROVIDERS -> focusZone = WatchlistFocusZone.TOP_BAR
                                 WatchlistFocusZone.LIBRARIES -> {
-                                    if (libraryFocusIndex > 0) libraryFocusIndex--
-                                    else focusZone = if (showProviderTabs) WatchlistFocusZone.PROVIDERS else WatchlistFocusZone.TOP_BAR
+                                    focusZone = if (showProviderTabs) WatchlistFocusZone.PROVIDERS else WatchlistFocusZone.FILTERS
                                 }
                                 WatchlistFocusZone.FILTERS -> focusZone = WatchlistFocusZone.TOP_BAR
                                 WatchlistFocusZone.CONTENT -> {
-                                    if (focusedItemIndex >= libraryColumns) focusedItemIndex -= libraryColumns else focusZone = WatchlistFocusZone.FILTERS
+                                    if (focusedItemIndex >= libraryColumns) {
+                                        focusedItemIndex -= libraryColumns
+                                    } else {
+                                        focusZone = if (isLibraryMode && providerLibraries.isNotEmpty()) {
+                                            WatchlistFocusZone.LIBRARIES
+                                        } else {
+                                            WatchlistFocusZone.FILTERS
+                                        }
+                                    }
                                 }
                             }
                             true
@@ -653,10 +662,14 @@ fun WatchlistScreen(
                                 WatchlistFocusZone.PROVIDERS -> {
                                     focusZone = if (isLibraryMode && providerLibraries.isNotEmpty()) WatchlistFocusZone.LIBRARIES else WatchlistFocusZone.CONTENT
                                 }
-                                WatchlistFocusZone.LIBRARIES -> {
-                                    if (libraryFocusIndex < providerLibraries.lastIndex) libraryFocusIndex++
+                                WatchlistFocusZone.LIBRARIES -> if (visibleLibraryItems.isNotEmpty()) moveToContent()
+                                WatchlistFocusZone.FILTERS -> {
+                                    if (isLibraryMode && providerLibraries.isNotEmpty()) {
+                                        focusZone = WatchlistFocusZone.LIBRARIES
+                                    } else if (visibleLibraryItems.isNotEmpty()) {
+                                        moveToContent()
+                                    }
                                 }
-                                WatchlistFocusZone.FILTERS -> if (visibleLibraryItems.isNotEmpty()) moveToContent()
                                 WatchlistFocusZone.CONTENT -> {
                                     val next = focusedItemIndex + libraryColumns
                                     if (next < visibleLibraryItems.size) focusedItemIndex = next
@@ -919,18 +932,28 @@ private fun ProviderTabs(
         state = tabListState,
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = 24.dp, vertical = 1.dp),
-        horizontalArrangement = Arrangement.spacedBy(7.dp)
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
         if (showProviders) itemsIndexed(providers, key = { _, provider -> provider.id }) { index, provider ->
-            SelectablePill(
-                label = provider.label,
-                selected = index == selectedIndex,
-                focused = index == focusedIndex,
-                accent = uiAccent,
-                modifier = Modifier.clickable(enabled = isMobile) { onSelect(index) },
-                leading = if (provider.isWatchlist) null else uiAccent,
-                compact = true
-            )
+            if (isMobile) {
+                SelectablePill(
+                    label = provider.label,
+                    selected = index == selectedIndex,
+                    focused = index == focusedIndex,
+                    accent = uiAccent,
+                    modifier = Modifier.clickable { onSelect(index) },
+                    leading = if (provider.isWatchlist) null else uiAccent,
+                    compact = true
+                )
+            } else {
+                LibraryTextTab(
+                    label = provider.label,
+                    selected = index == selectedIndex,
+                    focused = index == focusedIndex,
+                    accent = uiAccent
+                )
+            }
         }
         if (showLibraryControls) {
             itemsIndexed(filters, key = { index, filter -> "library-control-$index-${filter.label}" }) { index, filter ->
@@ -998,38 +1021,31 @@ private fun ColumnScope.HomeLibraryContent(
             onLoadMore = onLoadMore
         )
     } else {
-        Row(
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            if (libraries.isNotEmpty()) {
-                LibrarySidebar(
-                    libraries = libraries,
-                    selectedIndex = selectedLibraryIndex,
-                    focusedIndex = focusedLibraryIndex,
-                    onSelect = onLibrarySelect
-                )
-            }
-            Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                LibraryResults(
-                    state = state,
-                    logoUrls = logoUrls,
-                    focusedItemIndex = focusedItemIndex,
-                    gridState = gridState,
-                    columns = columns,
-                    cardWidth = cardWidth,
-                    isLandscape = isLandscape,
-                    isMobile = false,
-                    emptyTitle = emptyTitle,
-                    emptySubtitle = emptySubtitle,
-                    onItemFocused = onItemFocused,
-                    onItemVisible = onItemVisible,
-                    onItemClick = onItemClick,
-                    onItemLongPress = onItemLongPress,
-                    onLoadMore = onLoadMore
-                )
-            }
+        // Sources are a chip row above the grid, so the grid gets the full width.
+        if (libraries.isNotEmpty()) {
+            LibraryChipRow(
+                libraries = libraries,
+                selectedIndex = selectedLibraryIndex,
+                focusedIndex = focusedLibraryIndex
+            )
         }
+        LibraryResults(
+            state = state,
+            logoUrls = logoUrls,
+            focusedItemIndex = focusedItemIndex,
+            gridState = gridState,
+            columns = columns,
+            cardWidth = cardWidth,
+            isLandscape = isLandscape,
+            isMobile = false,
+            emptyTitle = emptyTitle,
+            emptySubtitle = emptySubtitle,
+            onItemFocused = onItemFocused,
+            onItemVisible = onItemVisible,
+            onItemClick = onItemClick,
+            onItemLongPress = onItemLongPress,
+            onLoadMore = onLoadMore
+        )
     }
 }
 
@@ -1119,12 +1135,12 @@ private fun MobileLibrarySelector(
     }
 }
 
+/** Sources of the open section as one scrolling chip row above the grid. */
 @Composable
-private fun LibrarySidebar(
+private fun LibraryChipRow(
     libraries: List<HomeServerCatalogCandidate>,
     selectedIndex: Int,
-    focusedIndex: Int,
-    onSelect: (Int, HomeServerCatalogCandidate) -> Unit
+    focusedIndex: Int
 ) {
     val uiAccent = resolveAccentColor(fallback = Pink)
     val listState = rememberLazyListState()
@@ -1133,83 +1149,26 @@ private fun LibrarySidebar(
             listState.animateScrollToItem(focusedIndex)
         }
     }
-    Column(
-        modifier = Modifier
-            .width(184.dp)
-            .fillMaxHeight()
-            .padding(start = 24.dp, bottom = 24.dp)
+    LazyRow(
+        state = listState,
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 5.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        val activeServerName = libraries.getOrNull(selectedIndex)?.serverName
-            ?: libraries.firstOrNull()?.serverName
-            ?: tr("Home server")
-        Text(
-            text = activeServerName,
-            style = ArflixTypography.body.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
-            color = uiAccent,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            lineHeight = 16.sp,
-            modifier = Modifier.padding(start = 10.dp, top = 6.dp, end = 8.dp)
-        )
-        Text(
-            text = tr("Libraries"),
-            style = ArflixTypography.caption.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
-            color = Color.White.copy(alpha = 0.4f),
-            modifier = Modifier.padding(start = 10.dp, top = 2.dp, bottom = 7.dp)
-        )
-        LazyColumn(
-            state = listState,
-            verticalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            itemsIndexed(libraries, key = { _, item -> item.sourceRef }) { index, library ->
-                val selected = index == selectedIndex
-                val focused = index == focusedIndex
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(44.dp)
-                        .background(
-                            when {
-                                selected -> uiAccent.copy(alpha = if (focused) 0.18f else 0.12f)
-                                focused -> uiAccent.copy(alpha = 0.08f)
-                                else -> Color.Transparent
-                            },
-                            RoundedCornerShape(6.dp)
-                        )
-                        .border(
-                            if (focused) 2.dp else 1.dp,
-                            when {
-                                focused -> uiAccent
-                                selected -> uiAccent.copy(alpha = 0.45f)
-                                else -> Color.Transparent
-                            },
-                            RoundedCornerShape(6.dp)
-                        )
-                        .clickable(enabled = false) { onSelect(index, library) }
-                        .padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = if (library.collectionType.lowercase().let { "movie" in it || "film" in it }) {
-                            Icons.Outlined.Movie
-                        } else {
-                            Icons.Outlined.Tv
-                        },
-                        contentDescription = null,
-                        tint = Color.White.copy(alpha = if (selected || focused) 0.92f else 0.62f),
-                        modifier = Modifier.size(17.dp)
-                    )
-                    Text(
-                        text = library.collectionName.ifBlank { library.title },
-                        style = ArflixTypography.body.copy(fontSize = 14.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium),
-                        color = Color.White.copy(alpha = if (selected || focused) 1f else 0.66f),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        lineHeight = 16.sp,
-                        modifier = Modifier.padding(start = 10.dp)
-                    )
+        itemsIndexed(libraries, key = { _, item -> item.sourceRef }) { index, library ->
+            SelectablePill(
+                label = library.collectionName.ifBlank { library.title },
+                selected = index == selectedIndex,
+                focused = index == focusedIndex,
+                accent = uiAccent,
+                compact = true,
+                icon = if (library.collectionType.lowercase().let { "movie" in it || "film" in it }) {
+                    Icons.Outlined.Movie
+                } else {
+                    Icons.Outlined.Tv
                 }
-            }
+            )
         }
     }
 }
@@ -1489,6 +1448,45 @@ private fun LibraryHeader(
                 modifier = Modifier.padding(start = 12.dp, bottom = 4.dp)
             )
         }
+    }
+}
+
+/** TV section tab: plain text, an accent bar marks the open section, the accent fill marks the focus. */
+@Composable
+private fun LibraryTextTab(
+    label: String,
+    selected: Boolean,
+    focused: Boolean,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    val ink = when {
+        focused -> if (accent.luminance() > 0.4f) Color.Black else Color.White
+        selected -> Color.White
+        else -> Color.White.copy(alpha = 0.6f)
+    }
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (focused) accent else Color.Transparent)
+            .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = label,
+            color = ink,
+            fontSize = 17.sp,
+            maxLines = 1,
+            fontWeight = if (selected || focused) FontWeight.SemiBold else FontWeight.Medium
+        )
+        Box(
+            modifier = Modifier
+                .padding(top = 5.dp)
+                .width(20.dp)
+                .height(3.dp)
+                .clip(RoundedCornerShape(percent = 50))
+                .background(if (selected && !focused) accent else Color.Transparent)
+        )
     }
 }
 
