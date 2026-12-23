@@ -61,18 +61,18 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.tv.material3.ButtonDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.staticCompositionLocalOf
 import coil.request.CachePolicy
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -1662,7 +1662,6 @@ fun HomeScreen(
         } // end if (!isMobile) backdrop
 
         Box(modifier = Modifier.fillMaxSize().graphicsLayer { alpha = trailerOverlayAlpha.value }) {
-        CompositionLocalProvider(LocalHomeForYouKinds provides forYouKinds) {
         HomeInputLayer(
             categories = displayCategories,
             cardLogoUrls = cardLogoUrls,
@@ -1743,7 +1742,6 @@ fun HomeScreen(
                 showContextMenu = true
             }
         )
-        } // end For-you kinds provider
         } // end trailer-dim wrapper
 
         if (showCinematicHomeLayer) {
@@ -1751,11 +1749,11 @@ fun HomeScreen(
             val focusedCategoryId = displayCategories
                 .getOrNull(focusState.currentRowIndex)
                 ?.id
-            // The billboard pill names the reason only while it has the focus; otherwise a badge by the logo does.
-            val billboardBadge = if (focusedCategoryId == HOME_FOR_YOU_ROW_ID && focusState.isSidebarFocused) {
+            // A badge by the hero logo names why the billboard slide is shown.
+            val billboardBadge = if (focusedCategoryId == HOME_FOR_YOU_ROW_ID) {
                 when (forYouKinds.getOrNull(focusState.currentItemIndex)) {
-                    HomeForYouKind.WATCHLIST -> stringResource(R.string.home_for_you_badge_watchlist)
-                    HomeForYouKind.POPULAR -> stringResource(R.string.home_for_you_badge_popular)
+                    HomeForYouKind.WATCHLIST -> HeroBadge(stringResource(R.string.home_for_you_badge_watchlist), Icons.Default.Bookmark)
+                    HomeForYouKind.POPULAR -> HeroBadge(stringResource(R.string.home_for_you_badge_popular), Icons.Default.Whatshot)
                     null -> null
                 }
             } else {
@@ -2398,6 +2396,9 @@ private fun IptvHeroSection(
     }
 }
 
+/** A small accent badge beside the hero logo. */
+internal data class HeroBadge(val text: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
+
 @OptIn(ExperimentalTvMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun HeroSection(
@@ -2414,7 +2415,7 @@ internal fun HeroSection(
     autoScrollHomeOverview: Boolean = false,
     overviewMaxHeight: Dp = 72.dp,
     // A small badge beside the logo, e.g. why a billboard slide is shown.
-    badgeText: String? = null,
+    badge: HeroBadge? = null,
     modifier: Modifier = Modifier,
     measurementOnly: Boolean = false
 ) {
@@ -2527,20 +2528,32 @@ internal fun HeroSection(
                     }
                 }
 
-                if (!measurementOnly && badgeText != null) {
+                if (!measurementOnly && badge != null) {
                     val badgeAccent = resolveAccentColor(ArvioSkin.colors.accent)
-                    Box(
+                    val badgeShape = RoundedCornerShape(50)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier
-                            .background(badgeAccent, RoundedCornerShape(6.dp))
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                            .background(Color.Black.copy(alpha = 0.55f), badgeShape)
+                            .background(badgeAccent.copy(alpha = 0.16f), badgeShape)
+                            .border(width = 1.5.dp, color = badgeAccent, shape = badgeShape)
+                            .padding(start = 8.dp, end = 12.dp, top = 5.dp, bottom = 5.dp)
                     ) {
+                        Icon(
+                            imageVector = badge.icon,
+                            contentDescription = null,
+                            tint = badgeAccent,
+                            modifier = Modifier.size(14.dp)
+                        )
                         Text(
-                            text = badgeText.uppercase(),
+                            text = badge.text.uppercase(),
                             style = ArflixTypography.caption.copy(
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Black,
+                                letterSpacing = 1.2.sp
                             ),
-                            color = Color.Black
+                            color = badgeAccent
                         )
                     }
                 }
@@ -2824,7 +2837,7 @@ private fun HomeHeroLayer(
     heroItem: MediaItem?,
     heroLogoUrl: String?,
     heroOverviewOverride: String?,
-    heroBadge: String? = null,
+    heroBadge: HeroBadge? = null,
     scrollIptvFallbackTitle: Boolean = false,
     contentStartPadding: androidx.compose.ui.unit.Dp,
     isMobile: Boolean = false,
@@ -2919,7 +2932,7 @@ private fun HomeHeroLayer(
                             autoScrollHomeOverview = autoScrollHomeOverview,
                             overviewMaxHeight = fittedOverviewHeight,
                             scrollIptvFallbackTitle = scrollIptvFallbackTitle,
-                            badgeText = heroBadge,
+                            badge = heroBadge,
                             modifier = modifier,
                         )
                         isGenreCollection -> HomeHeroMarqueeTitle(
@@ -4640,9 +4653,6 @@ private fun TvHomeRowsLayer(
     }
 }
 
-/** The reason of each "For you" slide, aligned with the billboard's items; set where the rows are drawn. */
-private val LocalHomeForYouKinds = staticCompositionLocalOf<List<HomeForYouKind>> { emptyList() }
-
 private fun homeRowHeight(categoryId: String, usePoster: Boolean) = when {
     // The billboard row only carries the focus; the hero above is what is seen.
     categoryId == HOME_FOR_YOU_ROW_ID -> 0.dp
@@ -4651,8 +4661,8 @@ private fun homeRowHeight(categoryId: String, usePoster: Boolean) = when {
 }
 
 /**
- * Position and reason of the "For you" billboard slide the hero shows: arrows, why it is shown and
- * one dot per slide. Left/Right is handled by the normal row logic; this only draws where you are.
+ * Position of the "For you" billboard slide the hero shows: arrows and one dot per slide (the reason
+ * is a badge by the hero logo). Left/Right is handled by the normal row logic; this only draws where you are.
  */
 @Composable
 private fun HomeBillboardIndicator(
@@ -4662,16 +4672,10 @@ private fun HomeBillboardIndicator(
     activeIndex: Int,
     modifier: Modifier = Modifier,
 ) {
-    val kinds = LocalHomeForYouKinds.current
     val context = LocalContext.current
     val accent = resolveAccentColor(ArvioSkin.colors.accent)
     val slideCount = category.items.size
     val active = activeIndex.coerceIn(0, (slideCount - 1).coerceAtLeast(0))
-    val reason = when (kinds.getOrNull(active)) {
-        HomeForYouKind.WATCHLIST -> stringResource(R.string.home_for_you_watchlist)
-        HomeForYouKind.POPULAR -> stringResource(R.string.home_for_you_popular)
-        null -> ""
-    }
 
     // Warm the disk cache with the slides' backdrops so browsing does not wait for the network.
     LaunchedEffect(category.items) {
@@ -4712,13 +4716,6 @@ private fun HomeBillboardIndicator(
                 style = ArflixTypography.sectionTitle.copy(fontSize = 22.sp),
                 color = TextPrimary
             )
-            Spacer(modifier = Modifier.width(12.dp))
-            Text(
-                text = reason,
-                style = ArflixTypography.body,
-                color = TextPrimary,
-                maxLines = 1
-            )
             Spacer(modifier = Modifier.width(14.dp))
         }
         Row(
@@ -4743,7 +4740,7 @@ private fun HomeBillboardIndicator(
             }
         }
         if (isFocused) {
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(14.dp))
             Text(
                 text = "\u203A",
                 style = ArflixTypography.sectionTitle.copy(fontSize = 22.sp),

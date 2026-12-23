@@ -107,8 +107,6 @@
     <string name="home_billboard_source_mix">Mixed</string>
     <string name="home_billboard_source_watchlist">Watchlist only</string>
     <string name="home_billboard_source_popular">Popular only</string>
-    <string name="home_for_you_watchlist">From your watchlist</string>
-    <string name="home_for_you_popular">Popular today</string>
     <string name="home_for_you_badge_watchlist">Watchlist</string>
     <string name="home_for_you_badge_popular">Popular</string>
     <string name="player_found_sources">Found %1$d sources (%2$d/%3$d checked)</string>

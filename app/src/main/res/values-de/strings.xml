@@ -130,8 +130,6 @@
     <string name="home_billboard_source_mix">Gemischt</string>
     <string name="home_billboard_source_watchlist">Nur Merkliste</string>
     <string name="home_billboard_source_popular">Nur Beliebt</string>
-    <string name="home_for_you_watchlist">Aus deiner Merkliste</string>
-    <string name="home_for_you_popular">Heute beliebt</string>
     <string name="home_for_you_badge_watchlist">Merkliste</string>
     <string name="home_for_you_badge_popular">Beliebt</string>
     <string name="player_found_sources">%1$d Quellen gefunden (%2$d/%3$d abgefragt)</string>
