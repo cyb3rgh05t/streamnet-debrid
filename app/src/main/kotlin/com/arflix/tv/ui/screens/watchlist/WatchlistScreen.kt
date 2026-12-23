@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -54,6 +55,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -748,16 +750,27 @@ fun WatchlistScreen(
             } else {
                 stringResource(R.string.watchlist_provider_library_title, activeProvider.label)
             }
-            LibraryHeader(
-                eyebrow = if (activeProvider.isWatchlist) null else stringResource(R.string.watchlist_eyebrow_library),
-                title = headerTitle,
-                countLabel = if (activeLibraryState.items.isEmpty()) {
-                    null
-                } else {
-                    stringResource(R.string.watchlist_titles_count, activeLibraryState.items.size)
-                },
-                isMobile = isMobile
-            )
+            val countLabel = if (activeLibraryState.items.isEmpty()) {
+                null
+            } else {
+                stringResource(R.string.watchlist_titles_count, activeLibraryState.items.size)
+            }
+            if (isMobile) {
+                LibraryHeader(
+                    eyebrow = if (activeProvider.isWatchlist) null else stringResource(R.string.watchlist_eyebrow_library),
+                    title = headerTitle,
+                    countLabel = countLabel,
+                    isMobile = true
+                )
+            } else {
+                val heroItem = visibleLibraryItems.getOrNull(focusedItemIndex.coerceAtLeast(0))
+                LibraryHero(
+                    item = heroItem,
+                    logoUrl = heroItem?.let { logoUrls[watchlistLogoKey(it)] },
+                    label = headerTitle,
+                    countLabel = countLabel
+                )
+            }
 
             ProviderTabs(
                 providers = providers,
@@ -1406,6 +1419,88 @@ private fun ColumnScope.LibraryResults(
             LaunchedEffect(gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index) {
                 val last = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
                 if (last >= state.items.size - columns * 2) onLoadMore()
+            }
+        }
+    }
+}
+
+/** TV spotlight of the open title over the page's fanart: logo, facts and a short overview. */
+@Composable
+private fun LibraryHero(
+    item: MediaItem?,
+    logoUrl: String?,
+    label: String,
+    countLabel: String?
+) {
+    val accent = resolveAccentColor(fallback = Pink)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(128.dp)
+            .padding(start = 24.dp, end = 24.dp, top = 2.dp, bottom = 4.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = label.uppercase(),
+                style = ArflixTypography.caption.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                color = accent
+            )
+            if (countLabel != null) {
+                Text(
+                    text = countLabel,
+                    style = ArflixTypography.caption.copy(fontSize = 11.sp),
+                    color = Color.White.copy(alpha = 0.55f),
+                    modifier = Modifier.padding(start = 10.dp)
+                )
+            }
+        }
+        if (item == null) return@Column
+        key(item.mediaType, item.id) {
+            var logoFailed by remember(logoUrl) { mutableStateOf(false) }
+            Box(modifier = Modifier.height(48.dp).fillMaxWidth(0.5f), contentAlignment = Alignment.CenterStart) {
+                if (!logoUrl.isNullOrBlank() && !logoFailed) {
+                    AsyncImage(
+                        model = logoUrl,
+                        contentDescription = item.title,
+                        contentScale = ContentScale.Fit,
+                        alignment = Alignment.CenterStart,
+                        onError = { logoFailed = true },
+                        modifier = Modifier.height(48.dp).widthIn(max = 280.dp)
+                    )
+                } else {
+                    Text(
+                        text = item.title.uppercase(),
+                        style = ArflixTypography.heroTitle.copy(fontSize = 26.sp, fontWeight = FontWeight.Black),
+                        color = TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            val typeLabel = stringResource(if (item.mediaType == MediaType.MOVIE) R.string.movie else R.string.series)
+            val facts = listOfNotNull(
+                item.year.takeIf { it.isNotBlank() },
+                typeLabel,
+                item.duration.takeIf { it.isNotBlank() },
+                item.certification?.takeIf { it.isNotBlank() },
+                item.imdbRating.takeIf { it.isNotBlank() }?.let { "IMDb $it" }
+            )
+            Text(
+                text = facts.joinToString("  ·  "),
+                style = ArflixTypography.caption.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                color = Color.White.copy(alpha = 0.78f),
+                maxLines = 1,
+                modifier = Modifier.padding(top = 3.dp)
+            )
+            if (item.overview.isNotBlank()) {
+                Text(
+                    text = item.overview,
+                    style = ArflixTypography.body.copy(fontSize = 13.sp, lineHeight = 17.sp),
+                    color = Color.White.copy(alpha = 0.72f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth(0.55f).padding(top = 3.dp)
+                )
             }
         }
     }

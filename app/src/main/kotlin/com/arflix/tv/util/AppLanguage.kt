@@ -249,6 +249,16 @@ object AppTranslations {
             "Skip Credits" -> if (language == "de") "Abspann überspringen" else text
             "Skip Preview" -> if (language == "de") "Vorschau überspringen" else text
             "Skip" -> if (language == "de") "Überspringen" else text
+            "Search library" -> "Bibliothek durchsuchen"
+            "Movie or series title" -> "Film- oder Serientitel"
+            "Sort" -> "Sortieren"
+            "Sort library" -> "Bibliothek sortieren"
+            "Recently added" -> "Zuletzt hinzugefügt"
+            "Highest rated" -> "Am besten bewertet"
+            "Title A-Z" -> "Titel A–Z"
+            "Choose library" -> "Bibliothek wählen"
+            "Libraries" -> "Bibliotheken"
+            "Home server" -> "Heimserver"
             else -> text
         }
     }
