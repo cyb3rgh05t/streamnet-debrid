@@ -1614,7 +1614,8 @@ fun SettingsScreen(
                 onNavigateToUsenet = onNavigateToUsenetSettings,
                 onDisconnectCloud = { showCloudDisconnectConfirm = true },
                 onDisconnectTrakt = { showTraktDisconnectConfirm = true },
-                onSetupSettingsPin = { showSettingsPinSetup = true }
+                onSetupSettingsPin = { showSettingsPinSetup = true },
+                onPlayOfflineDownload = onPlayOfflineDownload
             )
         } else {
             AppTopBar(
@@ -1663,25 +1664,7 @@ fun SettingsScreen(
                                 Spacer(modifier = Modifier.height(6.dp))
                             }
                             SettingsSectionItem(
-                                icon = when (section) {
-                                    "language" -> Icons.Default.Language
-                                    "subtitles" -> Icons.Default.Subtitles
-                                    "ai_subtitles" -> Icons.Default.AutoAwesome
-                                    "playback" -> Icons.Default.PlayArrow
-                                    "appearance" -> Icons.Default.Palette
-                                    "profiles" -> Icons.Default.SwitchAccount
-                                    "network" -> Icons.Default.Settings
-                                    "iptv" -> Icons.Default.LiveTv
-                                    "offline_downloads" -> Icons.Default.Download
-                                    "home_server" -> Icons.Default.Cloud
-                                    "catalogs" -> Icons.Default.Widgets
-                                    "stremio" -> Icons.Default.Extension
-                                    "accounts" -> Icons.Default.Person
-                                    "discord" -> Icons.Default.Link
-                                    "cloud_sync" -> Icons.Default.Cloud
-                                    "info_updates" -> Icons.Default.SystemUpdate
-                                    else -> Icons.Default.Settings
-                                },
+                                icon = tvSettingsSectionIcon(section),
                                 title = when (section) {
                                     "language" -> stringResource(R.string.language_and_audio)
                                     "subtitles" -> stringResource(R.string.subtitles)
@@ -4782,7 +4765,8 @@ private fun MobileSettingsLayout(
     onNavigateToUsenet: () -> Unit = {},
     onDisconnectCloud: () -> Unit = {},
     onDisconnectTrakt: () -> Unit = {},
-    onSetupSettingsPin: () -> Unit = {}
+    onSetupSettingsPin: () -> Unit = {},
+    onPlayOfflineDownload: (OfflineDownloadItem) -> Unit = {}
 ) {
     // Every phone sub-page is opened from the main list and goes back to it. The
     // categories list is the one exception: it is opened from the TV sources page,
@@ -4838,18 +4822,8 @@ private fun MobileSettingsLayout(
             }
             MobileSettingsMainPage(
                 uiState = uiState,
-                viewModel = viewModel,
                 onNavigate = onNavigate,
-                openContentLanguagePicker = openContentLanguagePicker,
-                openStreamingRegionPicker = openStreamingRegionPicker,
-                streamingRegionLabel = streamingRegionLabel,
-                openSubtitlePicker = openSubtitlePicker,
-                openSecondarySubtitlePicker = openSecondarySubtitlePicker,
-                openAudioLanguagePicker = openAudioLanguagePicker,
-                onSwitchProfile = onSwitchProfile,
-                onNavigateToTelegram = onNavigateToTelegram,
-                onNavigateToUsenet = onNavigateToUsenet,
-                onSetupSettingsPin = onSetupSettingsPin
+                onNavigateToUsenet = onNavigateToUsenet
             )
         }
 
@@ -4922,6 +4896,14 @@ private fun MobileSettingsLayout(
                     onOpenHomeServerLibraries = onOpenHomeServerLibraries,
                     onAddCustomAddonClick = onAddCustomAddonClick,
                     openCustomUserAgentDialog = openCustomUserAgentDialog,
+                    openSubtitlePicker = openSubtitlePicker,
+                    openSecondarySubtitlePicker = openSecondarySubtitlePicker,
+                    openAudioLanguagePicker = openAudioLanguagePicker,
+                    openContentLanguagePicker = openContentLanguagePicker,
+                    openStreamingRegionPicker = openStreamingRegionPicker,
+                    streamingRegionLabel = streamingRegionLabel,
+                    onSetupSettingsPin = onSetupSettingsPin,
+                    onPlayOfflineDownload = onPlayOfflineDownload,
                     onConnectTrakt = { viewModel.startTraktAuth() },
                     onDisconnectTrakt = onDisconnectTrakt,
                     onConnectMdbList = viewModel::connectMdbList,
@@ -4933,239 +4915,97 @@ private fun MobileSettingsLayout(
 }
 
 /**
- * Maps a stable mobile-settings page navigation key (kept in English so the
- * `when (page)` routing stays stable) to its localized display title.
+ * The phone page behind each TV settings section: the same sections in the same order, with stable
+ * (English) page keys for the `when (page)` routing. Usenet has its own screen, so no page.
  */
-@Composable
-private fun mobileCategoryTitle(page: String): String = when (page) {
-    "Playback & Controls" -> stringResource(R.string.settings_cat_playback_controls)
-    "Audio & Subtitles" -> stringResource(R.string.settings_cat_audio_subtitles)
-    "Appearance" -> stringResource(R.string.interface_label)
-    "Addons" -> stringResource(R.string.addons)
-    "Catalogs" -> stringResource(R.string.catalogs)
-    "TV" -> stringResource(R.string.iptv)
-    "Home Server" -> stringResource(R.string.settings_home_server)
-    "Tracking Integrations" -> stringResource(R.string.settings_tracking_integrations)
-    "Privacy & Data" -> stringResource(R.string.settings_privacy_data_title)
-    "Cloud Sync & Account" -> stringResource(R.string.settings_cloud_account_sub_title)
-    else -> page
+private fun mobilePageForSection(section: String): String? = when (section) {
+    "appearance" -> "Appearance"
+    "profiles" -> "Profiles"
+    "cloud_sync" -> "Cloud Sync & Account"
+    "accounts" -> "Tracking Integrations"
+    "discord" -> "Discord"
+    "playback" -> "Playback & Controls"
+    "language" -> "Language"
+    "subtitles" -> "Subtitles"
+    "ai_subtitles" -> "AI Subtitles"
+    "iptv" -> "TV"
+    "stremio" -> "Addons"
+    "offline_downloads" -> "Offline"
+    "catalogs" -> "Catalogs"
+    "home_server" -> "Home Server"
+    "network" -> "Network"
+    "info_updates" -> "Info & Updates"
+    else -> null
 }
 
-
-@Composable
-private fun MobileSettingsNavRow(
-    icon: ImageVector,
-    page: String,
-    onNavigate: (String) -> Unit,
-    showDivider: Boolean = true
-) {
-    Column {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { onNavigate(page) }
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(imageVector = icon, contentDescription = null, tint = resolveAccentColor(fallback = Pink), modifier = Modifier.size(24.dp))
-            Spacer(modifier = Modifier.width(16.dp))
-            Text(text = mobileCategoryTitle(page), style = ArflixTypography.cardTitle.copy(fontSize = 16.sp), color = TextPrimary, modifier = Modifier.weight(1f))
-            Icon(imageVector = Icons.Default.ChevronRight, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(20.dp))
-        }
-        if (showDivider) {
-            Box(modifier = Modifier.fillMaxWidth().height(1.dp).padding(horizontal = 16.dp).background(Color.White.copy(alpha = 0.05f)))
-        }
-    }
+private fun tvSettingsSectionIcon(section: String): ImageVector = when (section) {
+    "language" -> Icons.Default.Language
+    "subtitles" -> Icons.Default.Subtitles
+    "ai_subtitles" -> Icons.Default.AutoAwesome
+    "playback" -> Icons.Default.PlayArrow
+    "appearance" -> Icons.Default.Palette
+    "profiles" -> Icons.Default.SwitchAccount
+    "network" -> Icons.Default.Settings
+    "iptv" -> Icons.Default.LiveTv
+    "offline_downloads" -> Icons.Default.Download
+    "home_server" -> Icons.Default.Cloud
+    "catalogs" -> Icons.Default.Widgets
+    "stremio" -> Icons.Default.Extension
+    "accounts" -> Icons.Default.Person
+    "discord" -> Icons.Default.Link
+    "cloud_sync" -> Icons.Default.Cloud
+    "info_updates" -> Icons.Default.SystemUpdate
+    else -> Icons.Default.Settings
 }
+
+/** The page's title: the TV section's own name, so phone and TV call every section the same. */
+@Composable
+private fun mobileCategoryTitle(page: String): String {
+    val section = settingsSectionOrder().firstOrNull { mobilePageForSection(it) == page }
+    return if (section != null) tvSettingsSectionTitle(section) else page
+}
+
 
 @Composable
 private fun MobileSettingsMainPage(
     uiState: SettingsUiState,
-    viewModel: SettingsViewModel,
     onNavigate: (String) -> Unit,
-    openContentLanguagePicker: () -> Unit,
-    openStreamingRegionPicker: () -> Unit,
-    streamingRegionLabel: String,
-    openSubtitlePicker: () -> Unit,
-    openSecondarySubtitlePicker: () -> Unit = {},
-    openAudioLanguagePicker: () -> Unit,
-    onSwitchProfile: () -> Unit,
-    onNavigateToTelegram: () -> Unit = {},
-    onNavigateToUsenet: () -> Unit = {},
-    onSetupSettingsPin: () -> Unit = {}
+    onNavigateToUsenet: () -> Unit = {}
 ) {
-    val context = LocalContext.current
+    // Same groups, order and names as the TV settings sidebar (settingsSectionOrder).
+    val groups = settingsSectionOrder().groupBy { tvSettingsSidebarGroup(it) }
     androidx.compose.foundation.lazy.LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(32.dp)
     ) {
-        // Same group and item order as the TV settings sidebar (settingsSectionOrder).
-        item {
-            MobileSettingsCategory(title = stringResource(R.string.settings_group_profile).uppercase()) {
-                MobileSettingsNavRow(Icons.Default.Palette, "Appearance", onNavigate)
-                MobileSettingsRow(
-                    icon = Icons.Default.Person,
-                    title = stringResource(R.string.cloud_account),
-                    subtitle = if (uiState.isLoggedIn) (uiState.accountEmail ?: "") else stringResource(R.string.settings_cloud_account_sub_desc),
-                    value = "",
-                    isFocused = false,
-                    onClick = { onNavigate("Cloud Sync & Account") }
-                )
-                MobileSettingsRow(
-                    icon = Icons.Default.Movie,
-                    title = stringResource(R.string.settings_tracking_integrations),
-                    value = when {
-                        uiState.isTraktAuthenticated -> "Trakt"
-                        uiState.isMdbListConnected -> "MDBList"
-                        uiState.isSimklConnected -> "Simkl"
-                        else -> ""
-                    },
-                    isFocused = false,
-                    showDivider = false,
-                    onClick = { onNavigate("Tracking Integrations") }
-                )
-            }
-        }
-
-        item {
-            MobileSettingsCategory(title = stringResource(R.string.discord_rpc_title).uppercase()) {
-                val isDiscordLoggedIn by com.arflix.tv.ui.screens.details.discord.DiscordRpcManager.isLoggedInFlow.collectAsStateWithLifecycle(initialValue = false)
-                val discordUsername by com.arflix.tv.ui.screens.details.discord.DiscordRpcManager.usernameFlow.collectAsStateWithLifecycle(initialValue = null)
-                val isDiscordSupported = com.arflix.tv.ui.screens.details.discord.DiscordRpcManager.isSupported
-                val context = LocalContext.current
-                MobileSettingsRow(
-                    logoRes = R.drawable.logo_discord,
-                    logoImageSize = 58.dp,
-                    title = stringResource(R.string.discord_rpc_title),
-                    subtitle = when {
-                        !isDiscordSupported -> stringResource(R.string.discord_not_included)
-                        isDiscordLoggedIn && !discordUsername.isNullOrBlank() -> stringResource(R.string.discord_connected_as, discordUsername!!)
-                        else -> ""
-                    },
-                    value = when {
-                        !isDiscordSupported -> stringResource(R.string.discord_unavailable)
-                        isDiscordLoggedIn -> stringResource(R.string.settings_disconnect)
-                        else -> stringResource(R.string.connect)
-                    },
-                    enabled = isDiscordSupported,
-                    isFocused = false,
-                    showDivider = false,
-                    onClick = {
-                        if (isDiscordLoggedIn) {
-                            com.arflix.tv.ui.screens.details.discord.DiscordRpcManager.logout()
-                        } else {
-                            com.arflix.tv.ui.screens.details.discord.DiscordRpcManager.login(context)
-                        }
+        groups.forEach { (groupTitle, sections) ->
+            item(key = groupTitle) {
+                MobileSettingsCategory(title = groupTitle.uppercase()) {
+                    sections.forEachIndexed { index, section ->
+                        MobileSettingsRow(
+                            icon = tvSettingsSectionIcon(section),
+                            title = tvSettingsSectionTitle(section),
+                            value = when (section) {
+                                "cloud_sync" -> if (uiState.isLoggedIn) (uiState.accountEmail ?: "") else ""
+                                "accounts" -> when {
+                                    uiState.isTraktAuthenticated -> "Trakt"
+                                    uiState.isMdbListConnected -> "MDBList"
+                                    uiState.isSimklConnected -> "Simkl"
+                                    else -> ""
+                                }
+                                "info_updates" -> "V${BuildConfig.VERSION_NAME}"
+                                else -> ""
+                            },
+                            isFocused = false,
+                            showDivider = index != sections.lastIndex,
+                            onClick = {
+                                val page = mobilePageForSection(section)
+                                if (page != null) onNavigate(page) else onNavigateToUsenet()
+                            }
+                        )
                     }
-                )
-            }
-        }
-
-        item {
-            MobileSettingsCategory(title = stringResource(R.string.playback).uppercase()) {
-                MobileSettingsNavRow(Icons.Default.PlayArrow, "Playback & Controls", onNavigate)
-                MobileSettingsRow(
-                    icon = Icons.Default.Language,
-                    title = stringResource(R.string.content_language),
-                    value = TMDB_LANGUAGES.firstOrNull { it.first == uiState.contentLanguage }?.second ?: uiState.contentLanguage,
-                    isToggle = false,
-                    isFocused = false,
-                    onClick = openContentLanguagePicker
-                )
-                MobileSettingsRow(
-                    icon = Icons.Default.Language,
-                    title = stringResource(R.string.streaming_region),
-                    value = streamingRegionLabel,
-                    isToggle = false,
-                    isFocused = false,
-                    onClick = openStreamingRegionPicker
-                )
-                MobileSettingsRow(
-                    icon = Icons.Default.VolumeUp,
-                    title = stringResource(R.string.default_audio),
-                    value = uiState.defaultAudioLanguage,
-                    isToggle = false,
-                    isFocused = false,
-                    onClick = openAudioLanguagePicker
-                )
-                MobileSettingsRow(
-                    icon = Icons.Default.Subtitles,
-                    title = stringResource(R.string.default_subtitle),
-                    value = uiState.defaultSubtitle,
-                    isToggle = false,
-                    isFocused = false,
-                    onClick = openSubtitlePicker
-                )
-                MobileSettingsRow(
-                    icon = Icons.Default.Subtitles,
-                    title = stringResource(R.string.secondary_subtitle),
-                    value = uiState.secondarySubtitle,
-                    isToggle = false,
-                    isFocused = false,
-                    onClick = openSecondarySubtitlePicker
-                )
-                MobileSettingsNavRow(Icons.Default.Speaker, "Audio & Subtitles", onNavigate, showDivider = false)
-            }
-        }
-
-        item {
-            MobileSettingsCategory(title = stringResource(R.string.sources).uppercase()) {
-                MobileSettingsNavRow(Icons.Default.LiveTv, "TV", onNavigate)
-                MobileSettingsNavRow(Icons.Default.Extension, "Addons", onNavigate)
-                MobileSettingsNavRow(Icons.Default.Widgets, "Catalogs", onNavigate)
-                MobileSettingsNavRow(Icons.Default.Cloud, "Home Server", onNavigate)
-                MobileSettingsNavRow(Icons.Default.Cloud, "Usenet", { onNavigateToUsenet() }, showDivider = false)
-            }
-        }
-
-        item {
-            MobileSettingsCategory(title = stringResource(R.string.settings_group_system).uppercase()) {
-                MobileSettingsRow(
-                    icon = Icons.Default.Security,
-                    title = stringResource(R.string.settings_lock_title),
-                    subtitle = stringResource(R.string.settings_lock_description),
-                    value = if (uiState.settingsLockEnabled) "On" else "Off",
-                    isFocused = false,
-                    onClick = {
-                        if (uiState.settingsLockEnabled) {
-                            viewModel.setSettingsLockEnabled(false)
-                        } else if (uiState.hasSettingsPin) {
-                            viewModel.setSettingsLockEnabled(true)
-                        } else {
-                            onSetupSettingsPin()
-                        }
-                    }
-                )
-                MobileSettingsRow(
-                    icon = Icons.Default.VpnKey,
-                    title = stringResource(
-                        if (uiState.hasSettingsPin) R.string.settings_change_pin_title
-                        else R.string.settings_set_pin_title
-                    ),
-                    subtitle = stringResource(R.string.settings_pin_description),
-                    value = "",
-                    actionIcon = Icons.Default.Edit,
-                    isFocused = false,
-                    onClick = onSetupSettingsPin
-                )
-                MobileSettingsRow(
-                    icon = Icons.Default.SystemUpdate,
-                    title = stringResource(R.string.app_version),
-                    subtitle = "V${BuildConfig.VERSION_NAME}",
-                    value = if (uiState.updateStatus is com.arflix.tv.updater.UpdateStatus.UpdateAvailable) stringResource(R.string.settings_update_available) else stringResource(R.string.settings_check_updates),
-                    isFocused = false,
-                    onClick = { viewModel.checkForAppUpdates(force = true, showNoUpdateFeedback = true) }
-                )
-                MobileSettingsRow(
-                    icon = Icons.Default.Security,
-                    title = stringResource(R.string.settings_privacy_data_title),
-                    subtitle = stringResource(R.string.settings_privacy_data_sub_desc),
-                    value = "",
-                    isFocused = false,
-                    showDivider = false,
-                    onClick = { onNavigate("Privacy & Data") }
-                )
+                }
             }
         }
     }
@@ -5196,6 +5036,14 @@ private fun MobileSettingsSubPage(
     onOpenHomeServerLibraries: (HomeServerConnection) -> Unit,
     onAddCustomAddonClick: () -> Unit,
     openCustomUserAgentDialog: () -> Unit = {},
+    openSubtitlePicker: () -> Unit = {},
+    openSecondarySubtitlePicker: () -> Unit = {},
+    openAudioLanguagePicker: () -> Unit = {},
+    openContentLanguagePicker: () -> Unit = {},
+    openStreamingRegionPicker: () -> Unit = {},
+    streamingRegionLabel: String = "",
+    onSetupSettingsPin: () -> Unit = {},
+    onPlayOfflineDownload: (OfflineDownloadItem) -> Unit = {},
     // Tracking integrations
     onConnectTrakt: () -> Unit = {},
     onDisconnectTrakt: () -> Unit = {},
@@ -5213,345 +5061,55 @@ private fun MobileSettingsSubPage(
         verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
         when (page) {
-            "Playback & Controls" -> {
-                MobileSettingsCategory(title = stringResource(R.string.settings_section_playback)) {
-                    MobileSettingsRow(
-                        icon = Icons.Default.PlayArrow,
-                        title = stringResource(R.string.auto_play_next_title),
-                        value = if (uiState.autoPlayNext) "On" else "Off",
-                        isFocused = false,
-                        onClick = { viewModel.setAutoPlayNext(!uiState.autoPlayNext) }
-                    )
-                    MobileSettingsRow(
-                        icon = Icons.Default.PlayArrow,
-                        title = stringResource(R.string.autoplay),
-                        value = if (uiState.autoPlaySingleSource) "On" else "Off",
-                        isFocused = false,
-                        onClick = { viewModel.setAutoPlaySingleSource(!uiState.autoPlaySingleSource) }
-                    )
-                    MobileSettingsRow(
-                        icon = Icons.Default.HighQuality,
-                        title = stringResource(R.string.auto_play_min_quality),
-                        value = uiState.autoPlayMinQuality,
-                        isFocused = false,
-                        onClick = { viewModel.cycleAutoPlayMinQuality() }
-                    )
-                    MobileSettingsRow(
-                        icon = Icons.Default.Movie,
-                        title = stringResource(R.string.trailer_auto_play),
-                        value = if (uiState.trailerAutoPlay) "On" else "Off",
-                        isFocused = false,
-                        onClick = { viewModel.setTrailerAutoPlay(!uiState.trailerAutoPlay) }
-                    )
-                    MobileSettingsRow(
-                        icon = Icons.Default.VolumeUp,
-                        title = stringResource(R.string.trailer_sound),
-                        value = if (uiState.trailerSoundEnabled) "On" else "Off",
-                        isFocused = false,
-                        onClick = { viewModel.setTrailerSoundEnabled(!uiState.trailerSoundEnabled) }
-                    )
-                    MobileSettingsRow(
-                        icon = Icons.Default.Schedule,
-                        title = stringResource(R.string.trailer_delay),
-                        value = "${uiState.trailerDelaySeconds}s",
-                        isFocused = false,
-                        onClick = { viewModel.cycleTrailerDelay() }
-                    )
-                    MobileSettingsRow(
-                        icon = Icons.Default.Settings,
-                        title = stringResource(R.string.frame_rate),
-                        value = uiState.frameRateMatchingMode,
-                        isFocused = false,
-                        onClick = { viewModel.cycleFrameRateMatchingMode() }
-                    )
-                    MobileSettingsRow(
-                        icon = Icons.Default.Movie,
-                        title = stringResource(R.string.dv_compat_title),
-                        subtitle = stringResource(R.string.dv_compat_desc),
-                        value = if (uiState.dolbyVisionCompatEnabled) "On" else "Off",
-                        isFocused = false,
-                        onClick = { viewModel.setDolbyVisionCompatEnabled(!uiState.dolbyVisionCompatEnabled) }
-                    )
-                    MobileSettingsRow(
-                        icon = Icons.Default.HighQuality,
-                        title = stringResource(R.string.quality_filters),
-                        value = uiState.qualityFilterPresetLabel,
-                        isFocused = false,
-                        showDivider = false,
-                        onClick = openQualityFiltersModal
-                    )
-                }
-                MobileSettingsCategory(title = stringResource(R.string.settings_section_controls)) {
-                    MobileSettingsRow(
-                        icon = Icons.Default.Person,
-                        title = stringResource(R.string.skip_profile),
-                        value = if (uiState.skipProfileSelection) "On" else "Off",
-                        isFocused = false,
-                        onClick = { viewModel.setSkipProfileSelection(!uiState.skipProfileSelection) }
-                    )
-                    MobileSettingsRow(
-                        icon = Icons.Default.Language,
-                        title = stringResource(R.string.dns_provider),
-                        value = uiState.dnsProvider,
-                        isFocused = false,
-                        onClick = openDnsProviderPicker
-                    )
-                    MobileSettingsRow(
-                        icon = Icons.Default.Language,
-                        title = stringResource(R.string.custom_user_agent),
-                        value = formatUserAgentPreview(uiState.customUserAgent, 20),
-                        isFocused = false,
-                        showDivider = false,
-                        onClick = openCustomUserAgentDialog
-                    )
-                }
+            "Playback & Controls", "Language", "Subtitles", "AI Subtitles", "Appearance", "Profiles", "Network" -> {
+                val section = settingsSectionOrder().first { mobilePageForSection(it) == page }
+                // Same rows as the TV section; the dialogs they open live in SettingsScreen.
+                TvGeneralSettingsSection(
+                    section = section,
+                    uiState = uiState,
+                    viewModel = viewModel,
+                    focusedIndex = -1,
+                    showAiModelDialog = false,
+                    showAiApiKeyDialog = false,
+                    showCustomUserAgentDialog = false,
+                    onShowAiModelDialog = { if (it) onSubtitleAiModelClick() },
+                    onShowAiApiKeyDialog = { if (it) onSubtitleAiApiKeyClick() },
+                    onShowCustomUserAgentDialog = { if (it) openCustomUserAgentDialog() },
+                    onShowSettingsPinSetup = onSetupSettingsPin,
+                    onShowQualityFilters = openQualityFiltersModal,
+                    openSubtitlePicker = openSubtitlePicker,
+                    openSecondarySubtitlePicker = openSecondarySubtitlePicker,
+                    openAudioLanguagePicker = openAudioLanguagePicker,
+                    openDnsProviderPicker = openDnsProviderPicker,
+                    openUiModeWarningDialog = openUiModeWarningDialog,
+                    openContentLanguagePicker = openContentLanguagePicker,
+                    openStreamingRegionPicker = openStreamingRegionPicker,
+                    streamingRegionLabel = streamingRegionLabel,
+                    renderDialogs = false
+                )
             }
-            "Audio & Subtitles" -> {
-                MobileSettingsCategory(title = stringResource(R.string.settings_section_subtitles)) {
-                    MobileSettingsRow(
-                        icon = Icons.Default.Subtitles,
-                        title = stringResource(R.string.subtitle_size),
-                        value = uiState.subtitleSize,
-                        isFocused = false,
-                        onClick = { viewModel.cycleSubtitleSize() }
-                    )
-                    MobileSettingsRow(
-                        icon = Icons.Default.Subtitles,
-                        title = stringResource(R.string.subtitle_color),
-                        value = uiState.subtitleColor,
-                        isFocused = false,
-                        onClick = { viewModel.cycleSubtitleColor() }
-                    )
-                    MobileSettingsRow(
-                        icon = Icons.Default.Subtitles,
-                        title = stringResource(R.string.subtitle_offset),
-                        value = uiState.subtitleOffset,
-                        isFocused = false,
-                        onClick = { viewModel.cycleSubtitleOffset() }
-                    )
-                    MobileSettingsRow(
-                        icon = Icons.Default.Subtitles,
-                        title = stringResource(R.string.subtitle_style),
-                        value = uiState.subtitleStyle,
-                        isFocused = false,
-                        onClick = { viewModel.cycleSubtitleStyle() }
-                    )
-                    MobileSettingsRow(
-                        icon = Icons.Default.Subtitles,
-                        title = stringResource(R.string.subtitle_font),
-                        value = uiState.subtitleFont,
-                        isFocused = false,
-                        onClick = { viewModel.cycleSubtitleFont() }
-                    )
-                    MobileSettingsRow(
-                        icon = Icons.Default.Subtitles,
-                        title = stringResource(R.string.subtitle_stylized),
-                        subtitle = stringResource(R.string.subtitle_stylized_desc),
-                        value = if (uiState.subtitleStylized) "On" else "Off",
-                        isToggle = true,
-                        isFocused = false,
-                        onClick = { viewModel.toggleSubtitleStylized() }
-                    )
-                    // AI-independent: the timing-based match scan needs no API key.
-                    MobileSettingsRow(
-                        icon = Icons.Default.Subtitles,
-                        title = stringResource(R.string.ai_find_best_match_title),
-                        subtitle = stringResource(R.string.ai_find_best_match_desc),
-                        value = if (uiState.subtitleAiFindBestMatch) "On" else "Off",
-                        isToggle = true,
-                        isFocused = false,
-                        onClick = { viewModel.setSubtitleAiFindBestMatch(!uiState.subtitleAiFindBestMatch) }
-                    )
-                    MobileSettingsRow(
-                        icon = Icons.Default.Subtitles,
-                        title = stringResource(R.string.subtitle_preload_title),
-                        subtitle = stringResource(R.string.subtitle_preload_desc),
-                        value = if (uiState.subtitlePreloadEnabled) "On" else "Off",
-                        isToggle = true,
-                        isFocused = false,
-                        onClick = { viewModel.setSubtitlePreloadEnabled(!uiState.subtitlePreloadEnabled) }
-                    )
-                    MobileSettingsRow(
-                        icon = Icons.Default.Subtitles,
-                        title = stringResource(R.string.filter_subtitles),
-                        subtitle = stringResource(R.string.filter_subtitles_desc),
-                        value = if (uiState.filterSubtitlesByLanguage) "On" else "Off",
-                        isToggle = true,
-                        isFocused = false,
-                        showDivider = false,
-                        onClick = { viewModel.setFilterSubtitlesByLanguage(!uiState.filterSubtitlesByLanguage) }
-                    )
-                }
-                MobileSettingsCategory(title = stringResource(R.string.ai_subtitles_section)) {
-                    MobileSettingsRow(
-                        icon = Icons.Default.AutoAwesome,
-                        title = stringResource(R.string.ai_subtitle_translation_title),
-                        subtitle = stringResource(R.string.ai_subtitle_translation_desc),
-                        value = if (uiState.subtitleAiEnabled) "On" else "Off",
-                        isFocused = false,
-                        onClick = { viewModel.setSubtitleAiEnabled(!uiState.subtitleAiEnabled) }
-                    )
-                    MobileSettingsRow(
-                        icon = Icons.Default.AutoAwesome,
-                        title = stringResource(R.string.ai_model_title),
-                        subtitle = stringResource(R.string.ai_model_desc),
-                        value = when (uiState.subtitleAiModel) {
-                            com.arflix.tv.ui.screens.player.SubtitleAiModel.GROQ_LLAMA_70B -> "Groq - GPT-OSS 120B"
-                            com.arflix.tv.ui.screens.player.SubtitleAiModel.GEMINI_FLASH_25 -> "Google - Gemini 3.5 Flash Lite"
-                        },
-                        isFocused = false,
-                        onClick = onSubtitleAiModelClick
-                    )
-                    MobileSettingsRow(
-                        icon = Icons.Default.AutoAwesome,
-                        title = stringResource(R.string.ai_auto_select_title),
-                        subtitle = stringResource(R.string.ai_auto_select_desc),
-                        value = if (uiState.subtitleAiAutoSelect) "On" else "Off",
-                        isFocused = false,
-                        onClick = { viewModel.setSubtitleAiAutoSelect(!uiState.subtitleAiAutoSelect) }
-                    )
-                    MobileSettingsRow(
-                        icon = Icons.Default.Subtitles,
-                        title = stringResource(R.string.ai_remove_hi_title),
-                        subtitle = stringResource(R.string.ai_remove_hi_desc),
-                        value = if (uiState.subtitleRemoveHearingImpaired) "On" else "Off",
-                        isFocused = false,
-                        onClick = { viewModel.setSubtitleRemoveHearingImpaired(!uiState.subtitleRemoveHearingImpaired) }
-                    )
-                    MobileSettingsRow(
-                        icon = Icons.Default.VpnKey,
-                        title = stringResource(R.string.ai_api_key_title),
-                        subtitle = stringResource(R.string.ai_api_key_desc),
-                        value = maskAiApiKey(uiState.subtitleAiApiKey, stringResource(R.string.ai_key_not_set)),
-                        isFocused = false,
-                        onClick = onSubtitleAiApiKeyClick
-                    )
-                    MobileSettingsRow(
-                        icon = Icons.Default.QrCode,
-                        title = stringResource(R.string.ai_scan_qr_title),
-                        subtitle = stringResource(R.string.ai_scan_qr_desc),
-                        value = "",
-                        isFocused = false,
-                        showDivider = false,
-                        onClick = onSubtitleAiQrClick
-                    )
-                    if (uiState.subtitleAiEnabled) {
-                        Text(
-                            text = when (uiState.subtitleAiModel) {
-                                com.arflix.tv.ui.screens.player.SubtitleAiModel.GROQ_LLAMA_70B ->
-                                    stringResource(R.string.ai_groq_disclaimer)
-                                com.arflix.tv.ui.screens.player.SubtitleAiModel.GEMINI_FLASH_25 ->
-                                    stringResource(R.string.ai_gemini_disclaimer)
-                            },
-                            style = ArflixTypography.caption.copy(fontSize = 11.sp),
-                            color = TextSecondary.copy(alpha = 0.5f),
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-                        )
-                    }
-                }
-                MobileSettingsCategory(title = stringResource(R.string.settings_section_audio)) {
-                    MobileSettingsRow(
-                        icon = Icons.Default.VolumeUp,
-                        title = stringResource(R.string.volume_boost),
-                        value = if (uiState.volumeBoostDb > 0) "+${uiState.volumeBoostDb} dB" else "Off",
-                        isFocused = false,
-                        showDivider = false,
-                        onClick = { viewModel.cycleVolumeBoost() }
-                    )
-                }
-            }
-            "Appearance" -> {
-                MobileSettingsCategory(title = stringResource(R.string.settings_section_appearance)) {
-                    MobileSettingsRow(
-                        icon = Icons.Default.Palette,
-                        title = stringResource(R.string.ui_mode),
-                        value = uiState.deviceModeOverride.replaceFirstChar { it.uppercase() },
-                        isFocused = false,
-                        onClick = openUiModeWarningDialog
-                    )
-                    MobileSettingsRow(
-                        icon = Icons.Default.Widgets,
-                        title = stringResource(R.string.card_layout),
-                        value = uiState.cardLayoutMode,
-                        isFocused = false,
-                        onClick = { viewModel.toggleCardLayoutMode() }
-                    )
-                    MobileSettingsRow(
-                        icon = Icons.Default.Palette,
-                        title = stringResource(R.string.oled_black_background),
-                        subtitle = stringResource(R.string.oled_black_background_desc),
-                        value = if (uiState.oledBlackBackground) "On" else "Off",
-                        isFocused = false,
-                        onClick = { viewModel.setOledBlackBackground(!uiState.oledBlackBackground) }
-                    )
-                    MobileSettingsRow(
-                        icon = Icons.Default.Schedule,
-                        title = stringResource(R.string.clock_format),
-                        value = uiState.clockFormat,
-                        isFocused = false,
-                        onClick = { viewModel.cycleClockFormat() }
-                    )
-                    MobileSettingsRow(
-                        icon = Icons.Default.Movie,
-                        title = stringResource(R.string.show_budget),
-                        subtitle = stringResource(R.string.show_budget_desc),
-                        value = if (uiState.showBudget) "On" else "Off",
-                        isFocused = false,
-                        showDivider = true,
-                        onClick = { viewModel.setShowBudget(!uiState.showBudget) }
-                    )
-                    MobileSettingsRow(
-                        icon = Icons.Default.Security,
-                        title = stringResource(R.string.show_certification),
-                        subtitle = stringResource(R.string.show_certification_desc),
-                        value = if (uiState.showCertification) "On" else "Off",
-                        isFocused = false,
-                        showDivider = true,
-                        onClick = { viewModel.setShowCertification(!uiState.showCertification) }
-                    )
-                    MobileSettingsRow(
-                        icon = Icons.Default.Subject,
-                        title = stringResource(R.string.home_overview_mode),
-                        subtitle = stringResource(R.string.home_overview_mode_desc),
-                        value = stringResource(if (uiState.autoScrollHomeOverview) R.string.home_overview_auto else R.string.home_overview_ellipsis),
-                        isFocused = false,
-                        showDivider = true,
-                        onClick = { viewModel.setAutoScrollHomeOverview(!uiState.autoScrollHomeOverview) }
-                    )
-                    MobileSettingsRow(
-                        icon = Icons.Default.Star,
-                        title = stringResource(R.string.show_episode_ratings),
-                        value = if (uiState.showEpisodeRatings) "On" else "Off",
-                        isFocused = false,
-                        showDivider = true,
-                        onClick = { viewModel.setShowEpisodeRatings(!uiState.showEpisodeRatings) }
-                    )
-                    MobileSettingsRow(
-                        icon = Icons.Default.VisibilityOff,
-                        title = stringResource(R.string.spoiler_blur),
-                        value = if (uiState.spoilerBlurEnabled) "On" else "Off",
-                        isFocused = false,
-                        showDivider = true,
-                        onClick = { viewModel.setSpoilerBlurEnabled(!uiState.spoilerBlurEnabled) }
-                    )
-                    MobileSettingsRow(
-                        icon = Icons.Default.Palette,
-                        title = stringResource(R.string.accent_color),
-                        value = uiState.accentColor,
-                        isFocused = false,
-                        showDivider = true,
-                        onClick = { viewModel.cycleAccentColor() }
-                    )
-                    MobileSettingsRow(
-                        icon = Icons.Default.Palette,
-                        title = stringResource(R.string.smooth_scrolling),
-                        subtitle = stringResource(R.string.smooth_scrolling_desc),
-                        value = if (uiState.smoothScrolling) "On" else "Off",
-                        isFocused = false,
-                        showDivider = false,
-                        onClick = { viewModel.setSmoothScrolling(!uiState.smoothScrolling) }
-                    )
-                }
+            "Discord" -> DiscordSettings(focusedIndex = -1)
+            "Offline" -> OfflineDownloadsSettings(
+                offlineDownloads = uiState.offlineDownloads,
+                focusedIndex = -1,
+                focusedActionIndex = -1,
+                onPlayOfflineDownload = onPlayOfflineDownload,
+                onPauseOfflineDownload = { viewModel.pauseOfflineDownload(it) },
+                onResumeOfflineDownload = { viewModel.resumeOfflineDownload(it) },
+                onRemoveOfflineDownload = { viewModel.removeOfflineDownload(it) }
+            )
+            "Info & Updates" -> {
+                val context = LocalContext.current
+                InfoUpdatesSettings(
+                    diagnosticsSharingEnabled = uiState.diagnosticsSharingEnabled,
+                    isSelfUpdateSupported = uiState.isSelfUpdateSupported,
+                    updateStatus = uiState.updateStatus,
+                    focusedIndex = -1,
+                    onCheckUpdates = { viewModel.checkForAppUpdates(force = true, showNoUpdateFeedback = true) },
+                    onInstallUpdate = { viewModel.installAppUpdateOrRequestPermission() },
+                    onOpenPrivacy = { openExternalUrl(context, PRIVACY_POLICY_URL) },
+                    onDiagnosticsSharingToggle = viewModel::setDiagnosticsSharingEnabled
+                )
             }
             "Addons" -> {
                 StremioAddonsSettings(
@@ -5684,12 +5242,6 @@ private fun MobileSettingsSubPage(
                     }
                 )
             }
-            "Privacy & Data" -> {
-                MobilePrivacySubPage(
-                    uiState = uiState,
-                    viewModel = viewModel
-                )
-            }
             "Cloud Sync & Account" -> {
                 MobileCloudAccountSubPage(
                     uiState = uiState,
@@ -5700,38 +5252,6 @@ private fun MobileSettingsSubPage(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun MobilePrivacySubPage(
-    uiState: SettingsUiState,
-    viewModel: SettingsViewModel
-) {
-    val context = LocalContext.current
-    MobileSettingsCategory(title = stringResource(R.string.settings_diagnostics_sharing).uppercase()) {
-        MobileSettingsRow(
-            icon = Icons.Default.Settings,
-            title = stringResource(R.string.settings_diagnostics_sharing),
-            subtitle = stringResource(R.string.settings_diagnostics_sharing_desc),
-            value = if (uiState.diagnosticsSharingEnabled) "On" else "Off",
-            isFocused = false,
-            showDivider = false,
-            onClick = { viewModel.setDiagnosticsSharingEnabled(!uiState.diagnosticsSharingEnabled) }
-        )
-    }
-
-    MobileSettingsCategory(title = stringResource(R.string.settings_privacy_policy).uppercase()) {
-        MobileSettingsRow(
-            icon = Icons.Default.Link,
-            title = stringResource(R.string.settings_privacy_policy),
-            subtitle = stringResource(R.string.settings_privacy_policy_desc),
-            value = stringResource(R.string.settings_open),
-            isExternalLink = true,
-            isFocused = false,
-            showDivider = false,
-            onClick = { openExternalUrl(context, PRIVACY_POLICY_URL) }
-        )
     }
 }
 
@@ -6157,7 +5677,8 @@ private fun TvGeneralSettingsSection(
     openUiModeWarningDialog: () -> Unit,
     openContentLanguagePicker: () -> Unit,
     openStreamingRegionPicker: () -> Unit,
-    streamingRegionLabel: String
+    streamingRegionLabel: String,
+    renderDialogs: Boolean = true
 ) {
     TvGeneralSettingsRows(
         section = section,
@@ -6275,6 +5796,7 @@ private fun TvGeneralSettingsSection(
         customUserAgent = uiState.customUserAgent,
         onCustomUserAgentClick = { onShowCustomUserAgentDialog(true) }
     )
+    if (!renderDialogs) return
     if (showAiModelDialog) {
         AiModelDialog(
             currentModel = uiState.subtitleAiModel,
