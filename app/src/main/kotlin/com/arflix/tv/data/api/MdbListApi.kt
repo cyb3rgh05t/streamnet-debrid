@@ -47,6 +47,7 @@ interface MdbListApi {
     // ===== Watched (Trakt-style ids objects) =====
 
     @GET("sync/watched")
+    @Headers("Cache-Control: no-cache")
     suspend fun getWatched(
         @Query("apikey") apiKey: String,
         @Query("limit") limit: Int = 1000,
@@ -114,6 +115,7 @@ data class MdbLastActivities(
     @SerializedName("watched_at") val watchedAt: String? = null,
     @SerializedName("season_watched_at") val seasonWatchedAt: String? = null,
     @SerializedName("episode_watched_at") val episodeWatchedAt: String? = null,
+    @SerializedName("journal_at") val journalAt: String? = null,
     @SerializedName("paused_at") val pausedAt: String? = null,
     @SerializedName("episode_paused_at") val episodePausedAt: String? = null,
     @SerializedName("rated_at") val ratedAt: String? = null

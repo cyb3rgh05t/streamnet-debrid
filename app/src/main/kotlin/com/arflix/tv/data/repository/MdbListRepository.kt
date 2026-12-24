@@ -23,8 +23,14 @@ import com.arflix.tv.data.repository.sync.RemoteWatchlistResult
 import com.arflix.tv.data.repository.sync.SyncProviderStore
 import com.arflix.tv.util.AppLogger
 import com.arflix.tv.util.Constants
+import android.content.Context
+import com.google.gson.Gson
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.roundToInt
@@ -52,10 +58,16 @@ data class MdbShowWatchedProgress(
 
 @Singleton
 class MdbListRepository @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val api: MdbListApi,
     private val store: SyncProviderStore
 ) {
     private val TAG = "MdbListRepository"
+
+    private companion object {
+        /** Reads made within this time of each other (one refresh asks for movies, episodes and shows) share one result. */
+        const val WATCHED_COALESCE_MS = 15_000L
+    }
 
     private suspend fun key(): String? = store.getMdbListApiKey()
 
@@ -187,6 +199,8 @@ class MdbListRepository @Inject constructor(
         }
         try {
             api.scrobble(action, k, body)
+            // Finishing a title marks it watched on MDBList's side.
+            if (action == "stop") invalidateWatched()
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             AppLogger.e(TAG, "scrobble $action failed", e)
@@ -266,6 +280,7 @@ class MdbListRepository @Inject constructor(
         val k = key() ?: return@withContext false
         try {
             block(k)
+            invalidateWatched()
             true
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
@@ -275,35 +290,56 @@ class MdbListRepository @Inject constructor(
     }
 
     // ===== Watched reads =====
+    //
+    // One shared read of the history (see MdbWatchedSnapshot): movies, episodes and per-show progress
+    // all come from it, it is kept on disk per API key, and a later launch confirms it with a single
+    // `last_activities` request instead of paging through the whole history again.
 
-    suspend fun getWatchedMovies(): Set<Int> = withContext(Dispatchers.IO) {
-        val k = key() ?: return@withContext emptySet()
-        try {
-            val out = mutableSetOf<Int>()
-            var offset = 0
-            val limit = 1000
-            while (true) {
-                val resp = api.getWatched(k, limit = limit, offset = offset)
-                resp.movies?.forEach { row -> row.movie?.ids?.tmdb?.let { out.add(it) } }
-                if (resp.pagination?.hasMore != true) break
-                offset += limit
-            }
-            out
-        } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
-            emptySet()
-        }
+    private val watchedMutex = Mutex()
+    private var watchedSnapshotMemory: MdbWatchedSnapshot? = null
+    private var watchedSnapshotKey: String? = null
+    private val gson = Gson()
+
+    private fun watchedFile(apiKey: String) =
+        File(context.filesDir, "mdblist_watched_${Integer.toHexString(apiKey.hashCode())}.json")
+
+    private fun readWatchedFromDisk(apiKey: String): MdbWatchedSnapshot? = try {
+        val file = watchedFile(apiKey)
+        if (file.exists()) gson.fromJson(file.readText(), MdbWatchedSnapshot::class.java) else null
+    } catch (e: Exception) {
+        runCatching { watchedFile(apiKey).delete() }
+        null
     }
 
-    /**
-     * Per-show watched progress from /sync/watched, grouped by show tmdb id. Powers MDBList's
-     * "Now Playing" (up-next) — shows with episodes watched but not finished. Unlike Trakt,
-     * MDBList has no server-side "next episode" endpoint, so the caller resolves the next
-     * episode from this watched set + TMDB.
-     */
-    suspend fun getWatchedShowsProgress(): List<MdbShowWatchedProgress> = withContext(Dispatchers.IO) {
-        val k = key() ?: return@withContext emptyList()
+    private fun writeWatchedToDisk(apiKey: String, snapshot: MdbWatchedSnapshot) {
+        runCatching { watchedFile(apiKey).writeText(gson.toJson(snapshot)) }
+    }
+
+    /** A mark was written: the next read confirms (or re-reads) instead of trusting the last one. */
+    private suspend fun invalidateWatched() = watchedMutex.withLock {
+        watchedSnapshotMemory = watchedSnapshotMemory?.copy(fetchedAtMs = 0L)
+    }
+
+    private suspend fun watchedSnapshot(apiKey: String): MdbWatchedSnapshot? = watchedMutex.withLock {
+        val now = System.currentTimeMillis()
+        var cached = if (watchedSnapshotKey == apiKey) watchedSnapshotMemory else null
+        if (cached == null) {
+            cached = readWatchedFromDisk(apiKey)
+            watchedSnapshotMemory = cached
+            watchedSnapshotKey = apiKey
+        }
+        val use = mdbWatchedUse(cached, now, WATCHED_COALESCE_MS)
+        if (use == MdbWatchedUse.REUSE) return@withLock cached
+        // The signature is taken before the read: a mark that lands during it shows up at the next check.
+        val signature = runCatching { mdbActivitySignature(api.getLastActivities(apiKey)) }.getOrNull()
+        if (use == MdbWatchedUse.CONFIRM && signature != null && signature == cached?.signature) {
+            val confirmed = cached.copy(fetchedAtMs = now)
+            watchedSnapshotMemory = confirmed
+            return@withLock confirmed
+        }
         try {
+            val movies = mutableSetOf<Int>()
+            val episodes = mutableSetOf<String>()
             class Acc(var title: String, var year: String) {
                 val eps = mutableMapOf<Int, MutableSet<Int>>()
                 var lastMs = 0L
@@ -312,12 +348,14 @@ class MdbListRepository @Inject constructor(
             var offset = 0
             val limit = 1000
             while (true) {
-                val resp = api.getWatched(k, limit = limit, offset = offset)
+                val resp = api.getWatched(apiKey, limit = limit, offset = offset)
+                resp.movies?.forEach { row -> row.movie?.ids?.tmdb?.let { movies.add(it) } }
                 resp.episodes?.forEach { row ->
                     val ep = row.episode ?: return@forEach
                     val showTmdb = ep.show?.ids?.tmdb ?: return@forEach
                     val s = ep.season ?: return@forEach
                     val e = ep.number ?: return@forEach
+                    episodes.add("show_tmdb:$showTmdb:$s:$e")
                     val acc = byShow.getOrPut(showTmdb) {
                         Acc(ep.show?.title.orEmpty(), ep.show?.year?.toString().orEmpty())
                     }
@@ -329,45 +367,51 @@ class MdbListRepository @Inject constructor(
                 if (resp.pagination?.hasMore != true) break
                 offset += limit
             }
-            byShow.map { (id, acc) ->
-                MdbShowWatchedProgress(
-                    showTmdbId = id,
-                    title = acc.title,
-                    year = acc.year,
-                    watchedBySeason = acc.eps.mapValues { it.value.toSet() },
-                    lastWatchedAtMs = acc.lastMs
-                )
-            }
+            val fresh = MdbWatchedSnapshot(
+                signature = signature,
+                fetchedAtMs = now,
+                movies = movies,
+                episodes = episodes,
+                shows = byShow.map { (id, acc) ->
+                    MdbShowWatchedProgress(
+                        showTmdbId = id,
+                        title = acc.title,
+                        year = acc.year,
+                        watchedBySeason = acc.eps.mapValues { it.value.toSet() },
+                        lastWatchedAtMs = acc.lastMs
+                    )
+                }
+            )
+            watchedSnapshotMemory = fresh
+            writeWatchedToDisk(apiKey, fresh)
+            fresh
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
-            AppLogger.e(TAG, "watched shows progress fetch failed", e)
-            emptyList()
+            AppLogger.e(TAG, "watched fetch failed", e)
+            // The last known history is better than none; the next read tries again.
+            cached
         }
+    }
+
+    suspend fun getWatchedMovies(): Set<Int> = withContext(Dispatchers.IO) {
+        val k = key() ?: return@withContext emptySet()
+        watchedSnapshot(k)?.movies ?: emptySet()
+    }
+
+    /**
+     * Per-show watched progress from /sync/watched, grouped by show tmdb id. Powers MDBList's
+     * "Now Playing" (up-next) — shows with episodes watched but not finished. Unlike Trakt,
+     * MDBList has no server-side "next episode" endpoint, so the caller resolves the next
+     * episode from this watched set + TMDB.
+     */
+    suspend fun getWatchedShowsProgress(): List<MdbShowWatchedProgress> = withContext(Dispatchers.IO) {
+        val k = key() ?: return@withContext emptyList()
+        watchedSnapshot(k)?.shows ?: emptyList()
     }
 
     suspend fun getWatchedEpisodes(): Set<String> = withContext(Dispatchers.IO) {
         val k = key() ?: return@withContext emptySet()
-        try {
-            val out = mutableSetOf<String>()
-            var offset = 0
-            val limit = 1000
-            while (true) {
-                val resp = api.getWatched(k, limit = limit, offset = offset)
-                resp.episodes?.forEach { row ->
-                    val ep = row.episode ?: return@forEach
-                    val showTmdb = ep.show?.ids?.tmdb ?: return@forEach
-                    val s = ep.season ?: return@forEach
-                    val e = ep.number ?: return@forEach
-                    out.add("show_tmdb:$showTmdb:$s:$e")
-                }
-                if (resp.pagination?.hasMore != true) break
-                offset += limit
-            }
-            out
-        } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
-            emptySet()
-        }
+        watchedSnapshot(k)?.episodes ?: emptySet()
     }
 
     // ===== Continue Watching (paused sessions) =====
