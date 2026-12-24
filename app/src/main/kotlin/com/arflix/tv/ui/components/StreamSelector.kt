@@ -50,6 +50,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -579,7 +580,8 @@ fun StreamSelector(
                             }
                             Key.DirectionRight -> {
                                 when {
-                                    focusZone == "streams" && focusedStreamActionIndex == 0 -> {
+                                    focusZone == "streams" && focusedStreamActionIndex == 0 &&
+                                        flatStreams.getOrNull(focusedIndex)?.let { !isSearchActionRow(it) } != false -> {
                                         focusedStreamActionIndex = 1
                                     }
                                     focusZone == "streams" && tabLabels.size > 1 -> {
@@ -2243,6 +2245,7 @@ private fun OledSourceRow(
     onDownload: () -> Unit
 ) {
     val accentColor = resolveAccentColor(AccentYellow)
+    val isSearchRow = isSearchActionRow(presentation.stream)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -2330,10 +2333,11 @@ private fun OledSourceRow(
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     SourceDownloadButton(
-                        onClick = onDownload,
+                        onClick = if (isSearchRow) onClick else onDownload,
                         accentColor = accentColor,
-                        isFocused = isDownloadFocused,
-                        borderOnlyFocus = true,
+                        isFocused = if (isSearchRow) isFocused else isDownloadFocused,
+                        borderOnlyFocus = !isSearchRow,
+                        isSearch = isSearchRow,
                     )
                 }
                 Spacer(modifier = Modifier.height(5.dp))
@@ -2611,7 +2615,11 @@ private fun MobileStreamCard(
 
         Spacer(modifier = Modifier.width(10.dp))
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            SourceDownloadButton(onClick = onDownload, accentColor = accentColor)
+            SourceDownloadButton(
+                onClick = if (isSearchActionRow(presentation.stream)) onClick else onDownload,
+                accentColor = accentColor,
+                isSearch = isSearchActionRow(presentation.stream)
+            )
             if (isSelected) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Box(
@@ -2639,6 +2647,8 @@ private fun SourceDownloadButton(
     accentColor: Color,
     isFocused: Boolean = false,
     borderOnlyFocus: Boolean = false,
+    // The "search your playlist" row shows an accent magnifier here instead of the download action.
+    isSearch: Boolean = false,
 ) {
     Box(
         modifier = Modifier
@@ -2658,8 +2668,8 @@ private fun SourceDownloadButton(
         contentAlignment = Alignment.Center
     ) {
         Icon(
-            imageVector = Icons.Default.Download,
-            contentDescription = stringResource(R.string.offline_download_action),
+            imageVector = if (isSearch) Icons.Default.Search else Icons.Default.Download,
+            contentDescription = stringResource(if (isSearch) R.string.search else R.string.offline_download_action),
             tint = when {
                 borderOnlyFocus && !isFocused -> TextSecondary
                 isFocused && !borderOnlyFocus -> Color.Black
