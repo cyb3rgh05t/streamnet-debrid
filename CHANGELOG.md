@@ -4,6 +4,11 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Web 2.6.054] - 2026-12-24
+
+- Web-Player, Einstellungen → TV: **„TV jetzt aktualisieren“ lädt die Playlist wirklich neu.** Der Knopf holte bisher nur die bis zu 6 Stunden gespeicherte Kopie, deshalb passierte scheinbar nichts. Jetzt werden Playlist, Xtream-Antworten und der VOD-Katalog neu geladen (auch über die Aktualisieren-Knöpfe in Live TV), danach erscheint „TV aktualisiert: N Sender“. Liefert der Anbieter nichts, bleibt die alte Liste stehen und der Fehler wird gemeldet.
+- Web-Player, IPTV-VOD: **Bessere Treffer im VOD-Katalog.** Der Titelvergleich folgt jetzt den Regeln der Android-App: Akzente, Umlaut-Schreibweisen („Müller“ = „Mueller“), „&“, führendes „The“ und ein Jahr am Titelende zählen nicht; ein Titel wie „2012“ bleibt gültig. Serien mit oder ohne Titelzusatz werden bei passendem Jahr erkannt, eine weggelassene Fortsetzungsnummer bei Filmen ebenfalls. Ein Titeltreffer mit widersprüchlicher TMDB- oder IMDb-ID wird verworfen. Ein fehlgeschlagener Katalog-Download wird nicht mehr 30 Minuten als leerer Katalog gemerkt.
+
 ## [Backend 2.6.137] - 2026-12-24
 
 - Backend: **Die Vorseite `/panels` ist ruhiger.** Der Schimmer hinter den Logos ist weg, und beim Überfahren einer Karte reagiert nur noch der „Öffnen“-Knopf (er füllt sich mit der Akzentfarbe); Logo, Titel und Text der Karte sind nicht mehr anklickbar. Mit der Tastatur bleibt die Karte fokussierbar. Keine Migration nötig.
