@@ -1781,7 +1781,9 @@ fun HomeScreen(
             )
             // The hero text (logo, metadata, overview, badge) fades out and in when another title takes over,
             // in step with the backdrop's crossfade, instead of switching in one frame.
-            val heroContent = rememberCrossfadedHeroContent(latestHero)
+            val heroContent = rememberCrossfadedHeroContent(latestHero) {
+                (420L - (SystemClock.elapsedRealtime() - focusState.lastNavEventTime)).coerceAtLeast(0L)
+            }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -2507,7 +2509,7 @@ internal fun HeroSection(
                                 .allowHardware(true)
                                 .memoryCacheKey(cacheKey)
                                 .placeholderMemoryCacheKey(cacheKey)
-                                .crossfade(false)
+                                .crossfade(220)
                                 .build()
                         }
                         AsyncImage(
@@ -2871,10 +2873,15 @@ private class CrossfadedHeroContent(
  * Changes that belong to the shown title (its logo or overview arriving) apply at once, without a fade.
  */
 @Composable
-private fun rememberCrossfadedHeroContent(latest: HomeHeroLayerContent): CrossfadedHeroContent {
+private fun rememberCrossfadedHeroContent(
+    latest: HomeHeroLayerContent,
+    // How long the backdrop still waits for the focus to settle; the text waits the same, so both change together.
+    settleDelayMs: () -> Long
+): CrossfadedHeroContent {
     val alpha = remember { Animatable(1f) }
     var shown by remember { mutableStateOf(latest) }
     val latestState = rememberUpdatedState(latest)
+    val settleDelayState = rememberUpdatedState(settleDelayMs)
     val latestId = latest.item?.id
     LaunchedEffect(latest) {
         if (shown.item?.id == latest.item?.id) shown = latest
@@ -2883,11 +2890,13 @@ private fun rememberCrossfadedHeroContent(latest: HomeHeroLayerContent): Crossfa
         if (shown.item?.id != latestId) {
             // Nothing visible yet: show the first title without waiting for a fade-out.
             if (shown.item != null) {
-                alpha.animateTo(0f, tween(durationMillis = 140, easing = FastOutSlowInEasing))
+                alpha.animateTo(0f, tween(durationMillis = 160, easing = FastOutSlowInEasing))
+                val wait = settleDelayState.value()
+                if (wait > 0L) delay(wait)
             }
             shown = latestState.value
         }
-        alpha.animateTo(1f, tween(durationMillis = 380, easing = FastOutSlowInEasing))
+        alpha.animateTo(1f, tween(durationMillis = 520, easing = FastOutSlowInEasing))
     }
     val content = if (shown.item?.id == latestId) latest else shown
     return CrossfadedHeroContent(content, alpha)
