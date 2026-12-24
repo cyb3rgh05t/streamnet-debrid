@@ -2680,7 +2680,7 @@ function TvSettingsSection() {
           type="button"
           className="secondary text-button tv-refresh-button"
           disabled={isLoadingTv}
-          onClick={() => void refreshIptv()}
+          onClick={() => void refreshIptv({ force: true })}
         >
           <RefreshCw size={18} />{" "}
           {isLoadingTv

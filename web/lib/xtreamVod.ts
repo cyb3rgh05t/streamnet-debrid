@@ -22,6 +22,8 @@ type XtreamSeries = {
   series_id?: string | number;
   name?: string;
   year?: string | number;
+  releaseDate?: string;
+  release_date?: string;
   tmdb?: string | number;
   tmdb_id?: string | number;
   imdb?: string;
@@ -45,16 +47,92 @@ type XtreamSeriesInfo = {
 const VOD_CACHE = new Map<string, { at: number; movies: XtreamVodStream[]; series: XtreamSeries[] }>();
 const VOD_TTL_MS = 30 * 60 * 1000;
 
-function normalizeTitle(value: string) {
-  return value
-    .replace(/[[(][^\])]*[\])]/g, " ")
-    .replace(/\b(19|20)\d{2}\b/g, " ")
-    .replace(/\bS\d{1,2}\s*E\d{1,3}\b/gi, " ")
-    .replace(/\b(1080p|2160p|720p|480p|4k|uhd|hdr|bluray|web-?dl|webrip|x265|x264|hevc|remux|imax|proper|extended|multi|dual)\b/gi, " ")
-    .toLowerCase()
+const releaseTagPattern = /\b(2160p|1080p|720p|480p|4k|uhd|fhd|hdr|dv|dovi|hevc|x265|x264|h264|remux|bluray|bdrip|webrip|web[- ]?dl|proper|repack|multi|dubbed|dual[- ]?audio|imax|extended)\b/gi;
+const ignoredTitleTokens = new Set(["the", "a", "an"]);
+const specialLetters: Record<string, string> = {
+  "ß": "ss", "ẞ": "ss", "ı": "i", "ø": "o", "æ": "ae", "œ": "oe", "đ": "d", "ð": "d", "ł": "l", "þ": "th"
+};
+
+function foldLetters(value: string) {
+  const lower = value.toLowerCase().replace(/[ßẞıøæœđðłþ]/g, (char) => specialLetters[char] ?? char);
+  return lower.normalize("NFD").replace(/\p{M}+/gu, "");
+}
+
+/**
+ * The comparable form of a title, the same rules as the Android app: brackets, release tags and
+ * accents go, "&" is "and", "ue/oe/ae" count as the umlaut they transcribe, a leading "the/a/an"
+ * and a trailing year are ignored ("Müller" = "Mueller", "Die Hard (1988)" = "Die Hard").
+ */
+function titleKey(value: string) {
+  const stripped = value
+    .replace(/\[[^\]]*]/g, " ")
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/\b(s|season)\s*\d{1,2}\b/gi, " ")
+    .replace(/\b(e|ep|episode)\s*\d{1,3}\b/gi, " ")
+    .replace(releaseTagPattern, " ");
+  const normalized = foldLetters(stripped)
+    .replace(/&/g, " and ")
     .replace(/[^a-z0-9]+/g, " ")
     .trim()
-    .replace(/\s+/g, " ");
+    .replace(/ue/g, "u")
+    .replace(/oe/g, "o")
+    .replace(/ae/g, "a");
+  const tokens = normalized.split(" ").filter((token) => token && !ignoredTitleTokens.has(token));
+  const last = tokens[tokens.length - 1];
+  if (tokens.length > 1 && /^(19|20)\d{2}$/.test(last)) tokens.pop();
+  return tokens.join(" ");
+}
+
+function yearsCompatible(a: number | null, b: number | null) {
+  return a === null || b === null || Math.abs(a - b) <= 1;
+}
+
+/** "Supernatural: Zur Hölle" -> "supernatural"; null without a subtitle or when the head is too short to trust. */
+function mainTitleKey(value: string) {
+  const head = value.trim().split(/\s*:\s*|\s+[-–—]\s+/, 2)[0] ?? "";
+  if (head.length === value.trim().length) return null;
+  const key = titleKey(head);
+  return key.length >= 4 && key !== titleKey(value) ? key : null;
+}
+
+/** A sequel number the other side leaves out inside the title: "Pacific Rim 2: Uprising" = "Pacific Rim: Uprising". */
+function withoutInnerSequelNumber(key: string) {
+  const tokens = key.split(" ");
+  if (tokens.length < 3) return key;
+  return tokens
+    .filter((token, index) => index === 0 || index === tokens.length - 1 || token.length > 2 || !/^\d+$/.test(token))
+    .join(" ");
+}
+
+export function movieTitlesMatch(providerName: string, queryTitle: string) {
+  const provider = titleKey(providerName);
+  const query = titleKey(queryTitle);
+  if (!provider || !query) return false;
+  if (provider === query) return true;
+  const providerStripped = withoutInnerSequelNumber(provider);
+  const queryStripped = withoutInnerSequelNumber(query);
+  return (
+    (providerStripped !== provider && queryStripped === query && providerStripped === query) ||
+    (queryStripped !== query && providerStripped === provider && queryStripped === provider)
+  );
+}
+
+/** Both sides must state a compatible year for a subtitle difference, so "Star Trek" never matches "Star Trek: Picard". */
+export function seriesTitlesMatch(providerName: string, queryTitle: string, providerYear: number | null, queryYear: number | null) {
+  const provider = titleKey(providerName);
+  const query = titleKey(queryTitle);
+  if (!provider || !query) return false;
+  if (provider === query) return true;
+  if (providerYear === null || queryYear === null || !yearsCompatible(queryYear, providerYear)) return false;
+  return mainTitleKey(providerName) === query || mainTitleKey(queryTitle) === provider;
+}
+
+/** False when both sides name an id and they differ: a title match must not override a known identity. */
+function identityConflicts(want: { tmdb: string; imdb: string }, entry: { tmdb_id?: string | number; tmdb?: string | number; imdb?: string; imdb_id?: string }) {
+  const entryTmdb = tmdbOf(entry);
+  if (want.tmdb && entryTmdb) return want.tmdb !== entryTmdb;
+  const entryImdb = imdbOf(entry);
+  return Boolean(want.imdb && entryImdb && want.imdb !== entryImdb);
 }
 
 function parseYear(value?: string | number): number | null {
@@ -85,17 +163,25 @@ function xtreamInfoFromPlaylists(playlists: IptvPlaylistEntry[]): XtreamInfo | n
 
 const refreshing = new Set<string>();
 
-async function downloadVodCatalog(info: XtreamInfo, userAgent?: string) {
+async function downloadVodCatalog(info: XtreamInfo, userAgent?: string, refresh = false) {
   const headers = playlistProxyHeaders(userAgent);
   const [movies, series] = await Promise.all([
-    fetchXtreamJson<XtreamVodStream[]>(buildXtreamPlayerApiUrl(info.baseUrl, info.username, info.password, "get_vod_streams"), headers).catch(() => []),
-    fetchXtreamJson<XtreamSeries[]>(buildXtreamPlayerApiUrl(info.baseUrl, info.username, info.password, "get_series"), headers).catch(() => [])
+    fetchXtreamJson<XtreamVodStream[]>(buildXtreamPlayerApiUrl(info.baseUrl, info.username, info.password, "get_vod_streams"), headers, refresh).catch(() => []),
+    fetchXtreamJson<XtreamSeries[]>(buildXtreamPlayerApiUrl(info.baseUrl, info.username, info.password, "get_series"), headers, refresh).catch(() => [])
   ]);
   return {
     at: Date.now(),
     movies: Array.isArray(movies) ? movies : [],
     series: Array.isArray(series) ? series : []
   };
+}
+
+/** Loads the VOD and series catalog again, ignoring the stored copy (the TV settings' "Refresh now"). */
+export async function refreshVodCatalog(playlists: IptvPlaylistEntry[], userAgent?: string) {
+  const info = xtreamInfoFromPlaylists(playlists);
+  if (!info) return;
+  const entry = await downloadVodCatalog(info, userAgent, true);
+  if (entry.movies.length || entry.series.length) VOD_CACHE.set(`${info.baseUrl}|${info.username}`, entry);
 }
 
 // An expired catalog is returned right away and reloaded in the background; only a missing one waits for the download.
@@ -116,7 +202,8 @@ async function loadVodCatalog(info: XtreamInfo, userAgent?: string) {
     return cached;
   }
   const entry = await downloadVodCatalog(info, userAgent);
-  VOD_CACHE.set(cacheKey, entry);
+  // A failed download looks like an empty catalog; remembering it would hide the library for the whole TTL.
+  if (entry.movies.length || entry.series.length) VOD_CACHE.set(cacheKey, entry);
   return entry;
 }
 
@@ -168,8 +255,8 @@ export async function findMovieVodSources(
 
   const wantTmdb = String(item.id);
   const wantImdb = item.imdbId?.toLowerCase() ?? "";
-  const wantTitle = normalizeTitle(item.title);
-  const wantYear = item.year ? Number(item.year) : parseYear(item.releaseDate ?? "");
+  const want = { tmdb: /^\d+$/.test(wantTmdb) && item.id > 0 ? wantTmdb : "", imdb: wantImdb };
+  const wantYear = item.year ? Number(item.year) || null : parseYear(item.releaseDate ?? "");
 
   const idMatches = movies.filter((movie) =>
     (wantTmdb && tmdbOf(movie) === wantTmdb) || (wantImdb && imdbOf(movie) === wantImdb)
@@ -178,11 +265,10 @@ export async function findMovieVodSources(
   const matches = idMatches.length
     ? idMatches
     : movies.filter((movie) => {
-        const title = normalizeTitle(movie.name ?? "");
-        if (!title || title !== wantTitle) return false;
+        if (!movieTitlesMatch(movie.name ?? "", item.title) || identityConflicts(want, movie)) return false;
         const movieYear = parseYear(movie.year) ?? parseYear(movie.name);
         // Title match must agree on year (±1) when both are known.
-        return !wantYear || !movieYear || Math.abs(movieYear - wantYear) <= 1;
+        return yearsCompatible(wantYear, movieYear);
       });
 
   return matches
@@ -208,11 +294,19 @@ export async function findEpisodeVodSource(
 
   const wantTmdb = String(item.id);
   const wantImdb = item.imdbId?.toLowerCase() ?? "";
-  const wantTitle = normalizeTitle(item.title);
+  const want = { tmdb: /^\d+$/.test(wantTmdb) && item.id > 0 ? wantTmdb : "", imdb: wantImdb };
+  const wantYear = item.year ? Number(item.year) || null : parseYear(item.releaseDate ?? "");
 
+  const seriesYear = (entry: XtreamSeries) =>
+    parseYear(entry.year) ?? parseYear(entry.releaseDate ?? entry.release_date) ?? parseYear(entry.name);
   const match =
     series.find((entry) => (wantTmdb && tmdbOf(entry) === wantTmdb) || (wantImdb && imdbOf(entry) === wantImdb)) ??
-    series.find((entry) => normalizeTitle(entry.name ?? "") === wantTitle);
+    series.find(
+      (entry) =>
+        !identityConflicts(want, entry) &&
+        seriesTitlesMatch(entry.name ?? "", item.title, seriesYear(entry), wantYear) &&
+        yearsCompatible(wantYear, seriesYear(entry))
+    );
   if (!match?.series_id) return [];
 
   const headers = playlistProxyHeaders(userAgent);

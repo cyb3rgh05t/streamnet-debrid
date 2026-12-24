@@ -101,6 +101,8 @@ async function providerTextRequest(
 
 type IptvLoadOptions = {
   userAgent?: string;
+  /** Skip the stored copies of the playlist and its API answers and fetch them again. */
+  refresh?: boolean;
 };
 
 type TextValidator = (text: string) => boolean;
@@ -504,6 +506,7 @@ async function fetchPlaylistText(url: string, options: IptvLoadOptions = {}) {
       throw new Error(errors.join("; "));
     },
     isPlaylistText,
+    options.refresh,
   );
 }
 
@@ -765,8 +768,8 @@ async function fetchXtreamChannels(
     "get_live_categories",
   );
   const [streams, categories] = await Promise.all([
-    fetchXtreamJson<XtreamStream[]>(streamsUrl, headers),
-    fetchXtreamJson<XtreamCategory[]>(categoriesUrl, headers).catch(
+    fetchXtreamJson<XtreamStream[]>(streamsUrl, headers, options.refresh),
+    fetchXtreamJson<XtreamCategory[]>(categoriesUrl, headers, options.refresh).catch(
       () => [] as XtreamCategory[],
     ),
   ]);
@@ -825,6 +828,7 @@ function buildXtreamStreamUrl(info: XtreamInfo, streamId: string) {
 async function fetchXtreamJson<T>(
   url: string,
   headers: Record<string, string>,
+  refresh = false,
 ) {
   const key = `${url}|${JSON.stringify(headers)}`;
   const cached = guideApiCache.get(key);
@@ -851,7 +855,13 @@ async function fetchXtreamJson<T>(
       action === "get_short_epg" || action === "get_simple_data_table";
     const text = guide
       ? await load()
-      : await cachedRemoteText(`api:${key}`, PLAYLIST_TTL_MS, load);
+      : await cachedRemoteText(
+          `api:${key}`,
+          PLAYLIST_TTL_MS,
+          load,
+          undefined,
+          refresh,
+        );
     const data = jsonFromText<T>(text);
     if (guide) {
       const empty = !(data as { epg_listings?: unknown[] })?.epg_listings
@@ -1428,11 +1438,12 @@ async function cachedRemoteText(
   ttlMs: number,
   loader: () => Promise<string>,
   validator?: TextValidator,
+  refresh = false,
 ) {
   const cacheKey = `https://arvio.local/iptv-cache/${sha1Hex(key)}`;
   const cached = await readCachedText(cacheKey);
   const cachedIsValid = cached?.text && (!validator || validator(cached.text));
-  if (cached && cachedIsValid && Date.now() - cached.cachedAt < ttlMs)
+  if (!refresh && cached && cachedIsValid && Date.now() - cached.cachedAt < ttlMs)
     return cached.text;
   try {
     const fresh = await loader();

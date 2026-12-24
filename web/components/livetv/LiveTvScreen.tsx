@@ -855,7 +855,7 @@ export function LiveTvScreen() {
             <button
               type="button"
               className="livetv-chipbtn"
-              onClick={() => void refreshIptv()}
+              onClick={() => void refreshIptv({ force: true })}
               disabled={isLoadingTv}
               aria-label={localize(
                 settings.uiLanguage,
@@ -1247,7 +1247,7 @@ export function LiveTvScreen() {
                   "Refresh channels",
                 )}
                 disabled={isLoadingTv}
-                onClick={() => void refreshIptv()}
+                onClick={() => void refreshIptv({ force: true })}
               >
                 <RefreshCw
                   size={16}

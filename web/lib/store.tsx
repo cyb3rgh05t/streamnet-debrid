@@ -813,7 +813,8 @@ export interface AppStore {
   setToast: (value: string | null) => void;
 
   refreshData: (profileIdOverride?: string | null) => Promise<void>;
-  refreshIptv: () => Promise<void>;
+  // force: fetch the playlists again instead of reusing their stored copies, and say what came out of it.
+  refreshIptv: (options?: { force?: boolean }) => Promise<void>;
   loadIptvGuide: (channels: IptvChannel[]) => Promise<void>;
   // Channels whose guide request has finished (with or without data); a missing guide before that means it is still loading.
   iptvGuideSettled: ReadonlySet<string>;
@@ -2120,12 +2121,13 @@ export function AppProvider({
     [activeProfileId, markSyncTimestamp],
   );
 
-  const refreshIptv = useCallback(async () => {
+  const refreshIptv = useCallback(async (options?: { force?: boolean }) => {
+    const force = options?.force === true;
     const currentSettings = settingsRef.current;
     const profileId = activeProfileIdRef.current;
     const account = authClient.session?.userId;
     const signature = iptvPlaylistSignature(currentSettings.iptvPlaylists);
-    const key = `${account}:${profileId}:${signature}`;
+    const key = `${account}:${profileId}:${signature}:${force ? "force" : "auto"}`;
     if (iptvRefresh.current?.key === key) return iptvRefresh.current.promise;
     const isCurrent = () =>
       activeProfileIdRef.current === profileId &&
@@ -2140,16 +2142,41 @@ export function AppProvider({
           currentSettings.favoriteGroupIds,
           currentSettings.hiddenGroupIds,
           currentSettings.groupOrder,
-          { userAgent: currentSettings.customUserAgent },
+          { userAgent: currentSettings.customUserAgent, refresh: force },
         );
-        // Stamp which playlists this snapshot came from so Live TV can reuse it
-        // on re-entry instead of rebuilding ~139k channels every visit.
-        if (isCurrent())
+        if (force) {
+          // The on-demand VOD catalog is reloaded too, so new titles match without waiting for its cache.
+          void import("./xtreamVod")
+            .then((vod) =>
+              vod.refreshVodCatalog(
+                currentSettings.iptvPlaylists,
+                currentSettings.customUserAgent,
+              ),
+            )
+            .catch(() => undefined);
+        }
+        // A forced refresh that got nothing back (provider paused or unreachable) keeps the lists on screen.
+        const failedEmpty =
+          force &&
+          !loadedIptv.allChannels?.length &&
+          Boolean(loadedIptv.playlistWarnings?.length);
+        if (isCurrent() && !failedEmpty) {
+          // Stamp which playlists this snapshot came from so Live TV can reuse it
+          // on re-entry instead of rebuilding ~139k channels every visit.
           setIptvSnapshot({
             ...loadedIptv,
             signature,
             scopeKey: `${account ?? "local"}:${profileId ?? "local"}`,
           });
+        }
+        if (force && isCurrent()) {
+          const count = (loadedIptv.allChannels ?? loadedIptv.channels).length;
+          setToast(
+            failedEmpty
+              ? (loadedIptv.playlistWarnings?.[0] ?? "Failed to load Live TV")
+              : `TV aktualisiert: ${count.toLocaleString("de-DE")} Sender`,
+          );
+        }
       } catch (error) {
         if (isCurrent())
           setToast(
