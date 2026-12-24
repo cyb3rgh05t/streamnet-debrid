@@ -1771,13 +1771,28 @@ fun HomeScreen(
             } else {
                 null
             }
-            HomeHeroLayer(
-                heroItem = displayHeroItem,
-                heroLogoUrl = if (isHeroIptv) iptvHeroProgramLogo else displayHeroLogo,
-                heroOverviewOverride = displayHeroOverview,
-                heroBadge = billboardBadge,
+            val latestHero = HomeHeroLayerContent(
+                item = displayHeroItem,
+                logoUrl = if (isHeroIptv) iptvHeroProgramLogo else displayHeroLogo,
+                overview = displayHeroOverview,
+                badge = billboardBadge,
                 scrollIptvFallbackTitle = isHeroIptv &&
-                    focusedCategoryId == HomeViewModel.RECENT_TV_CATEGORY_ID,
+                    focusedCategoryId == HomeViewModel.RECENT_TV_CATEGORY_ID
+            )
+            // The hero text (logo, metadata, overview, badge) fades out and in when another title takes over,
+            // in step with the backdrop's crossfade, instead of switching in one frame.
+            val heroContent = rememberCrossfadedHeroContent(latestHero)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = heroContent.alpha }
+            ) {
+            HomeHeroLayer(
+                heroItem = heroContent.content.item,
+                heroLogoUrl = heroContent.content.logoUrl,
+                heroOverviewOverride = heroContent.content.overview,
+                heroBadge = heroContent.content.badge,
+                scrollIptvFallbackTitle = heroContent.content.scrollIptvFallbackTitle,
                 contentStartPadding = contentStartPadding,
                 isMobile = isMobile,
                 showBudget = uiState.showBudget,
@@ -1789,6 +1804,7 @@ fun HomeScreen(
                 getIptvChannelId = { item -> viewModel.getIptvChannelId(item) },
                 getIptvStreamUrl = { itemId -> viewModel.getIptvStreamUrl(itemId) }
             )
+            }
             } // end trailer-dim wrapper
         }
 
@@ -2831,6 +2847,50 @@ private fun TopRankRibbon(
             .width(width)
             .alpha(if (isFocused) 1f else 0.97f)
     )
+}
+
+/** What the TV hero layer shows: the title, its logo and overview, and the billboard's reason badge. */
+private data class HomeHeroLayerContent(
+    val item: MediaItem?,
+    val logoUrl: String?,
+    val overview: String?,
+    val badge: HeroBadge?,
+    val scrollIptvFallbackTitle: Boolean
+)
+
+private class CrossfadedHeroContent(
+    val content: HomeHeroLayerContent,
+    private val alphaAnimation: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>
+) {
+    /** Read inside a graphicsLayer block, so the fade never recomposes the hero. */
+    val alpha: Float get() = alphaAnimation.value
+}
+
+/**
+ * Keeps showing the previous title's hero text while it fades out, then the new one while it fades in.
+ * Changes that belong to the shown title (its logo or overview arriving) apply at once, without a fade.
+ */
+@Composable
+private fun rememberCrossfadedHeroContent(latest: HomeHeroLayerContent): CrossfadedHeroContent {
+    val alpha = remember { Animatable(1f) }
+    var shown by remember { mutableStateOf(latest) }
+    val latestState = rememberUpdatedState(latest)
+    val latestId = latest.item?.id
+    LaunchedEffect(latest) {
+        if (shown.item?.id == latest.item?.id) shown = latest
+    }
+    LaunchedEffect(latestId) {
+        if (shown.item?.id != latestId) {
+            // Nothing visible yet: show the first title without waiting for a fade-out.
+            if (shown.item != null) {
+                alpha.animateTo(0f, tween(durationMillis = 140, easing = FastOutSlowInEasing))
+            }
+            shown = latestState.value
+        }
+        alpha.animateTo(1f, tween(durationMillis = 380, easing = FastOutSlowInEasing))
+    }
+    val content = if (shown.item?.id == latestId) latest else shown
+    return CrossfadedHeroContent(content, alpha)
 }
 
 @Composable
