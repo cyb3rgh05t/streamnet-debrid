@@ -4,6 +4,8 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [2.6.073] - 2026-12-24 (Backend 2.6.138, Web 2.6.055)
+
 - Android, Home (TV): **Der Hero-Text wechselt weich statt hart.** Wenn ein anderer Titel den Hero übernimmt (beim Blättern durch das Billboard, bei der automatischen Weiterschaltung, beim Wechsel zwischen Billboard und normalen Zeilen oder von Zeile zu Zeile), blenden Logo, Metadaten, Beschreibung und Badge kurz aus (160 ms), warten wie der Hintergrund, bis der Fokus zur Ruhe gekommen ist, und blenden mit dem neuen Titel zusammen mit dem Hintergrund wieder ein (520 ms). Beim schnellen Durchblättern flackert der Text dadurch nicht mehr bei jeder Zeile. Das Logo blendet beim Laden weich ein (220 ms), statt aufzuploppen. Auf dem TV noch nicht angesehen.
 
 - Web-Player 2.6.055: **Manuelle Titelsuche in der IPTV-Playlist, wie in der App.** In der Quellenauswahl gibt es bei einer Xtream-Playlist den Knopf „In IPTV-Playlist suchen“: Titel eintippen, wie ihn die Playlist nennt, den richtigen Eintrag mit „Verknüpfen“ wählen. Die Verknüpfung gilt für diesen Titel und dieses Profil, wird im Browser gemerkt und in der Cloud gespeichert (`iptvManualVodLinksByProfile`), also auch in der Android-App und in jedem anderen Browser. Verknüpfte Einträge stehen als „Von dir verknüpft“ in der Liste und müssen nicht mehr vom automatischen Abgleich gefunden werden. Typprüfung und Tests sauber; im Browser noch nicht angesehen.
