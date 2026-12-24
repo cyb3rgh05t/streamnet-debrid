@@ -4,6 +4,8 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+- Android, Dialoge: **Alle Buttons in Dialogen und Popups sehen jetzt aus wie im „App schließen?“-Dialog:** Akzent-Umriss mit gedämpftem Text, gefüllt mit der Akzentfarbe, sobald der Button den Fokus hat. Am Handy und Tablet ist die Hauptaktion gefüllt, die übrigen sind umrandet (die Buttons sind dort etwas höher). Betrifft u. a. die Eingabeformulare der Einstellungen (Usenet, Addons, Playlists), Cloud-Anmeldung, Kopplung, Trakt/MDBList/Discord, Update, Profil- und PIN-Dialoge, Trennen-/Löschen-Abfragen (rot), Katalog-Pakete, Home-Server-Bibliotheken, Wiedergabefehler, Programmdetails und die IPTV-Suche. Die Symbole in einigen Buttons entfallen.
+
 - Android, Quellen: **Manuelle Titelsuche in der IPTV-Playlist (Xtream-VOD).** Findet die App für einen Film oder eine Serie keine Quelle, weil die Playlist den Titel anders nennt, steht im Quellen-Dialog unter „IPTV VOD“ die Zeile „Klicken, um in deiner IPTV-Playlist zu suchen“. Man tippt den Titel, wie ihn die Playlist nennt, wählt den richtigen Eintrag, und StreamNet merkt ihn sich pro Profil und Titel (nach TMDB- oder IMDb-ID). Verknüpfte Einträge stehen danach zuerst in der Liste, mit dem Hinweis „Von dir verknüpft“, und müssen nicht mehr vom automatischen Abgleich gefunden werden. Bei Serien gilt die Verknüpfung für die ganze Serie; die Folge wird über Staffel und Folge in dieser Serie gesucht. Aus ARVIO übernommen und auf die eine Xtream-Playlist angepasst; auf einer echten Playlist noch nicht ausprobiert.
 
 ## [2.6.072] - 2026-12-24

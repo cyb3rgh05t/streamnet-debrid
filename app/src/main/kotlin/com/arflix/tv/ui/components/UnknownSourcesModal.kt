@@ -113,59 +113,25 @@ fun UnknownSourcesModal(
                     color = TextSecondary
                 )
                 Spacer(modifier = Modifier.height(24.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ActionButton(
-                        label = stringResource(R.string.close),
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    ArvioDialogButton(
+                        text = stringResource(R.string.close),
                         isFocused = focusedIndex == 0,
-                        onClick = onDismiss,
-                        accent = accent,
-                        highlighted = false
+                        modifier = Modifier.weight(1f),
+                        onClick = onDismiss
                     )
-                    ActionButton(
-                        label = stringResource(R.string.settings_open_settings),
+                    ArvioDialogButton(
+                        text = stringResource(R.string.settings_open_settings),
                         isFocused = focusedIndex == 1,
-                        onClick = onOpenSettings,
-                        accent = accent,
-                        highlighted = true
+                        isPrimary = true,
+                        modifier = Modifier.weight(1f),
+                        onClick = onOpenSettings
                     )
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun ActionButton(
-    label: String,
-    isFocused: Boolean,
-    onClick: () -> Unit,
-    accent: Color,
-    highlighted: Boolean
-) {
-    val background = when {
-        highlighted && isFocused -> accent
-        isFocused -> Color.White.copy(alpha = 0.16f)
-        highlighted -> accent.copy(alpha = 0.18f)
-        else -> Color.White.copy(alpha = 0.08f)
-    }
-    val textColor = when {
-        highlighted && isFocused -> ArvioSkin.colors.background
-        highlighted -> accent
-        else -> TextPrimary
-    }
-
-    Box(
-        modifier = Modifier
-            .background(background, RoundedCornerShape(10.dp))
-            .border(1.dp, if (isFocused) accent else Color.White.copy(alpha = 0.12f), RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 10.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        androidx.compose.material3.Text(
-            text = label,
-            style = ArflixTypography.button,
-            color = textColor
-        )
     }
 }

@@ -227,6 +227,7 @@ import com.arflix.tv.data.repository.configuredIptvPlaylistCount
 import com.arflix.tv.data.repository.isStreamNetTvPlaylist
 import com.arflix.tv.ui.screens.profile.PinEntryDialog
 import com.arflix.tv.ui.components.AppTopBar
+import com.arflix.tv.ui.components.ArvioDialogButton
 import com.arflix.tv.ui.components.AppNotificationSurface
 import com.arflix.tv.ui.components.AppTopBarContentTopInset
 import com.arflix.tv.ui.components.CatalogueRowLayoutToggleButton
@@ -3052,6 +3053,7 @@ private fun QualityFiltersModal(
                         enabled = true,
                         onClick = onAdd,
                         isFocused = isFooterFocused && selectedFooterAction == 1,
+                        isPrimary = true,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -3066,38 +3068,17 @@ private fun SettingsChip(
     enabled: Boolean,
     onClick: () -> Unit,
     isFocused: Boolean = false,
+    isPrimary: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val chipFocusColor = resolveAccentColor(fallback = Color.White)
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(
-                when {
-                    !enabled -> Color.White.copy(alpha = 0.06f)
-                    isFocused -> Color.White
-                    else -> Color.White.copy(alpha = 0.12f)
-                }
-            )
-            .border(
-                width = if (isFocused) 1.dp else 0.dp,
-                color = if (isFocused) chipFocusColor else Color.Transparent,
-                shape = RoundedCornerShape(10.dp)
-            )
-            .clickable(enabled = enabled) { onClick() }
-            .padding(vertical = 12.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = label,
-            style = ArflixTypography.button,
-            color = when {
-                !enabled -> TextSecondary
-                isFocused -> Color.Black
-                else -> TextPrimary
-            }
-        )
-    }
+    ArvioDialogButton(
+        text = label,
+        onClick = onClick,
+        modifier = modifier,
+        isFocused = isFocused,
+        isPrimary = isPrimary,
+        enabled = enabled
+    )
 }
 
 @Composable
@@ -3230,6 +3211,7 @@ private fun QualityFilterEditorModal(
                         enabled = regexPattern.trim().isNotBlank(),
                         onClick = onSave,
                         isFocused = focusedIndex == 3,
+                        isPrimary = true,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -3795,126 +3777,40 @@ internal fun CloudPairModal(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 if (isMobile) {
-                    // On mobile, show "Use Email/Password" prominently as the primary action
                     Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(
-                                    color = accentColor,
-                                    shape = RoundedCornerShape(10.dp)
-                                )
-                                .clickable { onUseEmailPassword() }
-                                .padding(vertical = 14.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Default.Link,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = stringResource(R.string.settings_use_email_password),
-                                    style = ArflixTypography.button,
-                                    color = Color.White
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(
-                                    color = Color.White.copy(alpha = 0.1f),
-                                    shape = RoundedCornerShape(10.dp)
-                                )
-                                .clickable { onDismiss() }
-                                .padding(vertical = 12.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = stringResource(R.string.cancel),
-                                style = ArflixTypography.button,
-                                color = TextSecondary
-                            )
-                        }
+                        ArvioDialogButton(
+                            text = stringResource(R.string.settings_use_email_password),
+                            isPrimary = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = onUseEmailPassword
+                        )
+                        ArvioDialogButton(
+                            text = stringResource(R.string.cancel),
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = onDismiss
+                        )
                     }
                 } else {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        val isCancelFocused = focusedIndex == 0
-                        Box(
-                            modifier = Modifier
-                                .background(
-                                    color = if (isCancelFocused) Color.White.copy(alpha = 0.2f) else Color.White.copy(alpha = 0.1f),
-                                    shape = RoundedCornerShape(10.dp)
-                                )
-                                .border(
-                                    width = if (isCancelFocused) 2.dp else 0.dp,
-                                    color = if (isCancelFocused) accentColor else Color.Transparent,
-                                    shape = RoundedCornerShape(10.dp)
-                                )
-                                .clickable { onDismiss() }
-                                .padding(vertical = 12.dp, horizontal = 14.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Default.LinkOff,
-                                    contentDescription = null,
-                                    tint = if (isCancelFocused) TextPrimary else TextSecondary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = stringResource(R.string.cancel),
-                                    style = ArflixTypography.button,
-                                    color = if (isCancelFocused) TextPrimary else TextSecondary
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        val isFallbackFocused = focusedIndex == 1
-                        Box(
-                            modifier = Modifier
-                                .background(
-                                    color = if (isFallbackFocused) accentColor else accentColor.copy(alpha = 0.58f),
-                                    shape = RoundedCornerShape(10.dp)
-                                )
-                                .border(
-                                    width = if (isFallbackFocused) 2.dp else 0.dp,
-                                    color = if (isFallbackFocused) accentColor.copy(alpha = 0.75f) else Color.Transparent,
-                                    shape = RoundedCornerShape(10.dp)
-                                )
-                                .clickable { onUseEmailPassword() }
-                                .padding(vertical = 12.dp, horizontal = 14.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Default.Link,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = stringResource(R.string.settings_use_email_password_short),
-                                    style = ArflixTypography.button,
-                                    color = Color.White
-                                )
-                            }
-                        }
+                        ArvioDialogButton(
+                            text = stringResource(R.string.cancel),
+                            isFocused = focusedIndex == 0,
+                            modifier = Modifier.weight(1f),
+                            onClick = onDismiss
+                        )
+                        ArvioDialogButton(
+                            text = stringResource(R.string.settings_use_email_password_short),
+                            isFocused = focusedIndex == 1,
+                            isPrimary = true,
+                            modifier = Modifier.weight(1f),
+                            onClick = onUseEmailPassword
+                        )
                     }
                 }
             }
@@ -4106,32 +4002,16 @@ private fun TraktActivationModal(
                     Spacer(modifier = Modifier.height(12.dp))
                 }
 
-                Box(
+                ArvioDialogButton(
+                    text = stringResource(R.string.cancel),
+                    isFocused = cancelFocused,
                     modifier = Modifier
                         .align(Alignment.End)
                         .focusRequester(focusRequester)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(
-                            if (cancelFocused) accentColor else Color.Transparent,
-                            RoundedCornerShape(10.dp)
-                        )
-                        .border(
-                            if (cancelFocused) 2.dp else 1.dp,
-                            if (cancelFocused) accentColor else Color.White.copy(alpha = 0.15f),
-                            RoundedCornerShape(10.dp)
-                        )
                         .onFocusChanged { cancelFocused = it.isFocused }
-                        .then(if (isMobile && onOpenUrl != null) Modifier.fillMaxWidth() else Modifier)
-                        .clickable { onDismiss() }
-                        .padding(vertical = 12.dp, horizontal = 18.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = stringResource(R.string.cancel),
-                        style = ArflixTypography.button,
-                        color = if (cancelFocused) contrastingContentColor(accentColor) else TextSecondary
-                    )
-                }
+                        .then(if (isMobile && onOpenUrl != null) Modifier.fillMaxWidth() else Modifier.widthIn(min = 140.dp)),
+                    onClick = onDismiss
+                )
             }
         }
     }
@@ -4667,60 +4547,34 @@ private fun DiscordActivationModal(
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         // "Log in directly on TV" button
-                        Box(
+                        ArvioDialogButton(
+                            text = stringResource(
+                                if (isMobile) R.string.discord_login_in_browser else R.string.discord_login_on_tv
+                            ),
+                            isFocused = focusedButton == 0,
+                            isPrimary = true,
                             modifier = Modifier
+                                .weight(1f)
                                 .focusRequester(loginFocusRequester)
-                                .onFocusChanged { if (it.isFocused) focusedButton = 0 }
-                                .background(
-                                    if (focusedButton == 0) accentColor else accentColor.copy(alpha = 0.12f),
-                                    RoundedCornerShape(10.dp)
-                                )
-                                .border(
-                                    if (focusedButton == 0) 2.dp else 1.dp,
-                                    if (focusedButton == 0) accentColor else accentColor.copy(alpha = 0.32f),
-                                    RoundedCornerShape(10.dp)
-                                )
-                                .clickable {
-                                    if (isMobile) openDiscordInBrowser() else showInAppWebView = true
-                                }
-                                .padding(horizontal = 18.dp, vertical = 12.dp)
-                        ) {
-                            Text(
-                                text = stringResource(
-                                    if (isMobile) R.string.discord_login_in_browser else R.string.discord_login_on_tv
-                                ),
-                                color = if (focusedButton == 0) accentContentColor else accentColor,
-                                style = ArflixTypography.caption.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                            )
-                        }
+                                .onFocusChanged { if (it.isFocused) focusedButton = 0 },
+                            onClick = {
+                                if (isMobile) openDiscordInBrowser() else showInAppWebView = true
+                            }
+                        )
 
-                        // "Cancel" button
-                        Box(
+                        ArvioDialogButton(
+                            text = stringResource(R.string.cancel),
+                            isFocused = focusedButton == 1,
                             modifier = Modifier
+                                .weight(1f)
                                 .focusRequester(focusRequester)
-                                .onFocusChanged { if (it.isFocused) focusedButton = 1 }
-                                .background(
-                                    if (focusedButton == 1) accentColor else Color.Transparent,
-                                    RoundedCornerShape(10.dp)
-                                )
-                                .border(
-                                    if (focusedButton == 1) 2.dp else 1.dp,
-                                    if (focusedButton == 1) accentColor else Color.White.copy(alpha = 0.15f),
-                                    RoundedCornerShape(10.dp)
-                                )
-                                .clickable { onDismiss() }
-                                .padding(horizontal = 18.dp, vertical = 12.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.cancel),
-                                color = if (focusedButton == 1) accentContentColor else TextSecondary,
-                                style = ArflixTypography.caption.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
-                            )
-                        }
+                                .onFocusChanged { if (it.isFocused) focusedButton = 1 },
+                            onClick = onDismiss
+                        )
                     }
                 }
             }
@@ -5517,47 +5371,14 @@ private fun UpdateActionButton(
     highlighted: Boolean = false,
     enabled: Boolean = true
 ) {
-    val background = when {
-        !enabled -> Color.White.copy(alpha = 0.06f)
-        highlighted && isFocused -> Pink
-        isFocused -> Color.White.copy(alpha = 0.16f)
-        highlighted -> Pink.copy(alpha = 0.18f)
-        else -> Color.White.copy(alpha = 0.08f)
-    }
-    val textColor = when {
-        !enabled -> TextSecondary.copy(alpha = 0.6f)
-        highlighted && isFocused -> Color.Black
-        highlighted -> Color.White
-        isFocused -> TextPrimary
-        else -> TextSecondary
-    }
-    val borderColor = when {
-        !enabled -> Color.White.copy(alpha = 0.1f)
-        highlighted && isFocused -> Pink.copy(alpha = 0.95f)
-        highlighted -> Pink.copy(alpha = 0.4f)
-        isFocused -> Color.White.copy(alpha = 0.75f)
-        else -> Color.White.copy(alpha = 0.12f)
-    }
-
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(background, RoundedCornerShape(10.dp))
-            .border(
-                width = if (isFocused || highlighted) 1.5.dp else 1.dp,
-                color = borderColor,
-                shape = RoundedCornerShape(10.dp)
-            )
-            .clickable(enabled = enabled) { onClick() }
-            .padding(horizontal = 18.dp, vertical = 12.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = label,
-            style = ArflixTypography.button,
-            color = textColor
-        )
-    }
+    ArvioDialogButton(
+        text = label,
+        onClick = onClick,
+        modifier = Modifier.widthIn(min = 140.dp),
+        isFocused = isFocused,
+        isPrimary = highlighted,
+        enabled = enabled
+    )
 }
 
 @Composable
@@ -7494,47 +7315,17 @@ private fun AiApiKeyDialog(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     val cancelFocus = remember { FocusRequester() }
                     val saveFocus = remember { FocusRequester() }
-                    Surface(
-                        onClick = onDismiss,
-                        modifier = Modifier.weight(1f).focusRequester(cancelFocus).pointerInput(Unit) {
-                            detectTapGestures(onTap = { onDismiss() })
-                        },
-                        colors = ClickableSurfaceDefaults.colors(
-                            containerColor = BackgroundElevated,
-                            focusedContainerColor = BackgroundElevated.copy(alpha = 0.8f)
-                        ),
-                        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
-                        border = ClickableSurfaceDefaults.border(
-                            border = androidx.tv.material3.Border(
-                                border = androidx.compose.foundation.BorderStroke(1.dp, TextSecondary.copy(alpha = 0.3f))
-                            )
-                        )
-                    ) {
-                        Text(
-                            text = stringResource(R.string.cancel),
-                            modifier = Modifier.padding(vertical = 12.dp).fillMaxWidth(),
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            color = TextSecondary
-                        )
-                    }
-                    Surface(
-                        onClick = { onSave(value) },
-                        modifier = Modifier.weight(1f).focusRequester(saveFocus).pointerInput(Unit) {
-                            detectTapGestures(onTap = { onSave(value) })
-                        },
-                        colors = ClickableSurfaceDefaults.colors(
-                            containerColor = Pink.copy(alpha = 0.15f),
-                            focusedContainerColor = Pink.copy(alpha = 0.3f)
-                        ),
-                        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp))
-                    ) {
-                        Text(
-                            text = stringResource(R.string.save),
-                            modifier = Modifier.padding(vertical = 12.dp).fillMaxWidth(),
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            color = Pink
-                        )
-                    }
+                    ArvioDialogButton(
+                        text = stringResource(R.string.cancel),
+                        modifier = Modifier.weight(1f).focusRequester(cancelFocus),
+                        onClick = onDismiss
+                    )
+                    ArvioDialogButton(
+                        text = stringResource(R.string.save),
+                        isPrimary = true,
+                        modifier = Modifier.weight(1f).focusRequester(saveFocus),
+                        onClick = { onSave(value) }
+                    )
                 }
             }
         }
@@ -7593,52 +7384,17 @@ private fun CustomUserAgentDialog(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     val cancelFocus = remember { FocusRequester() }
                     val saveFocus = remember { FocusRequester() }
-                    Surface(
-                        onClick = onDismiss,
-                        modifier = Modifier.weight(1f).focusRequester(cancelFocus).pointerInput(Unit) {
-                            detectTapGestures(onTap = { onDismiss() })
-                        },
-                        colors = ClickableSurfaceDefaults.colors(
-                            containerColor = BackgroundElevated,
-                            focusedContainerColor = BackgroundElevated.copy(alpha = 0.8f)
-                        ),
-                        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
-                        border = ClickableSurfaceDefaults.border(
-                            border = androidx.tv.material3.Border(
-                                border = androidx.compose.foundation.BorderStroke(1.dp, TextSecondary.copy(alpha = 0.3f))
-                            )
-                        )
-                    ) {
-                        Text(
-                            text = stringResource(R.string.cancel),
-                            modifier = Modifier.padding(vertical = 12.dp).fillMaxWidth(),
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            color = TextSecondary
-                        )
-                    }
-                    Surface(
-                        onClick = { onSave(value) },
-                        modifier = Modifier.weight(1f).focusRequester(saveFocus).pointerInput(Unit) {
-                            detectTapGestures(onTap = { onSave(value) })
-                        },
-                        colors = ClickableSurfaceDefaults.colors(
-                            containerColor = Pink.copy(alpha = 0.15f),
-                            focusedContainerColor = Pink.copy(alpha = 0.25f)
-                        ),
-                        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
-                        border = ClickableSurfaceDefaults.border(
-                            border = androidx.tv.material3.Border(
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Pink.copy(alpha = 0.4f))
-                            )
-                        )
-                    ) {
-                        Text(
-                            text = stringResource(R.string.save),
-                            modifier = Modifier.padding(vertical = 12.dp).fillMaxWidth(),
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            color = Pink
-                        )
-                    }
+                    ArvioDialogButton(
+                        text = stringResource(R.string.cancel),
+                        modifier = Modifier.weight(1f).focusRequester(cancelFocus),
+                        onClick = onDismiss
+                    )
+                    ArvioDialogButton(
+                        text = stringResource(R.string.save),
+                        isPrimary = true,
+                        modifier = Modifier.weight(1f).focusRequester(saveFocus),
+                        onClick = { onSave(value) }
+                    )
                     LaunchedEffect(Unit) {
                         kotlinx.coroutines.delay(150)
                         inputFocusRequester.requestFocus()
@@ -7911,11 +7667,11 @@ private fun IptvVodCategoriesDialog(
                     }
                 }
                 Spacer(modifier = Modifier.height(18.dp))
-                Text(
+                ArvioDialogButton(
                     text = stringResource(R.string.done),
-                    style = ArflixTypography.button,
-                    color = accentColor,
-                    modifier = Modifier.align(Alignment.End).clickable(onClick = onDismiss).padding(horizontal = 12.dp, vertical = 8.dp)
+                    isPrimary = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onDismiss
                 )
             }
         }
@@ -8064,47 +7820,25 @@ private fun HomeServerLibrariesDialog(
 
                 Spacer(modifier = Modifier.height(18.dp))
                 Row(
-                    modifier = Modifier.align(Alignment.End),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    val reloadFocused = focusedIndex == reloadIndex
-                    Text(
+                    ArvioDialogButton(
                         text = if (isReloading) "…" else stringResource(R.string.settings_reload_libraries),
-                        style = ArflixTypography.button,
-                        color = accentColor,
-                        modifier = Modifier
-                            .background(
-                                if (reloadFocused) accentColor.copy(alpha = 0.18f) else Color.Transparent,
-                                RoundedCornerShape(8.dp)
-                            )
-                            .border(
-                                if (reloadFocused) 2.dp else 0.dp,
-                                if (reloadFocused) accentColor else Color.Transparent,
-                                RoundedCornerShape(8.dp)
-                            )
-                            .clickable(enabled = !isReloading) {
-                                focusedIndex = reloadIndex
-                                onReload()
-                            }
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                        isFocused = focusedIndex == reloadIndex,
+                        enabled = !isReloading,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            focusedIndex = reloadIndex
+                            onReload()
+                        }
                     )
-                    val doneFocused = focusedIndex == doneIndex
-                    Text(
+                    ArvioDialogButton(
                         text = stringResource(R.string.done),
-                        style = ArflixTypography.button,
-                        color = accentColor,
-                        modifier = Modifier
-                            .background(
-                                if (doneFocused) accentColor.copy(alpha = 0.18f) else Color.Transparent,
-                                RoundedCornerShape(8.dp)
-                            )
-                            .border(
-                                if (doneFocused) 2.dp else 0.dp,
-                                if (doneFocused) accentColor else Color.Transparent,
-                                RoundedCornerShape(8.dp)
-                            )
-                            .clickable(onClick = onDismiss)
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                        isFocused = focusedIndex == doneIndex,
+                        isPrimary = true,
+                        modifier = Modifier.weight(1f),
+                        onClick = onDismiss
                     )
                 }
             }
@@ -9502,7 +9236,6 @@ private fun SourceChip(
     )
 }
 
-@OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun DiscoveryActionButton(
     label: String,
@@ -9512,66 +9245,13 @@ private fun DiscoveryActionButton(
     enabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
-    var isFocused by remember { mutableStateOf(false) }
-    val accentColor = resolveAccentColor(fallback = AccentYellow)
-    Box(
-        modifier = modifier
-            .widthIn(min = if (label.length <= 5) 112.dp else 132.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(
-                when {
-                    !enabled -> Color.Black.copy(alpha = 0.18f)
-                    isFocused && highlighted -> accentColor
-                    isFocused -> Color.White.copy(alpha = 0.15f)
-                    highlighted -> accentColor.copy(alpha = 0.12f)
-                    else -> Color.Transparent
-                },
-                RoundedCornerShape(10.dp)
-            )
-            .border(
-                width = 1.dp,
-                color = when {
-                    !enabled -> Color.White.copy(alpha = 0.18f)
-                    isFocused && highlighted -> accentColor
-                    highlighted -> accentColor.copy(alpha = 0.32f)
-                    isFocused -> Color.White.copy(alpha = 0.6f)
-                    else -> Color.White.copy(alpha = 0.15f)
-                },
-                shape = RoundedCornerShape(10.dp)
-            )
-            .onFocusChanged { isFocused = it.isFocused }
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 22.dp, vertical = 13.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        val contentColor = when {
-            !enabled -> TextSecondary.copy(alpha = 0.72f)
-            isFocused && highlighted -> contrastingContentColor(accentColor)
-            highlighted -> accentColor
-            else -> TextPrimary
-        }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = contentColor,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-            }
-            Text(
-                text = label,
-                style = ArflixTypography.button,
-                color = contentColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
+    ArvioDialogButton(
+        text = label,
+        onClick = onClick,
+        modifier = modifier.widthIn(min = if (label.length <= 5) 112.dp else 132.dp),
+        isPrimary = highlighted,
+        enabled = enabled
+    )
 }
 
 private fun normalizeCatalogDiscoveryUrl(url: String): String {
@@ -11072,86 +10752,31 @@ private fun MdbListConnectDialog(
                 Spacer(modifier = Modifier.height(18.dp))
 
                 Row(
-                    modifier = Modifier.fillMaxWidth(0.88f).align(Alignment.End),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    androidx.tv.material3.Button(
-                        onClick = onDismiss,
+                    ArvioDialogButton(
+                        text = stringResource(R.string.cancel),
+                        isFocused = focusedButton == 0,
                         modifier = Modifier
                             .weight(1f)
-                            .height(42.dp)
                             .focusRequester(dialogFocusRequester)
                             .onFocusChanged { if (it.isFocused) focusedButton = 0 },
-                        colors = androidx.tv.material3.ButtonDefaults.colors(
-                            containerColor = Color.Transparent,
-                            contentColor = dialogColors.textMuted,
-                            focusedContainerColor = Color.White.copy(alpha = 0.15f),
-                            focusedContentColor = dialogColors.textPrimary
-                        ),
-                        shape = androidx.tv.material3.ButtonDefaults.shape(shape = RoundedCornerShape(10.dp)),
-                        scale = androidx.tv.material3.ButtonDefaults.scale(focusedScale = 1f),
-                        border = androidx.tv.material3.ButtonDefaults.border(
-                            border = androidx.tv.material3.Border(
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.15f)),
-                                shape = RoundedCornerShape(10.dp)
-                            ),
-                            focusedBorder = androidx.tv.material3.Border(
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.6f)),
-                                shape = RoundedCornerShape(10.dp)
-                            )
-                        )
-                    ) {
-                        Text(
-                            text = stringResource(R.string.cancel),
-                            modifier = Modifier.fillMaxWidth(),
-                            style = ArvioSkin.typography.button,
-                            textAlign = TextAlign.Center,
-                            maxLines = 1
-                        )
-                    }
+                        onClick = onDismiss
+                    )
 
                     val canConnect = !connecting && apiKey.isNotBlank()
-                    androidx.tv.material3.Button(
-                        onClick = { onConnect(apiKey) },
+                    ArvioDialogButton(
+                        text = if (connecting) stringResource(R.string.syncing) else stringResource(R.string.connect),
+                        isFocused = focusedButton == 1,
+                        isPrimary = true,
                         enabled = canConnect,
                         modifier = Modifier
                             .weight(1f)
-                            .height(42.dp)
                             .focusRequester(connectFocusRequester)
                             .onFocusChanged { if (it.isFocused) focusedButton = 1 },
-                        colors = androidx.tv.material3.ButtonDefaults.colors(
-                            containerColor = accentColor.copy(alpha = 0.12f),
-                            contentColor = accentColor,
-                            focusedContainerColor = accentColor,
-                            focusedContentColor = accentContentColor,
-                            disabledContainerColor = Color.White.copy(alpha = 0.08f),
-                            disabledContentColor = TextSecondary
-                        ),
-                        shape = androidx.tv.material3.ButtonDefaults.shape(shape = RoundedCornerShape(10.dp)),
-                        scale = androidx.tv.material3.ButtonDefaults.scale(focusedScale = 1f),
-                        border = androidx.tv.material3.ButtonDefaults.border(
-                            border = androidx.tv.material3.Border(
-                                border = androidx.compose.foundation.BorderStroke(1.dp, accentColor.copy(alpha = 0.32f)),
-                                shape = RoundedCornerShape(10.dp)
-                            ),
-                            focusedBorder = androidx.tv.material3.Border(
-                                border = androidx.compose.foundation.BorderStroke(1.dp, accentColor),
-                                shape = RoundedCornerShape(10.dp)
-                            ),
-                            disabledBorder = androidx.tv.material3.Border(
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.15f)),
-                                shape = RoundedCornerShape(10.dp)
-                            )
-                        )
-                    ) {
-                        Text(
-                            text = if (connecting) stringResource(R.string.syncing) else stringResource(R.string.connect),
-                            modifier = Modifier.fillMaxWidth(),
-                            style = ArvioSkin.typography.button,
-                            textAlign = TextAlign.Center,
-                            maxLines = 1
-                        )
-                    }
+                        onClick = { onConnect(apiKey) }
+                    )
                 }
             }
         }
@@ -11375,51 +11000,24 @@ private fun AccountDisconnectConfirmDialog(
                 textAlign = TextAlign.Center
             )
             Spacer(modifier = Modifier.height(24.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .background(
-                            if (focusedButton == 0) Color.White.copy(alpha = 0.15f) else Color.White.copy(alpha = 0.06f),
-                            RoundedCornerShape(8.dp)
-                        )
-                        .border(
-                            width = if (focusedButton == 0) 2.dp else 0.dp,
-                            color = if (focusedButton == 0) accentColor else Color.Transparent,
-                            shape = RoundedCornerShape(8.dp)
-                        )
-                        .clickable { onDismiss() }
-                        .padding(vertical = 13.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = stringResource(R.string.cancel).uppercase(),
-                        style = ArflixTypography.label.copy(fontSize = 12.sp),
-                        color = TextPrimary
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .background(
-                            if (focusedButton == 1) ErrorRed.copy(alpha = 0.32f) else ErrorRed.copy(alpha = 0.14f),
-                            RoundedCornerShape(8.dp)
-                        )
-                        .border(
-                            width = if (focusedButton == 1) 2.dp else 1.dp,
-                            color = if (focusedButton == 1) ErrorRed else ErrorRed.copy(alpha = 0.45f),
-                            shape = RoundedCornerShape(8.dp)
-                        )
-                        .clickable { onConfirm() }
-                        .padding(vertical = 13.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = confirmLabel.uppercase(),
-                        style = ArflixTypography.label.copy(fontSize = 12.sp),
-                        color = Color.White
-                    )
-                }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                ArvioDialogButton(
+                    text = stringResource(R.string.cancel),
+                    isFocused = focusedButton == 0,
+                    modifier = Modifier.weight(1f),
+                    onClick = onDismiss
+                )
+                ArvioDialogButton(
+                    text = confirmLabel,
+                    isFocused = focusedButton == 1,
+                    isPrimary = true,
+                    isDestructive = true,
+                    modifier = Modifier.weight(1f),
+                    onClick = onConfirm
+                )
             }
         }
     }
@@ -12325,55 +11923,21 @@ private fun InputModalLegacy(
             // Buttons row
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Cancel button
-                val isCancelFocused = focusedIndex == fields.size + 1
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .background(
-                            color = if (isCancelFocused) Color.White.copy(alpha = 0.2f) else Color.White.copy(alpha = 0.1f),
-                            shape = RoundedCornerShape(8.dp)
-                        )
-                        .border(
-                            width = if (isCancelFocused) 2.dp else 0.dp,
-                            color = if (isCancelFocused) Pink else Color.Transparent,
-                            shape = RoundedCornerShape(8.dp)
-                        )
-                        .padding(vertical = 14.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = tr("Cancel"),
-                        style = ArflixTypography.button,
-                        color = if (isCancelFocused) TextPrimary else TextSecondary
-                    )
-                }
-
-                // Confirm button
-                val isConfirmFocused = focusedIndex == fields.size + 2
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .background(
-                            color = if (isConfirmFocused) SuccessGreen else Pink.copy(alpha = 0.6f),
-                            shape = RoundedCornerShape(8.dp)
-                        )
-                        .border(
-                            width = if (isConfirmFocused) 2.dp else 0.dp,
-                            color = if (isConfirmFocused) SuccessGreen.copy(alpha = 0.5f) else Color.Transparent,
-                            shape = RoundedCornerShape(8.dp)
-                        )
-                        .padding(vertical = 14.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = tr("Confirm"),
-                        style = ArflixTypography.button,
-                        color = Color.White
-                    )
-                }
+                ArvioDialogButton(
+                    text = tr("Cancel"),
+                    isFocused = focusedIndex == fields.size + 1,
+                    modifier = Modifier.weight(1f),
+                    onClick = {}
+                )
+                ArvioDialogButton(
+                    text = tr("Confirm"),
+                    isFocused = focusedIndex == fields.size + 2,
+                    isPrimary = true,
+                    modifier = Modifier.weight(1f),
+                    onClick = {}
+                )
             }
 
             // Hint text
@@ -12946,60 +12510,29 @@ internal fun InputModal(
                 Spacer(modifier = Modifier.height(20.dp))
 
                 Row(
-                    modifier = Modifier.fillMaxWidth(if (isTouchDevice) 1f else 0.88f).align(Alignment.End),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    val isCancelFocused = focusedIndex == pasteIndex + 1
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(fieldShape)
-                            .background(
-                                color = if (isCancelFocused) Color.White.copy(alpha = 0.15f) else Color.Transparent,
-                                shape = fieldShape
-                            )
-                            .border(
-                                width = 1.dp,
-                                color = if (isCancelFocused) Color.White.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.15f),
-                                shape = fieldShape
-                            )
-                            .clickable {
-                                hideKeyboardAll()
-                                onDismiss()
-                            }
-                            .padding(vertical = 12.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(text = tr("Cancel"), style = ArflixTypography.button, color = if (isCancelFocused) TextPrimary else TextSecondary)
-                    }
-
-                    val isConfirmFocused = focusedIndex == pasteIndex + 2 && confirmEnabled
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(fieldShape)
-                            .background(
-                                color = if (isConfirmFocused) accentColor else accentColor.copy(alpha = 0.12f),
-                                shape = fieldShape
-                            )
-                            .border(
-                                width = 1.dp,
-                                color = if (isConfirmFocused) accentColor else accentColor.copy(alpha = 0.32f),
-                                shape = fieldShape
-                            )
-                            .clickable(enabled = confirmEnabled) {
-                                hideKeyboardAll()
-                                onConfirm()
-                            }
-                            .padding(vertical = 12.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(text = confirmLabel, style = ArflixTypography.button, color = when {
-                            !confirmEnabled -> TextSecondary.copy(alpha = 0.5f)
-                            isConfirmFocused -> accentContentColor
-                            else -> accentColor
-                        })
-                    }
+                    ArvioDialogButton(
+                        text = tr("Cancel"),
+                        isFocused = focusedIndex == pasteIndex + 1,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            hideKeyboardAll()
+                            onDismiss()
+                        }
+                    )
+                    ArvioDialogButton(
+                        text = confirmLabel,
+                        isFocused = focusedIndex == pasteIndex + 2 && confirmEnabled,
+                        isPrimary = true,
+                        enabled = confirmEnabled,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            hideKeyboardAll()
+                            onConfirm()
+                        }
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -13239,55 +12772,21 @@ private fun UiModeWarningDialog(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    val isConfirmFocused = focusedIndex == 0
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(
-                                color = if (isConfirmFocused) accentColor else accentColor.copy(alpha = 0.14f)
-                            )
-                            .clickable { onConfirm() }
-                            .border(
-                                width = if (isConfirmFocused) 2.dp else 0.dp,
-                                color = if (isConfirmFocused) accentColor.copy(alpha = 0.9f) else Color.Transparent,
-                                shape = RoundedCornerShape(8.dp)
-                            )
-                            .padding(vertical = 14.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = tr("Confirm"),
-                            style = ArflixTypography.button,
-                            color = accentContentColor
-                        )
-                    }
-
-                    val isCancelFocused = focusedIndex == 1
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(
-                                color = if (isCancelFocused) accentColor.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.06f)
-                            )
-                            .clickable { onDismiss() }
-                            .border(
-                                width = if (isCancelFocused) 2.dp else 0.dp,
-                                color = if (isCancelFocused) accentColor.copy(alpha = 0.8f) else Color.Transparent,
-                                shape = RoundedCornerShape(8.dp)
-                            )
-                            .padding(vertical = 14.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = tr("Cancel"),
-                            style = ArflixTypography.button,
-                            color = if (isCancelFocused) accentContentColor else TextSecondary
-                        )
-                    }
+                    ArvioDialogButton(
+                        text = tr("Confirm"),
+                        isFocused = focusedIndex == 0,
+                        isPrimary = true,
+                        modifier = Modifier.weight(1f),
+                        onClick = onConfirm
+                    )
+                    ArvioDialogButton(
+                        text = tr("Cancel"),
+                        isFocused = focusedIndex == 1,
+                        modifier = Modifier.weight(1f),
+                        onClick = onDismiss
+                    )
                 }
             }
         }
@@ -13559,21 +13058,12 @@ private fun CatalogPackImportDialog(
                             color = TextSecondary
                         )
                         Spacer(modifier = Modifier.height(24.dp))
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(Color.White)
-                                .clickable { onDismiss() }
-                                .padding(vertical = 12.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = stringResource(R.string.close),
-                                style = ArflixTypography.button,
-                                color = Color.Black
-                            )
-                        }
+                        ArvioDialogButton(
+                            text = stringResource(R.string.close),
+                            isPrimary = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = onDismiss
+                        )
                     }
                 } else if (pendingPack != null) {
                     Column(modifier = Modifier.fillMaxWidth()) {
@@ -13656,50 +13146,19 @@ private fun CatalogPackImportDialog(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            val isConfirmFocused = focusedIndex == 0
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(
-                                        color = if (isConfirmFocused) accentColor else accentColor.copy(alpha = 0.16f),
-                                        shape = RoundedCornerShape(6.dp)
-                                    )
-                                    .border(
-                                        width = if (isConfirmFocused) 2.dp else 1.dp,
-                                        color = accentColor,
-                                        shape = RoundedCornerShape(6.dp)
-                                    )
-                                    .clickable { onConfirm(pendingPack) }
-                                    .padding(vertical = 12.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Icon(Icons.Default.Check, contentDescription = null, tint = if (isConfirmFocused) Color.Black else accentColor, modifier = Modifier.size(17.dp))
-                                    Text(text = stringResource(R.string.catalog_pack_install), style = ArflixTypography.button, color = if (isConfirmFocused) Color.Black else TextPrimary)
-                                }
-                            }
-
-                            val isCancelFocused = focusedIndex == 1
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(BackgroundElevated, RoundedCornerShape(6.dp))
-                                    .border(
-                                        width = if (isCancelFocused) 2.dp else 1.dp,
-                                        color = if (isCancelFocused) Color.White else Color.White.copy(alpha = 0.14f),
-                                        shape = RoundedCornerShape(6.dp)
-                                    )
-                                    .clickable { onDismiss() }
-                                    .padding(vertical = 12.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Icon(Icons.Default.Close, contentDescription = null, tint = TextPrimary, modifier = Modifier.size(17.dp))
-                                    Text(text = stringResource(R.string.cancel), style = ArflixTypography.button, color = TextPrimary)
-                                }
-                            }
+                            ArvioDialogButton(
+                                text = stringResource(R.string.catalog_pack_install),
+                                isFocused = focusedIndex == 0,
+                                isPrimary = true,
+                                modifier = Modifier.weight(1f),
+                                onClick = { onConfirm(pendingPack) }
+                            )
+                            ArvioDialogButton(
+                                text = stringResource(R.string.cancel),
+                                isFocused = focusedIndex == 1,
+                                modifier = Modifier.weight(1f),
+                                onClick = onDismiss
+                            )
                         }
                     }
                 }
@@ -13786,55 +13245,20 @@ private fun CatalogPackDeleteConfirmDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    val isConfirmFocused = focusedIndex == 0
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(
-                                color = if (isConfirmFocused) Color.White else Color.Black.copy(alpha = 0.82f),
-                                shape = RoundedCornerShape(10.dp)
-                            )
-                            .border(
-                                width = 1.dp,
-                                color = if (isConfirmFocused) Color.White else Color.White.copy(alpha = 0.14f),
-                                shape = RoundedCornerShape(10.dp)
-                            )
-                            .clickable { onConfirm() }
-                            .padding(vertical = 12.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = stringResource(R.string.catalog_pack_delete),
-                            style = ArflixTypography.button,
-                            color = if (isConfirmFocused) Color.Black else Color.White
-                        )
-                    }
-
-                    val isCancelFocused = focusedIndex == 1
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(
-                                color = if (isCancelFocused) Color.White else Color.Black.copy(alpha = 0.82f),
-                                shape = RoundedCornerShape(10.dp)
-                            )
-                            .border(
-                                width = 1.dp,
-                                color = if (isCancelFocused) Color.White else Color.White.copy(alpha = 0.14f),
-                                shape = RoundedCornerShape(10.dp)
-                            )
-                            .clickable { onDismiss() }
-                            .padding(vertical = 12.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = stringResource(R.string.cancel),
-                            style = ArflixTypography.button,
-                            color = if (isCancelFocused) Color.Black else Color.White
-                        )
-                    }
+                    ArvioDialogButton(
+                        text = stringResource(R.string.catalog_pack_delete),
+                        isFocused = focusedIndex == 0,
+                        isPrimary = true,
+                        isDestructive = true,
+                        modifier = Modifier.weight(1f),
+                        onClick = onConfirm
+                    )
+                    ArvioDialogButton(
+                        text = stringResource(R.string.cancel),
+                        isFocused = focusedIndex == 1,
+                        modifier = Modifier.weight(1f),
+                        onClick = onDismiss
+                    )
                 }
             }
         }

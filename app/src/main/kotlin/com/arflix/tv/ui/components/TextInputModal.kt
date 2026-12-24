@@ -336,22 +336,23 @@ fun TextInputModal(
 
                 // Action buttons
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    ActionButton(
-                        text = stringResource(R.string.cancel).uppercase(),
+                    ArvioDialogButton(
+                        text = stringResource(R.string.cancel),
                         isFocused = focusedButton == 0,
-                        accent = accentColor,
+                        modifier = Modifier.weight(1f),
                         onClick = {
                             hideKeyboard()
                             onCancel()
                         }
                     )
-                    ActionButton(
-                        text = stringResource(R.string.confirm).uppercase(),
+                    ArvioDialogButton(
+                        text = stringResource(R.string.confirm),
                         isFocused = focusedButton == 1,
                         isPrimary = true,
-                        accent = accentColor,
+                        modifier = Modifier.weight(1f),
                         onClick = {
                             hideKeyboard()
                             onConfirm(inputText)
@@ -360,48 +361,5 @@ fun TextInputModal(
                 }
             }
         }
-    }
-}
-
-@OptIn(ExperimentalTvMaterial3Api::class)
-@Composable
-private fun ActionButton(
-    text: String,
-    isFocused: Boolean,
-    accent: Color,
-    isPrimary: Boolean = false,
-    onClick: () -> Unit
-) {
-    val shape = RoundedCornerShape(10.dp)
-    Box(
-        modifier = Modifier
-            .width(120.dp)
-            .height(46.dp)
-            .clip(shape)
-            .background(
-                when {
-                    isFocused -> LiveColors.Panel
-                    isPrimary -> accent.copy(alpha = 0.18f)
-                    else -> LiveColors.PanelDeep
-                }
-            )
-            .border(
-                width = if (isFocused) 2.dp else 1.dp,
-                color = when {
-                    isFocused -> accent
-                    isPrimary -> accent.copy(alpha = 0.6f)
-                    else -> LiveColors.Divider
-                },
-                shape = shape
-            )
-            .pointerInput(onClick) { detectTapGestures { onClick() } },
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = text,
-            style = ArflixTypography.button,
-            color = if (isFocused || isPrimary) Color.White else TextSecondary,
-            textAlign = TextAlign.Center
-        )
     }
 }

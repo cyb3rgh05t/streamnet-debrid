@@ -74,6 +74,7 @@ import androidx.tv.material3.Text
 import com.arflix.tv.R
 import com.arflix.tv.data.model.Profile
 import com.arflix.tv.data.model.ProfileColors
+import com.arflix.tv.ui.components.ArvioDialogButton
 import com.arflix.tv.ui.components.AvatarIcon
 import com.arflix.tv.ui.components.AvatarRegistry
 import com.arflix.tv.ui.components.avatarCategoryLabel
@@ -1072,7 +1073,6 @@ private fun AvatarGridItem(
 // Dialog button
 // ============================================================
 
-@OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun DialogButton(
     text: String,
@@ -1082,95 +1082,12 @@ private fun DialogButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val isTouchDevice = LocalDeviceType.current.isTouchDevice()
-    var isFocused by remember { mutableIntStateOf(0) }
-    val accentColor = resolveAccentColor(fallback = Color.White)
-    val accentContentColor = contrastingContentColor(accentColor)
-
-    val containerColor = when {
-        isDestructive -> Color(0xFFDC2626)
-        isPrimary -> accentColor
-        else -> Color.Transparent
-    }
-    val focusedContainerColor = when {
-        isDestructive -> Color(0xFFEF4444)
-        else -> accentColor
-    }
-    val textColor = when {
-        !enabled -> Color.White.copy(alpha = 0.4f)
-        isPrimary || (isFocused > 0 && !isDestructive) -> accentContentColor
-        else -> Color.White
-    }
-
-    val buttonContent: @Composable () -> Unit = {
-        Box(
-            modifier = Modifier.fillMaxWidth(),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = text,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                color = textColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)
-            )
-        }
-    }
-
-    if (isTouchDevice) {
-        Box(
-            modifier = modifier
-                .clip(RoundedCornerShape(6.dp))
-                .background(containerColor)
-                .then(
-                    if (!isPrimary && !isDestructive) {
-                        Modifier.border(
-                            width = 1.dp,
-                            color = accentColor.copy(alpha = 0.55f),
-                            shape = RoundedCornerShape(6.dp)
-                        )
-                    } else {
-                        Modifier
-                    }
-                )
-                .clickable { if (enabled) onClick() }
-                .heightIn(min = 44.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            buttonContent()
-        }
-    } else {
-        Surface(
-            onClick = { if (enabled) onClick() },
-            modifier = modifier.onFocusChanged { isFocused = if (it.isFocused) 1 else 0 },
-            shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(6.dp)),
-            colors = ClickableSurfaceDefaults.colors(
-                containerColor = containerColor,
-                focusedContainerColor = focusedContainerColor
-            ),
-            border = if (!isPrimary && !isDestructive) {
-                ClickableSurfaceDefaults.border(
-                    border = androidx.tv.material3.Border(
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.3f)),
-                        shape = RoundedCornerShape(6.dp)
-                    ),
-                    focusedBorder = androidx.tv.material3.Border(
-                        border = androidx.compose.foundation.BorderStroke(2.dp, accentColor),
-                        shape = RoundedCornerShape(6.dp)
-                    )
-                )
-            } else {
-                ClickableSurfaceDefaults.border(
-                    focusedBorder = androidx.tv.material3.Border(
-                        border = androidx.compose.foundation.BorderStroke(2.dp, accentColor),
-                        shape = RoundedCornerShape(6.dp)
-                    )
-                )
-            }
-        ) {
-            buttonContent()
-        }
-    }
+    ArvioDialogButton(
+        text = text,
+        onClick = onClick,
+        modifier = modifier,
+        isPrimary = isPrimary,
+        enabled = enabled,
+        isDestructive = isDestructive
+    )
 }

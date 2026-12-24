@@ -43,6 +43,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.arflix.tv.R
+import com.arflix.tv.ui.components.ArvioDialogButton
 import com.arflix.tv.ui.skin.resolveAccentColor
 import com.arflix.tv.ui.theme.Pink
 import com.arflix.tv.ui.theme.contrastingContentColor
@@ -317,7 +318,6 @@ fun PinEntryDialog(
     }
 }
 
-@OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun PinActionButton(
     label: String,
@@ -328,39 +328,13 @@ private fun PinActionButton(
     focusContentColor: Color,
     modifier: Modifier = Modifier
 ) {
-    val isTouchDevice = LocalDeviceType.current.isTouchDevice()
-    val content: @Composable () -> Unit = {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.fillMaxSize()
-        ) {
-            Text(label, color = contentColor, fontWeight = FontWeight.SemiBold)
-        }
-    }
-
-    if (isTouchDevice) {
-        Box(
-            modifier = modifier
-                .clip(RoundedCornerShape(8.dp))
-                .background(containerColor)
-                .clickable { onClick() }
-        ) {
-            content()
-        }
-    } else {
-        Surface(
-            onClick = onClick,
-            colors = ClickableSurfaceDefaults.colors(
-                containerColor = containerColor,
-                focusedContainerColor = focusColor,
-                contentColor = contentColor,
-                focusedContentColor = focusContentColor
-            ),
-            modifier = modifier
-        ) {
-            content()
-        }
-    }
+    // The confirm button is the one filled with the accent; the styling itself is the shared dialog button.
+    ArvioDialogButton(
+        text = label,
+        onClick = onClick,
+        modifier = modifier,
+        isPrimary = containerColor == focusColor
+    )
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)

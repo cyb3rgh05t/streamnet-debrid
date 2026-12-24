@@ -44,6 +44,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import com.arflix.tv.ui.components.HeroMetadataBadge
+import com.arflix.tv.ui.components.ArvioDialogButton
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -2098,42 +2099,19 @@ private fun IptvProgramDetailsDialog(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
                     ) {
-                        androidx.tv.material3.Button(
-                            onClick = onPlay,
-                            colors = ButtonDefaults.colors(
-                                containerColor = if (isMobile || focusedButton == 0) accent else Color.Black.copy(alpha = 0.54f),
-                                focusedContainerColor = accent,
-                                contentColor = if (isMobile || focusedButton == 0) contrastingContentColor(accent) else Color.White,
-                                focusedContentColor = contrastingContentColor(accent),
-                            ),
+                        ArvioDialogButton(
+                            text = stringResource(R.string.play),
+                            isFocused = isMobile || focusedButton == 0,
+                            isPrimary = true,
                             modifier = Modifier.widthIn(min = 140.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.PlayArrow,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(stringResource(R.string.play))
-                        }
-                        androidx.tv.material3.Button(
-                            onClick = onDismiss,
-                            colors = ButtonDefaults.colors(
-                                containerColor = if (!isMobile && focusedButton == 1) accent else Color.Black.copy(alpha = 0.54f),
-                                focusedContainerColor = accent,
-                                contentColor = if (!isMobile && focusedButton == 1) contrastingContentColor(accent) else Color.White,
-                                focusedContentColor = contrastingContentColor(accent),
-                            ),
+                            onClick = onPlay
+                        )
+                        ArvioDialogButton(
+                            text = stringResource(R.string.close),
+                            isFocused = !isMobile && focusedButton == 1,
                             modifier = Modifier.widthIn(min = 140.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(stringResource(R.string.close))
-                        }
+                            onClick = onDismiss
+                        )
                     }
                 }
             }

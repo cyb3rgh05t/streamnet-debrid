@@ -61,6 +61,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import com.arflix.tv.R
+import com.arflix.tv.ui.components.ArvioDialogButton
 import com.arflix.tv.ui.components.LoadingIndicator
 import com.arflix.tv.ui.components.QrCodeImage
 import com.arflix.tv.ui.components.Toast
@@ -461,8 +462,7 @@ internal enum class CloudActionStyle { Primary, Outlined, Ghost }
 internal fun cloudPairingQrSize(availableHeightDp: Float): Float =
     (availableHeightDp - 260f).coerceIn(64f, 220f)
 
-/** Visual-only button; the host decides [focused] (the e-mail dialog drives focus by key events). */
-@OptIn(ExperimentalTvMaterial3Api::class)
+/** The cloud dialogs' button: the shared dialog button (the icon is no longer drawn). */
 @Composable
 internal fun CloudActionButton(
     label: String,
@@ -475,48 +475,14 @@ internal fun CloudActionButton(
     modifier: Modifier = Modifier,
     compact: Boolean = false,
 ) {
-    val shape = RoundedCornerShape(14.dp)
-    val fill = when (style) {
-        CloudActionStyle.Primary -> accentColor.copy(alpha = if (focused) 0.5f else 0.3f)
-        CloudActionStyle.Outlined -> if (focused) accentColor.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.05f)
-        CloudActionStyle.Ghost -> Color.White.copy(alpha = if (focused) 0.16f else 0.08f)
-    }
-    val idleBorder = when (style) {
-        CloudActionStyle.Primary -> accentColor.copy(alpha = 0.7f)
-        CloudActionStyle.Outlined -> accentColor.copy(alpha = 0.45f)
-        CloudActionStyle.Ghost -> Color.White.copy(alpha = 0.14f)
-    }
-    Row(
-        modifier = modifier
-            .height(52.dp)
-            .clip(shape)
-            .background(fill)
-            .border(
-                width = if (focused) 3.dp else 1.dp,
-                color = if (focused) accentColor else idleBorder,
-                shape = shape
-            )
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = if (compact) 8.dp else 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = Color.White.copy(alpha = if (enabled) 1f else 0.5f),
-            modifier = Modifier.size(if (compact) 18.dp else 20.dp)
-        )
-        Spacer(modifier = Modifier.width(if (compact) 6.dp else 10.dp))
-        Text(
-            text = label,
-            fontSize = if (compact) 15.sp else 16.sp,
-            fontWeight = if (style == CloudActionStyle.Primary) FontWeight.Bold else FontWeight.Medium,
-            color = Color.White.copy(alpha = if (enabled) 1f else 0.5f),
-            maxLines = 1,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-        )
-    }
+    ArvioDialogButton(
+        text = label,
+        onClick = onClick,
+        modifier = modifier,
+        isFocused = focused,
+        isPrimary = style == CloudActionStyle.Primary,
+        enabled = enabled
+    )
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)

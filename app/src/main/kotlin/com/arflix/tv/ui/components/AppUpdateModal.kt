@@ -451,41 +451,14 @@ private fun UpdateActionButton(
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
-    val accent = resolveAccentColor(fallback = ArvioSkin.colors.focusOutline)
-    val background = when {
-        !enabled -> ArvioSkin.colors.surfaceRaised.copy(alpha = 0.45f)
-        isFocused -> accent
-        highlighted -> accent.copy(alpha = 0.18f)
-        else -> ArvioSkin.colors.surfaceRaised
-    }
-    val textColor = when {
-        !enabled -> ArvioSkin.colors.textMuted.copy(alpha = 0.6f)
-        isFocused -> ArvioSkin.colors.background
-        highlighted -> accent
-        else -> ArvioSkin.colors.textMuted
-    }
-
-    Box(
-        modifier = modifier
-            .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(background)
-            .border(
-                width = 1.dp,
-                color = if (isFocused) accent else ArvioSkin.colors.focusOutline.copy(alpha = 0.16f),
-                shape = RoundedCornerShape(10.dp),
-            )
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 10.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        androidx.compose.material3.Text(
-            text = label,
-            color = textColor,
-            style = ArflixTypography.button,
-            fontSize = 13.sp
-        )
-    }
+    ArvioDialogButton(
+        text = label,
+        onClick = onClick,
+        modifier = modifier,
+        isFocused = isFocused,
+        isPrimary = highlighted,
+        enabled = enabled
+    )
 }
 
 @Composable

@@ -508,12 +508,10 @@ private fun LoginTouchErrorDialog(
                 color = TextSecondary,
             )
             Spacer(modifier = Modifier.height(22.dp))
-            GradientButton(
-                onClick = onDismiss,
+            ArvioDialogButton(
                 text = stringResource(android.R.string.ok),
+                onClick = onDismiss,
                 isPrimary = true,
-                isFocused = false,
-                enabled = true,
                 modifier = Modifier.fillMaxWidth(),
             )
         }

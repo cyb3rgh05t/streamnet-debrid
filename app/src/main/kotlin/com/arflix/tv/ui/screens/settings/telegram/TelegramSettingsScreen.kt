@@ -63,6 +63,7 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Text
 import com.arflix.tv.R
 import com.arflix.tv.data.telegram.TelegramAuthState
+import com.arflix.tv.ui.components.ArvioDialogButton
 import com.arflix.tv.ui.components.LoadingIndicator
 import com.arflix.tv.ui.skin.resolveAccentColor
 import com.arflix.tv.ui.theme.ArflixTypography
@@ -655,51 +656,23 @@ private fun DisconnectConfirmDialog(onConfirm: () -> Unit, onDismiss: () -> Unit
                 textAlign = TextAlign.Center
             )
             Spacer(modifier = Modifier.height(24.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .background(
-                            if (focusedButton == 0) Color.White.copy(alpha = 0.15f) else Color.White.copy(alpha = 0.06f),
-                            RoundedCornerShape(8.dp)
-                        )
-                        .border(
-                            width = if (focusedButton == 0) 2.dp else 0.dp,
-                            color = if (focusedButton == 0) Color.White.copy(alpha = 0.5f) else Color.Transparent,
-                            shape = RoundedCornerShape(8.dp)
-                        )
-                        .clickable { onDismiss() }
-                        .padding(vertical = 13.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = stringResource(R.string.cancel).uppercase(),
-                        style = ArflixTypography.label.copy(fontSize = 12.sp),
-                        color = TextPrimary
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .background(
-                            if (focusedButton == 1) accentColor else accentColor.copy(alpha = 0.12f),
-                            RoundedCornerShape(8.dp)
-                        )
-                        .border(
-                            width = if (focusedButton == 1) 2.dp else 1.dp,
-                            color = if (focusedButton == 1) accentColor else accentColor.copy(alpha = 0.35f),
-                            shape = RoundedCornerShape(8.dp)
-                        )
-                        .clickable { onConfirm() }
-                        .padding(vertical = 13.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = stringResource(R.string.telegram_disconnect_btn),
-                        style = ArflixTypography.label.copy(fontSize = 12.sp),
-                        color = if (focusedButton == 1) accentContentColor else accentColor
-                    )
-                }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                ArvioDialogButton(
+                    text = stringResource(R.string.cancel),
+                    isFocused = focusedButton == 0,
+                    modifier = Modifier.weight(1f),
+                    onClick = onDismiss
+                )
+                ArvioDialogButton(
+                    text = stringResource(R.string.telegram_disconnect_btn),
+                    isFocused = focusedButton == 1,
+                    isPrimary = true,
+                    modifier = Modifier.weight(1f),
+                    onClick = onConfirm
+                )
             }
         }
     }

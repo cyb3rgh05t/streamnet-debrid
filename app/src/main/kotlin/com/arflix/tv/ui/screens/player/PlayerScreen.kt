@@ -152,6 +152,7 @@ import com.arflix.tv.data.model.Subtitle
 import com.arflix.tv.data.repository.offline.OfflineDownloadComponents
 import com.arflix.tv.di.RepositoryAccessEntryPoint
 import com.arflix.tv.ui.components.KeepScreenOn
+import com.arflix.tv.ui.components.ArvioDialogButton
 import com.arflix.tv.ui.components.LoadingIndicator
 import com.arflix.tv.ui.components.Toast
 import com.arflix.tv.ui.components.ToastType
@@ -4935,55 +4936,13 @@ private fun ErrorButton(
     isPrimary: Boolean,
     onClick: () -> Unit
 ) {
-    val btnAccent = LocalAccentColorOverride.current ?: Color.White
-    val scale by animateFloatAsState(if (isFocused) 1.05f else 1f, label = "scale")
-
-    Box(
-        modifier = Modifier
-            .focusable()
-            .clickable { onClick() }
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .background(
-                when {
-                    isFocused -> Color.White
-                    isPrimary -> Color.White.copy(alpha = 0.1f)
-                    else -> Color.Transparent
-                },
-                RoundedCornerShape(8.dp)
-            )
-            .border(
-                width = 1.dp,
-                color = when {
-                    isFocused -> Color.White
-                    isPrimary -> btnAccent.copy(alpha = 0.5f)
-                    else -> Color.White.copy(alpha = 0.3f)
-                },
-                shape = RoundedCornerShape(8.dp)
-            )
-            .padding(horizontal = 24.dp, vertical = 12.dp)
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            icon?.let {
-                Icon(
-                    imageVector = it,
-                    contentDescription = null,
-                    tint = if (isFocused) Color.Black else if (isPrimary) btnAccent else TextSecondary,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-            Text(
-                text = text,
-                style = ArflixTypography.button,
-                color = if (isFocused) Color.Black else if (isPrimary) btnAccent else TextSecondary
-            )
-        }
-    }
+    ArvioDialogButton(
+        text = text,
+        onClick = onClick,
+        modifier = Modifier.widthIn(min = 140.dp),
+        isFocused = isFocused,
+        isPrimary = isPrimary
+    )
 }
 
 /**
