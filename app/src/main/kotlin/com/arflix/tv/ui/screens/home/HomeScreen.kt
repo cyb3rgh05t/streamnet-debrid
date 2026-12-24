@@ -73,6 +73,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.tv.material3.ButtonDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import coil.request.CachePolicy
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -1662,6 +1664,7 @@ fun HomeScreen(
         } // end if (!isMobile) backdrop
 
         Box(modifier = Modifier.fillMaxSize().graphicsLayer { alpha = trailerOverlayAlpha.value }) {
+        CompositionLocalProvider(LocalHomeForYouKinds provides forYouKinds) {
         HomeInputLayer(
             categories = displayCategories,
             cardLogoUrls = cardLogoUrls,
@@ -1742,6 +1745,7 @@ fun HomeScreen(
                 showContextMenu = true
             }
         )
+        } // end For-you kinds provider
         } // end trailer-dim wrapper
 
         if (showCinematicHomeLayer) {
@@ -1749,21 +1753,10 @@ fun HomeScreen(
             val focusedCategoryId = displayCategories
                 .getOrNull(focusState.currentRowIndex)
                 ?.id
-            // A badge by the hero logo names why the billboard slide is shown.
-            val billboardBadge = if (focusedCategoryId == HOME_FOR_YOU_ROW_ID) {
-                when (forYouKinds.getOrNull(focusState.currentItemIndex)) {
-                    HomeForYouKind.WATCHLIST -> HeroBadge(stringResource(R.string.home_for_you_badge_watchlist), Icons.Default.Bookmark)
-                    HomeForYouKind.POPULAR -> HeroBadge(stringResource(R.string.home_for_you_badge_popular), Icons.Default.Whatshot)
-                    null -> null
-                }
-            } else {
-                null
-            }
             HomeHeroLayer(
                 heroItem = displayHeroItem,
                 heroLogoUrl = if (isHeroIptv) iptvHeroProgramLogo else displayHeroLogo,
                 heroOverviewOverride = displayHeroOverview,
-                heroBadge = billboardBadge,
                 scrollIptvFallbackTitle = isHeroIptv &&
                     focusedCategoryId == HomeViewModel.RECENT_TV_CATEGORY_ID,
                 contentStartPadding = contentStartPadding,
@@ -2396,9 +2389,6 @@ private fun IptvHeroSection(
     }
 }
 
-/** A small accent badge beside the hero logo. */
-internal data class HeroBadge(val text: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
-
 @OptIn(ExperimentalTvMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun HeroSection(
@@ -2414,8 +2404,6 @@ internal fun HeroSection(
     showCertification: Boolean = true,
     autoScrollHomeOverview: Boolean = false,
     overviewMaxHeight: Dp = 72.dp,
-    // A small badge beside the logo, e.g. why a billboard slide is shown.
-    badge: HeroBadge? = null,
     modifier: Modifier = Modifier,
     measurementOnly: Boolean = false
 ) {
@@ -2524,36 +2512,6 @@ internal fun HeroSection(
                             modifier = Modifier
                                 .width(heroTextWidth)
                                 .height(72.dp)
-                        )
-                    }
-                }
-
-                if (!measurementOnly && badge != null) {
-                    val badgeAccent = resolveAccentColor(ArvioSkin.colors.accent)
-                    val badgeShape = RoundedCornerShape(50)
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier
-                            .background(Color.Black.copy(alpha = 0.55f), badgeShape)
-                            .background(badgeAccent.copy(alpha = 0.16f), badgeShape)
-                            .border(width = 1.5.dp, color = badgeAccent, shape = badgeShape)
-                            .padding(start = 8.dp, end = 12.dp, top = 5.dp, bottom = 5.dp)
-                    ) {
-                        Icon(
-                            imageVector = badge.icon,
-                            contentDescription = null,
-                            tint = badgeAccent,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Text(
-                            text = badge.text.uppercase(),
-                            style = ArflixTypography.caption.copy(
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Black,
-                                letterSpacing = 1.2.sp
-                            ),
-                            color = badgeAccent
                         )
                     }
                 }
@@ -2837,7 +2795,6 @@ private fun HomeHeroLayer(
     heroItem: MediaItem?,
     heroLogoUrl: String?,
     heroOverviewOverride: String?,
-    heroBadge: HeroBadge? = null,
     scrollIptvFallbackTitle: Boolean = false,
     contentStartPadding: androidx.compose.ui.unit.Dp,
     isMobile: Boolean = false,
@@ -2932,7 +2889,6 @@ private fun HomeHeroLayer(
                             autoScrollHomeOverview = autoScrollHomeOverview,
                             overviewMaxHeight = fittedOverviewHeight,
                             scrollIptvFallbackTitle = scrollIptvFallbackTitle,
-                            badge = heroBadge,
                             modifier = modifier,
                         )
                         isGenreCollection -> HomeHeroMarqueeTitle(
@@ -4653,6 +4609,9 @@ private fun TvHomeRowsLayer(
     }
 }
 
+/** The reason of each "For you" slide, aligned with the billboard's items; set where the rows are drawn. */
+private val LocalHomeForYouKinds = staticCompositionLocalOf<List<HomeForYouKind>> { emptyList() }
+
 private fun homeRowHeight(categoryId: String, usePoster: Boolean) = when {
     // The billboard row only carries the focus; the hero above is what is seen.
     categoryId == HOME_FOR_YOU_ROW_ID -> 0.dp
@@ -4661,8 +4620,8 @@ private fun homeRowHeight(categoryId: String, usePoster: Boolean) = when {
 }
 
 /**
- * Position of the "For you" billboard slide the hero shows: arrows and one dot per slide (the reason
- * is a badge by the hero logo). Left/Right is handled by the normal row logic; this only draws where you are.
+ * Position of the "For you" billboard slide the hero shows: a reason badge, arrows and one dot per slide.
+ * Left/Right is handled by the normal row logic; this only draws where you are.
  */
 @Composable
 private fun HomeBillboardIndicator(
@@ -4702,51 +4661,95 @@ private fun HomeBillboardIndicator(
         label = "billboardIndicatorAlpha"
     )
     if (alpha <= 0.01f) return
+    val kinds = LocalHomeForYouKinds.current
+    // The reason sits left of the position pill: arrows and dots say where you are, the badge says why.
     Row(
-        modifier = modifier
-            .graphicsLayer { this.alpha = alpha }
-            .background(Color.Black.copy(alpha = 0.55f), shape)
-            .then(if (isFocused) Modifier.border(width = 2.dp, color = accent, shape = shape) else Modifier)
-            .padding(horizontal = 18.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
+        modifier = modifier.graphicsLayer { this.alpha = alpha },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        if (isFocused) {
-            Text(
-                text = "\u2039",
-                style = ArflixTypography.sectionTitle.copy(fontSize = 22.sp),
-                color = TextPrimary
-            )
-            Spacer(modifier = Modifier.width(14.dp))
-        }
+        kinds.getOrNull(active)?.let { BillboardReasonBadge(it) }
         Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier
+                .background(Color.Black.copy(alpha = 0.55f), shape)
+                .then(if (isFocused) Modifier.border(width = 2.dp, color = accent, shape = shape) else Modifier)
+                .padding(horizontal = 18.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            repeat(slideCount) { index ->
-                val width by animateDpAsState(
-                    targetValue = if (index == active) 24.dp else 8.dp,
-                    animationSpec = tween(durationMillis = 150),
-                    label = "forYouDot"
+            if (isFocused) {
+                Text(
+                    text = "\u2039",
+                    style = ArflixTypography.sectionTitle.copy(fontSize = 22.sp),
+                    color = TextPrimary
                 )
-                Box(
-                    modifier = Modifier
-                        .width(width)
-                        .height(8.dp)
-                        .background(
-                            color = if (index == active) accent else accent.copy(alpha = 0.35f),
-                            shape = RoundedCornerShape(4.dp)
-                        )
+                Spacer(modifier = Modifier.width(14.dp))
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                repeat(slideCount) { index ->
+                    val width by animateDpAsState(
+                        targetValue = if (index == active) 24.dp else 8.dp,
+                        animationSpec = tween(durationMillis = 150),
+                        label = "forYouDot"
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(width)
+                            .height(8.dp)
+                            .background(
+                                color = if (index == active) accent else accent.copy(alpha = 0.35f),
+                                shape = RoundedCornerShape(4.dp)
+                            )
+                    )
+                }
+            }
+            if (isFocused) {
+                Spacer(modifier = Modifier.width(14.dp))
+                Text(
+                    text = "\u203A",
+                    style = ArflixTypography.sectionTitle.copy(fontSize = 22.sp),
+                    color = TextPrimary
                 )
             }
         }
-        if (isFocused) {
-            Spacer(modifier = Modifier.width(14.dp))
-            Text(
-                text = "\u203A",
-                style = ArflixTypography.sectionTitle.copy(fontSize = 22.sp),
-                color = TextPrimary
-            )
-        }
+    }
+}
+
+/** Why a billboard slide is shown: a small accent capsule with an icon. */
+@Composable
+private fun BillboardReasonBadge(kind: HomeForYouKind) {
+    val accent = resolveAccentColor(ArvioSkin.colors.accent)
+    val shape = RoundedCornerShape(50)
+    val (text, icon) = when (kind) {
+        HomeForYouKind.WATCHLIST -> stringResource(R.string.home_for_you_badge_watchlist) to Icons.Default.Bookmark
+        HomeForYouKind.POPULAR -> stringResource(R.string.home_for_you_badge_popular) to Icons.Default.Whatshot
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+            .background(Color.Black.copy(alpha = 0.55f), shape)
+            .background(accent.copy(alpha = 0.16f), shape)
+            .border(width = 1.5.dp, color = accent, shape = shape)
+            .padding(start = 8.dp, end = 12.dp, top = 5.dp, bottom = 5.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = accent,
+            modifier = Modifier.size(14.dp)
+        )
+        Text(
+            text = text.uppercase(),
+            style = ArflixTypography.caption.copy(
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 1.2.sp
+            ),
+            color = accent
+        )
     }
 }
 
