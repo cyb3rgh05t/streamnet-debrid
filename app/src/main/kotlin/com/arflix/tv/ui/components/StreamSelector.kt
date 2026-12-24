@@ -2293,11 +2293,13 @@ private fun OledSourceRow(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                 }
-                OledBadgeFlow(
-                    presentation = presentation,
-                    maxBadges = 8,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                if (!isSearchRow) {
+                    OledBadgeFlow(
+                        presentation = presentation,
+                        maxBadges = 8,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(0.58f)) {
@@ -2587,18 +2589,20 @@ private fun MobileStreamCard(
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(modifier = Modifier.height(7.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                sourceBadges(presentation).take(5).forEach { badge ->
-                    SourceBadgeView(badge)
+            if (!isSearchActionRow(presentation.stream)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    sourceBadges(presentation).take(5).forEach { badge ->
+                        SourceBadgeView(badge)
+                    }
+                    SourceLanguageBadge(language = presentation.languageLabel, compact = true)
+                    SourceSizeBadge(size = presentation.stream.size, compact = true)
                 }
-                SourceLanguageBadge(language = presentation.languageLabel, compact = true)
-                SourceSizeBadge(size = presentation.stream.size, compact = true)
             }
             NzbSourceDetails(presentation.stream)
             if (!presentation.stream.isStreamNetNzbSource() && !presentation.description.isNullOrBlank()) {
@@ -2655,8 +2659,9 @@ private fun SourceDownloadButton(
             .size(if (isFocused) 38.dp else 34.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(
-                if (borderOnlyFocus) Color.Transparent
-                else if (isFocused) accentColor else accentColor.copy(alpha = 0.16f)
+                if (isFocused) accentColor
+                else if (borderOnlyFocus) Color.Transparent
+                else accentColor.copy(alpha = 0.16f)
             )
             .border(
                 1.dp,
@@ -2671,8 +2676,8 @@ private fun SourceDownloadButton(
             imageVector = if (isSearch) Icons.Default.Search else Icons.Default.Download,
             contentDescription = stringResource(if (isSearch) R.string.search else R.string.offline_download_action),
             tint = when {
-                borderOnlyFocus && !isFocused -> TextSecondary
-                isFocused && !borderOnlyFocus -> Color.Black
+                isFocused -> Color.Black
+                borderOnlyFocus -> TextSecondary
                 else -> accentColor
             },
             modifier = Modifier.size(18.dp)
