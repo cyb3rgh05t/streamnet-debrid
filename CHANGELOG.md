@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.137] - 2026-12-24
+
+- Backend: **Die Vorseite `/panels` ist ruhiger.** Der Schimmer hinter den Logos ist weg, und beim Überfahren einer Karte reagiert nur noch der „Öffnen“-Knopf (er füllt sich mit der Akzentfarbe); Logo, Titel und Text der Karte sind nicht mehr anklickbar. Mit der Tastatur bleibt die Karte fokussierbar. Keine Migration nötig.
+
 ## [Backend 2.6.136] - 2026-12-23
 
 - Backend, Admin-Panel: **Neue Einstellungsgruppe „Usenet“** (kontoweit) in den Remote-Config-Einstellungen für neue Konten und einzeln pro Konto: „Usenet-Releases in Quellen“, niedrigste und höchste Auflösung, bevorzugte Quelle, Sprache, kleinste und größte Datei, CAM/TS ausblenden und Sortierung. Anbieter- und Indexer-Zugangsdaten sind Text und werden in der App eingerichtet (sie werden dort mit der Cloud abgeglichen und im Admin-Panel geschwärzt). Keine Migration nötig.
