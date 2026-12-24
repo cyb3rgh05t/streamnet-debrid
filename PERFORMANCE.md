@@ -300,3 +300,20 @@ In the trace look for: frames in the Actual Timeline that miss their deadline, t
 | One OK press starts a channel | | |
 
 Also note what felt slow by hand: which screen, which action, and whether it was the first or every time. A trace of the slow action is worth more than any single number.
+
+## Offen: Continue Watching aus dem ARVIO-Upstream (PR #1167)
+
+Stand 2026-12-24. Der Upstream-PR „Continue Watching: correct row about a second after launch" (ProdigyV21/ARVIO#1167, Commit `62a1af9c8`, +1.847/−380 Zeilen) hat die richtige Reihe bei langem Verlauf von etwa 5–15 s auf etwa 1 s gebracht. Er lässt sich nicht 1:1 übernehmen: er baut auf Upstream-Dateien auf, die es hier nicht gibt (`ContinueWatchingMerge`, `ContinueWatchingRefreshState`, `HomeHeroState`, `TraktContinueWatchingCache` und ihre Tests). Ein Cherry-Pick-Versuch endete mit Konflikten in 16 Dateien. Die Ideen müssen auf der Struktur dieser App neu gebaut werden.
+
+Schon übernommen (Android 2.6.070 ff.): der leichte Staffel-Check `MediaRepository.getSeasonAirDates` für Home (gilt für alle Quellen, ersetzt dort `getSeasonEpisodes`), außerdem `HomeServerSessionReporter` (Jellyfin/Emby/Plex).
+
+Noch offen, jeweils nur sinnvoll, wenn Continue Watching beim Start spürbar langsam ist (beim Test am 2026-12-24 war er schnell):
+
+- **Trakt, Per-Serie-Cache.** `TraktShowProgressCache` (Upstream-Datei, 143 Zeilen): die Up-Next-Antwort jeder Serie (`shows/{id}/progress/watched`) liegt auf der Festplatte, gebunden an den Watched-Stand der Serie. Nur Serien, die seitdem gesehen wurden, werden neu gerechnet; die übrigen werden im Hintergrund neu geprüft und die Reihe ändert sich nur, wenn sich eine Antwort ändert. Ersetzt den 5-Minuten-Speicher im Arbeitsspeicher. Bis zu 300 Anfragen pro Start entfallen. Neu zu schreiben in `TraktRepository.getContinueWatching` (um Zeile 1428).
+- **Trakt, Backoff bei Anfragelimits.** `TraktRequestBackoff`: nach einem Limit (HTTP 429) pausiert die Abfrage exponentiell (60 s bis 30 min, `Retry-After` wird beachtet), statt weiter zu fragen.
+- **MDBList, gemeinsame Verlaufs-Abfrage.** `MdbListRepository` liest `/sync/watched` an drei Stellen (Zeilen 286, 315, 355) unabhängig voneinander. Upstream liest es einmal pro Start, ohne HTTP-Cache (`Cache-Control: no-cache`), speichert es pro Profil auf der Festplatte und bestätigt den gespeicherten Stand mit einem `sync/last_activities`-Aufruf. Neu gelesen wird nur, wenn sich eine Markierung bewegt hat (auch `journal_at`: bewegt sich, wenn man auf der Website eine Folge zurücknimmt). Fehler ergeben dort keine leere Reihe mehr. Die API-Funktion `sync/last_activities` ist in `MdbListApi` schon vorhanden.
+- **Weniger Neuaufbauen nach dem Cloud-Abgleich.** Upstream hat `CloudSyncRepository.appliedPayloadGeneration`: Home und `RealtimeSyncManager` laden nur neu, wenn ein Abgleich wirklich etwas Neues angewendet hat (vorher meldete auch ein bereits angewendeter Stand `RESTORED`, und Home lud etwa 5 s nach jedem Start neu). Teilweise durch `CloudPullRevisionGate` abgedeckt; prüfen, ob dort noch unnötige Neuladungen bleiben.
+- **Kleineres:** die „Instant"-Phase überspringen, wenn eine gespeicherte Reihe existiert (die frische Abfrage startet, während die gespeicherte Reihe schon steht); Artwork nur für Karten laden, die es noch nicht haben; das Verhalten bei einem Titel, den Trakt nicht kennt (Eintrag bleibt lokal erhalten, Suche wird 24 h zwischengespeichert).
+- **Nicht nötig:** `withContinueWatchingHero` (Hero folgt der Continue-Watching-Karte). Der Hero-Wächter in `HomeScreen` setzt den Hero schon neu, wenn sich die fokussierte Karte ändert.
+
+Zum Messen: Zeit bis die Reihe stimmt, bei kaltem Start und mit langem Verlauf (MDBList und Trakt getrennt); im Log zählen, wie oft `sync/watched` pro Start gelesen wird.
