@@ -4,6 +4,14 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [2.6.072] - 2026-12-24
+
+- Android, Home (TV): **Billboard ruhiger.** Das Grund-Badge („Merkliste“ / „Beliebt“) sitzt jetzt ganz rechts in der Logo-Zeile. Das Hero-Logo blitzt nicht mehr als Titeltext auf (Text nur, wenn es kein Logo gibt oder es nicht lädt), und das Vorladen der Logos passt jetzt zur richtigen Zeile (das Billboard verschob die Zeilen um eins). Die Billboard-Slides werden vorab geladen. Auf dem TV noch nicht geprüft.
+- Android, Home: **Leichter Staffel-Check für „Weiter schauen“** (aus ARVIO #1167 übernommen, auf die eigene Struktur angepasst). Die Prüfung, ob eine nächste Folge schon erschienen ist, lädt nur noch die Folgenliste der Staffel statt der ganzen Serie. Gilt für alle Quellen.
+- Android, Wiedergabe: **Heimserver-Sitzungen (Jellyfin/Emby/Plex) werden gemeldet.** Start, Fortschritt und Ende der Wiedergabe gehen an den Heimserver, damit dort der Fortschritt stimmt (aus ARVIO #1189/#1190 übernommen). Noch nicht gegen einen echten Heimserver geprüft, nur mit Tests.
+- Android, MDBList: **Verlauf wird nur einmal gelesen.** Filme, Folgen und Serienfortschritt kommen aus einer gemeinsamen Abfrage von `/sync/watched` statt aus dreien, ohne HTTP-Cache. Der Stand liegt auf dem Gerät und wird beim nächsten Start mit einem einzigen `last_activities`-Aufruf bestätigt; nur bei Änderungen wird neu gelesen. Eigene Markierungen und fertig geschaute Titel erzwingen eine Neuprüfung. Bei Fehlern bleibt der letzte Verlauf stehen.
+- Android, Trakt/MDBList: **Fortschritt pro Serie wird auf dem Gerät gemerkt.** Trakt: Antwort von `shows/{id}/progress/watched` bis 60 Minuten, gebunden an Serien-Datensatz und Konto-Aktivität. MDBList: „Als Nächstes“ pro Serie bis 6 Stunden, gebunden an deren Verlauf; ein fehlgeschlagener TMDB-Zugriff wird nicht gemerkt. Nach einem Trakt-Limit (429) pausieren die Serien-Abfragen (60 s, verdoppelt bis 30 min, Retry-After gilt) und die zuletzt gemerkte Antwort wird gezeigt. Auf echten Konten noch nicht geprüft; löscht man die Dateien `mdblist_watched_*`, `mdblist_up_next_*`, `trakt_show_progress_*`, wird alles neu gelesen.
+
 ## [Web 2.6.054] - 2026-12-24
 
 - Web-Player, Einstellungen → TV: **„TV jetzt aktualisieren“ lädt die Playlist wirklich neu.** Der Knopf holte bisher nur die bis zu 6 Stunden gespeicherte Kopie, deshalb passierte scheinbar nichts. Jetzt werden Playlist, Xtream-Antworten und der VOD-Katalog neu geladen (auch über die Aktualisieren-Knöpfe in Live TV), danach erscheint „TV aktualisiert: N Sender“. Liefert der Anbieter nichts, bleibt die alte Liste stehen und der Fehler wird gemeldet.
