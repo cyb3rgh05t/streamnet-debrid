@@ -161,6 +161,8 @@ import com.arflix.tv.ui.components.rememberCatalogueRowLayoutMode
 import com.arflix.tv.ui.components.SidebarItem
 import com.arflix.tv.ui.components.SkeletonDetailsPage
 import com.arflix.tv.ui.components.StreamSelector
+import com.arflix.tv.ui.components.IptvVodSearchMenu
+import com.arflix.tv.ui.components.TextInputModal
 import com.arflix.tv.ui.components.TrailerPlayer
 import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.filled.ChevronLeft
@@ -1121,9 +1123,19 @@ fun DetailsScreen(
         }
 
         // Stream Selector Modal
+        // "Search your IPTV playlist" (#1218): fixes a title the automatic match missed.
+        val iptvVodSearchRowLabel = if (uiState.iptvVodSearchRow) {
+            stringResource(R.string.iptv_vod_search_row)
+        } else null
+        val selectorStreams = remember(uiState.streams, iptvVodSearchRowLabel) {
+            if (iptvVodSearchRowLabel == null) uiState.streams
+            else uiState.streams + IPTV_VOD_SEARCH_ROW.copy(source = iptvVodSearchRowLabel)
+        }
         StreamSelector(
-            isVisible = showStreamSelector,
-            streams = uiState.streams,
+            // Hidden while the playlist search is open, so that search owns the remote; reopening
+            // puts focus back on the list, where a linked entry now shows.
+            isVisible = showStreamSelector && uiState.iptvVodSearch == null,
+            streams = selectorStreams,
             selectedStream = null,
             title = uiState.item?.title.orEmpty(),
             releaseYear = uiState.item?.year?.takeIf { it.isNotBlank() }
@@ -1135,9 +1147,15 @@ fun DetailsScreen(
             totalAddons = uiState.totalAddons,
             streamSearchStartTime = uiState.streamSearchStartTime,
             onFocusedStream = { stream ->
-                viewModel.prewarmStreamsAround(stream, uiState.streams)
+                if (!isIptvVodSearchRow(stream)) {
+                    viewModel.prewarmStreamsAround(stream, uiState.streams)
+                }
             },
             onSelect = { stream ->
+                if (isIptvVodSearchRow(stream)) {
+                    viewModel.openIptvVodSearch()
+                    return@StreamSelector
+                }
                 if (isPendingDebridStream(stream)) {
                     viewModel.showToast(
                         context.getString(R.string.details_toast_debrid_downloading),
@@ -1162,6 +1180,7 @@ fun DetailsScreen(
                 )
             },
             onDownload = { stream ->
+                if (isIptvVodSearchRow(stream)) return@StreamSelector
                 if (isPendingDebridStream(stream)) {
                     viewModel.showToast(
                         context.getString(R.string.details_toast_debrid_downloading),
@@ -1179,6 +1198,30 @@ fun DetailsScreen(
             onRequest = viewModel::requestVodMedia,
             onClose = { showStreamSelector = false }
         )
+
+        uiState.iptvVodSearch?.let { search ->
+            if (search.editing) {
+                TextInputModal(
+                    isVisible = true,
+                    title = stringResource(R.string.iptv_vod_search_title),
+                    hint = stringResource(R.string.iptv_vod_search_hint),
+                    initialValue = search.query,
+                    onConfirm = viewModel::submitIptvVodSearch,
+                    onCancel = viewModel::dismissIptvVodSearch
+                )
+            } else {
+                IptvVodSearchMenu(
+                    query = search.query,
+                    isSearching = search.isSearching,
+                    searched = search.searched,
+                    isLinking = search.isLinking,
+                    hits = search.hits,
+                    onSearchAgain = viewModel::editIptvVodSearch,
+                    onPick = viewModel::linkIptvVodHit,
+                    onDismiss = viewModel::dismissIptvVodSearch
+                )
+            }
+        }
 
         // Episode Context Menu
         contextMenuEpisode?.let { episode ->
@@ -1247,6 +1290,19 @@ fun DetailsScreen(
 internal enum class FocusSection {
     BUTTONS, EPISODES, SEASONS, RATINGS, DESCRIPTION, CAST, CREW, REVIEWS, SIMILAR, COLLECTION
 }
+
+/** The "Search your IPTV playlist" row's stand-in source: listed under IPTV, never played. */
+private val IPTV_VOD_SEARCH_ROW = com.arflix.tv.data.model.StreamSource(
+    source = "",
+    addonName = "IPTV VOD",
+    addonId = "iptv_xtream_vod",
+    quality = "",
+    size = "",
+    url = "arvio-iptv-vod-search://row"
+)
+
+private fun isIptvVodSearchRow(stream: com.arflix.tv.data.model.StreamSource): Boolean =
+    stream.url == IPTV_VOD_SEARCH_ROW.url
 
 internal fun detailsFocusSections(state: DetailsUiState): List<FocusSection> = buildList {
     add(FocusSection.BUTTONS)

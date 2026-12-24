@@ -127,6 +127,9 @@
 # library never loads.
 -keep,allowobfuscation class **XtreamDiskCache { <fields>; }
 
+# Manual Xtream VOD links (#1218) are stored as JSON and must read back after app updates.
+-keep class com.arflix.tv.data.repository.IptvManualVodLink { *; }
+
 # Gson/org.json reflect on field names and no-arg constructors of any app class
 # (cache payloads, DataStore blobs, cloud sync). Keep them; everything else may shrink.
 -keepclassmembers class com.arflix.tv.** { <fields>; }

@@ -1856,4 +1856,15 @@
     <string name="usenet_quality_sort_best">Best quality</string>
     <string name="usenet_quality_sort_largest">Largest first</string>
     <string name="usenet_quality_sort_smallest">Smallest first</string>
+    <string name="iptv_vod_manual_link_label">Linked by you</string>
+    <string name="iptv_vod_search_row">Click to search your IPTV playlist</string>
+    <string name="iptv_vod_search_title">Search IPTV playlist</string>
+    <string name="iptv_vod_search_hint">Title as your playlist might list it</string>
+    <string name="iptv_vod_search_again">Search again</string>
+    <string name="iptv_vod_search_searching">Searching your playlist…</string>
+    <string name="iptv_vod_search_none">Nothing found. Try fewer or other words.</string>
+    <string name="iptv_vod_search_pick">Pick the right entry. StreamNet remembers it for this title.</string>
+    <string name="iptv_vod_search_linked">Linked. This entry is offered first from now on.</string>
+    <string name="iptv_vod_search_episode_missing">Linked, but this series has no S%1$dE%2$d in your playlist.</string>
+    <string name="iptv_vod_search_not_saved">Playing it now, but this title has no ID to remember the link by.</string>
 </resources>

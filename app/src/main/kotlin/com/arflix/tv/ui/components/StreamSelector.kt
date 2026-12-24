@@ -408,6 +408,9 @@ fun StreamSelector(
                     it.value.stream.sourceListPriority()
                 }.thenBy {
                     addonOrder[sourceTabId(it.value.stream)] ?: Int.MAX_VALUE
+                }.thenBy {
+                    // The "Search ..." row ends its addon's group: a source it found sits above it.
+                    isSearchActionRow(it.value.stream)
                 }.then { a, b ->
                     if (a.value.stream.isStreamNetNzbSource() && b.value.stream.isStreamNetNzbSource()) {
                         compareNzbSourceOrder(a.value.stream, b.value.stream).takeIf { it != 0 }
@@ -1225,6 +1228,12 @@ private object StreamRegexes {
 private fun keepsOwnStreamOrder(stream: StreamSource): Boolean =
     stream.addonName.contains("aiostream", ignoreCase = true) ||
         stream.addonId.contains("aiostream", ignoreCase = true)
+
+/** The stand-in row Details adds to start a search on press ("arvio-iptv-vod-search://row"). */
+internal fun isSearchActionRow(stream: StreamSource): Boolean {
+    val url = stream.url ?: return false
+    return url.startsWith("arvio-") && url.endsWith("-search://row")
+}
 
 internal fun sourceTabId(stream: StreamSource): String {
     val baseName = stream.addonName.split(" - ").firstOrNull()?.trim() ?: stream.addonName

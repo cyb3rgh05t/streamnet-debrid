@@ -2579,6 +2579,34 @@ class StreamRepository @Inject constructor(
         runCatching { iptvRepository.hasVodLookup() }.getOrDefault(false)
     }
 
+    /** True when the Xtream playlist can be searched by hand for this kind of title (#1218). */
+    suspend fun hasIptvManualVodSearch(isSeries: Boolean): Boolean = try {
+        iptvRepository.hasXtreamVodSearch(isSeries)
+    } catch (error: Exception) {
+        if (error is kotlinx.coroutines.CancellationException) throw error
+        false
+    }
+
+    /** Searches the Xtream playlist's movie or series catalogue for a title the user typed. */
+    suspend fun searchIptvVod(query: String, isSeries: Boolean): List<IptvVodSearchHit> =
+        iptvRepository.searchXtreamVod(query, isSeries)
+
+    /**
+     * Remembers [hit] for this title and returns its playable sources (for a
+     * series: the given episode in that series).
+     */
+    suspend fun linkIptvVod(
+        hit: IptvVodSearchHit,
+        tmdbId: Int?,
+        imdbId: String?,
+        season: Int? = null,
+        episode: Int? = null
+    ): Pair<Boolean, List<StreamSource>> {
+        val saved = iptvRepository.saveManualVodLink(hit.isSeries, tmdbId, imdbId, hit)
+        val sources = iptvRepository.sourcesForManualHit(hit, season, episode)
+        return saved to sources
+    }
+
     suspend fun resolveMovieHomeServerSources(
         imdbId: String?,
         title: String = "",

@@ -4,6 +4,8 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+- Android, Quellen: **Manuelle Titelsuche in der IPTV-Playlist (Xtream-VOD).** Findet die App für einen Film oder eine Serie keine Quelle, weil die Playlist den Titel anders nennt, steht im Quellen-Dialog unter „IPTV VOD“ die Zeile „Klicken, um in deiner IPTV-Playlist zu suchen“. Man tippt den Titel, wie ihn die Playlist nennt, wählt den richtigen Eintrag, und StreamNet merkt ihn sich pro Profil und Titel (nach TMDB- oder IMDb-ID). Verknüpfte Einträge stehen danach zuerst in der Liste, mit dem Hinweis „Von dir verknüpft“, und müssen nicht mehr vom automatischen Abgleich gefunden werden. Bei Serien gilt die Verknüpfung für die ganze Serie; die Folge wird über Staffel und Folge in dieser Serie gesucht. Aus ARVIO übernommen und auf die eine Xtream-Playlist angepasst; auf einer echten Playlist noch nicht ausprobiert.
+
 ## [2.6.072] - 2026-12-24
 
 - Android, Home (TV): **Billboard ruhiger.** Das Grund-Badge („Merkliste“ / „Beliebt“) sitzt jetzt ganz rechts in der Logo-Zeile. Das Hero-Logo blitzt nicht mehr als Titeltext auf (Text nur, wenn es kein Logo gibt oder es nicht lädt), und das Vorladen der Logos passt jetzt zur richtigen Zeile (das Billboard verschob die Zeilen um eins). Die Billboard-Slides werden vorab geladen. Auf dem TV noch nicht geprüft.
