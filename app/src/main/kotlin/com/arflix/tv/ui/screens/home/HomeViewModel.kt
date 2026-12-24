@@ -1178,7 +1178,7 @@ class HomeViewModel @Inject constructor(
                 seasonEpisodesCache[cacheKey]
             } else {
                 val fetched = runCatching {
-                    mediaRepository.getSeasonEpisodes(item.id, season)
+                    mediaRepository.getSeasonAirDates(item.id, season)
                 }.getOrNull()
                 seasonEpisodesCache[cacheKey] = fetched
                 fetched
@@ -5856,6 +5856,42 @@ class HomeViewModel @Inject constructor(
                 .take(incrementalBackdropPrefetchItems + 1)
                 .mapNotNull { it.backdrop ?: it.image }
             scheduleIdleBackdropPreload(backdropUrls)
+        }
+    }
+
+    /**
+     * Warms the logos (and some hero details) of items that are not a stored row, such as the "For you"
+     * billboard slides, so the hero shows their logo at once instead of the title text first.
+     */
+    fun prefetchLogosAndDetails(items: List<MediaItem>) {
+        val actionable = items.filter { isActionableMediaItem(it) && !isIptvItem(it) && !isCollectionItem(it) }
+        if (actionable.isEmpty()) return
+        viewModelScope.launch(networkDispatcher) {
+            val itemsToLoad = actionable.filter { item ->
+                val key = "${item.mediaType}_${item.id}"
+                !hasCachedLogo(key) && logoFetchInFlight.add(key)
+            }
+            if (itemsToLoad.isNotEmpty()) {
+                val newLogos = itemsToLoad.map { item ->
+                    async(networkDispatcher) {
+                        val key = "${item.mediaType}_${item.id}"
+                        try {
+                            val logoUrl = mediaRepository.getLogoUrl(item)
+                            if (logoUrl != null) key to logoUrl else null
+                        } catch (e: Exception) {
+                            if (e is CancellationException) throw e
+                            null
+                        } finally {
+                            logoFetchInFlight.remove(key)
+                        }
+                    }
+                }.awaitAll().filterNotNull().toMap()
+                if (newLogos.isNotEmpty()) {
+                    if (putCachedLogos(newLogos)) scheduleLogoCachePublish(highPriority = true)
+                    preloadLogoImages(newLogos.values.toList())
+                }
+            }
+            prefetchHeroDetailsForFocusWindow(actionable)
         }
     }
 

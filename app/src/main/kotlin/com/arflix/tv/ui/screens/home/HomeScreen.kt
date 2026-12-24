@@ -992,6 +992,10 @@ fun HomeScreen(
         }
     }
     val forYouKinds = forYou?.kinds.orEmpty()
+    // The slides' logos are warmed as soon as the billboard exists, so auto-advance never waits for one.
+    LaunchedEffect(forYou) {
+        forYou?.let { viewModel.prefetchLogosAndDetails(it.category.items) }
+    }
     val displayCategories = remember(baseDisplayCategories, forYou) {
         if (forYou == null) baseDisplayCategories else listOf(forYou.category) + baseDisplayCategories
     }
@@ -1170,7 +1174,10 @@ fun HomeScreen(
             .collectLatest { (position, target) ->
                 val (rowIndex, itemIndex, navEventTime) = position
                 val (sidebarFocused, itemKey) = target
-                viewModel.onFocusChanged(rowIndex, itemIndex, shouldPrefetch = false)
+                // The billboard row exists only in the displayed list; the stored rows start after it.
+                val storedRowOffset = if (latestDisplayCategories.firstOrNull()?.id == HOME_FOR_YOU_ROW_ID) 1 else 0
+                val storedRow = rowIndex - storedRowOffset
+                viewModel.onFocusChanged(storedRow, itemIndex, shouldPrefetch = false)
                 if (sidebarFocused || itemKey == null) return@collectLatest
                 val idleForMs = if (navEventTime > 0L) {
                     SystemClock.elapsedRealtime() - navEventTime
@@ -1183,10 +1190,14 @@ fun HomeScreen(
                 if (focusState.currentRowIndex != rowIndex) return@collectLatest
                 if (focusState.currentItemIndex != itemIndex) return@collectLatest
                 if (homeFocusedItemLoadKey(latestDisplayCategories, rowIndex, itemIndex) != itemKey) return@collectLatest
-                viewModel.onFocusChanged(rowIndex, itemIndex, shouldPrefetch = true)
-                viewModel.preloadLogosForCategory(rowIndex, prioritizeVisible = true)
-                viewModel.preloadLogosForCategory(rowIndex + 1, prioritizeVisible = false)
-                viewModel.preloadLogosForCategory(rowIndex + 2, prioritizeVisible = false)
+                viewModel.onFocusChanged(storedRow, itemIndex, shouldPrefetch = true)
+                if (storedRow < 0) {
+                    // On the billboard: its slides are not a stored row, warm their logos and details directly.
+                    latestDisplayCategories.getOrNull(rowIndex)?.let { viewModel.prefetchLogosAndDetails(it.items) }
+                }
+                viewModel.preloadLogosForCategory(storedRow, prioritizeVisible = true)
+                viewModel.preloadLogosForCategory(storedRow + 1, prioritizeVisible = false)
+                viewModel.preloadLogosForCategory(storedRow + 2, prioritizeVisible = false)
             }
     }
 
@@ -2414,8 +2425,10 @@ internal fun HeroSection(
     showCertification: Boolean = true,
     autoScrollHomeOverview: Boolean = false,
     overviewMaxHeight: Dp = 72.dp,
-    // A small badge beside the logo, e.g. why a billboard slide is shown.
+    // A small badge at the right end of the logo row, e.g. why a billboard slide is shown;
+    // badgeEndOffset pushes it past the end padding the caller keeps free for the artwork.
     badge: HeroBadge? = null,
+    badgeEndOffset: Dp = 0.dp,
     modifier: Modifier = Modifier,
     measurementOnly: Boolean = false
 ) {
@@ -2454,7 +2467,14 @@ internal fun HeroSection(
     // But the frosted pill provides additional protection
     val textShadow = textShadowPrimary
     val heroTextWidth = 360.dp
-    var loadedLogoUrl by remember(item.mediaType, item.id) { mutableStateOf<String?>(null) }
+    // A logo that is still being fetched leaves the title text out: the text only appears for a title that
+    // has no logo (after a short wait) or whose logo failed, so the logo does not replace flashing text.
+    var failedLogoUrl by remember(item.mediaType, item.id) { mutableStateOf<String?>(null) }
+    var titleFallbackAllowed by remember(item.mediaType, item.id) { mutableStateOf(false) }
+    LaunchedEffect(item.mediaType, item.id) {
+        delay(400L)
+        titleFallbackAllowed = true
+    }
 
     Column(
         modifier = modifier,
@@ -2470,6 +2490,7 @@ internal fun HeroSection(
             }
             val inCinemaColor = Color(0xFF8AD5FF)
             Row(
+                modifier = if (badge != null) Modifier.fillMaxWidth() else Modifier,
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -2500,15 +2521,14 @@ internal fun HeroSection(
                             contentDescription = currentItem.title,
                             contentScale = ContentScale.Fit,
                             alignment = Alignment.CenterStart,
-                            onSuccess = { loadedLogoUrl = currentLogoUrl },
-                            onError = { loadedLogoUrl = null },
+                            onError = { failedLogoUrl = currentLogoUrl },
                             modifier = Modifier
                                 .height(72.dp)
                                 .width(320.dp)
-                                .graphicsLayer { alpha = if (loadedLogoUrl == currentLogoUrl) 1f else 0f }
                         )
                     }
-                    if (!measurementOnly && (currentLogoUrl == null || loadedLogoUrl != currentLogoUrl)) {
+                    val logoFailed = currentLogoUrl != null && failedLogoUrl == currentLogoUrl
+                    if (!measurementOnly && ((currentLogoUrl == null && titleFallbackAllowed) || logoFailed)) {
                         // Fallback to title text with a single-line marquee for long names.
                         val fallbackTitle = currentItem.title.uppercase()
                         HomeHeroMarqueeTitle(
@@ -2528,13 +2548,33 @@ internal fun HeroSection(
                     }
                 }
 
+                if (showInCinema) {
+                    Box(
+                        modifier = Modifier
+                            .background(inCinemaColor, RoundedCornerShape(6.dp))
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.in_cinema),
+                            style = ArflixTypography.caption.copy(
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = Color.Black
+                        )
+                    }
+                }
+
+                // Far right of the logo row, level with the billboard's position pill above the rows.
                 if (!measurementOnly && badge != null) {
+                    Spacer(modifier = Modifier.weight(1f))
                     val badgeAccent = resolveAccentColor(ArvioSkin.colors.accent)
                     val badgeShape = RoundedCornerShape(50)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier
+                            .offset(x = badgeEndOffset)
                             .background(Color.Black.copy(alpha = 0.55f), badgeShape)
                             .background(badgeAccent.copy(alpha = 0.16f), badgeShape)
                             .border(width = 1.5.dp, color = badgeAccent, shape = badgeShape)
@@ -2554,23 +2594,6 @@ internal fun HeroSection(
                                 letterSpacing = 1.2.sp
                             ),
                             color = badgeAccent
-                        )
-                    }
-                }
-
-                if (showInCinema) {
-                    Box(
-                        modifier = Modifier
-                            .background(inCinemaColor, RoundedCornerShape(6.dp))
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.in_cinema),
-                            style = ArflixTypography.caption.copy(
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = Color.Black
                         )
                     }
                 }
@@ -2933,6 +2956,7 @@ private fun HomeHeroLayer(
                             overviewMaxHeight = fittedOverviewHeight,
                             scrollIptvFallbackTitle = scrollIptvFallbackTitle,
                             badge = heroBadge,
+                            badgeEndOffset = 352.dp,
                             modifier = modifier,
                         )
                         isGenreCollection -> HomeHeroMarqueeTitle(

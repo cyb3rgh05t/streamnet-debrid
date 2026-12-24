@@ -3130,6 +3130,18 @@ class MediaRepository @Inject constructor(
     }
 
     /**
+     * Episode names and air dates only, for checks that need nothing else (Home's Continue Watching):
+     * the cached season or the TMDB season page. [getSeasonEpisodes] also waits for IMDb ratings and the
+     * watched state, which adds up to seconds for a long watch history.
+     */
+    suspend fun getSeasonAirDates(tvId: Int, seasonNumber: Int): List<Episode> {
+        peekCachedSeasonEpisodes(tvId, seasonNumber)?.let { return it }
+        return tmdbApi.getTvSeason(tvId, seasonNumber, apiKey, language = contentLanguage)
+            .episodes
+            .map { it.toEpisode() }
+    }
+
+    /**
      * Get season episodes with Trakt watched status
      */
     suspend fun getSeasonEpisodes(tvId: Int, seasonNumber: Int): List<Episode> {
