@@ -122,6 +122,64 @@ class TraktRepository @Inject constructor(
     @Volatile private var continueWatchingFetchingProfileId: String? = null
     private var lastContinueWatchingFetch = 0L
     private val continueWatchingActivityGate = ContinueWatchingActivityGate()
+
+    // Up Next per show, kept on disk: Trakt answers stay usable while the account's activity is unchanged
+    // (up to an hour, a new episode can air meanwhile); MDBList answers (a TMDB lookup per show) up to six hours.
+    private val traktShowProgressCache = TraktShowProgressCache(freshMs = 60L * 60L * 1000L)
+    private val mdbListUpNextCache = TraktShowProgressCache(freshMs = 6L * 60L * 60L * 1000L)
+    private val traktBackoff = TraktRequestBackoff()
+    private val showProgressMutex = Mutex()
+
+    private fun showProgressFile(name: String, profileId: String, includeSpecials: Boolean): java.io.File {
+        val safeProfile = profileId.replace(Regex("[^A-Za-z0-9_-]"), "_")
+        return java.io.File(context.filesDir, "${name}_v1_${safeProfile}_${if (includeSpecials) "s" else "n"}.json")
+    }
+
+    private suspend fun loadShowProgress(
+        cache: TraktShowProgressCache,
+        name: String,
+        profileId: String,
+        includeSpecials: Boolean
+    ): TraktShowProgressCache {
+        if (!cache.isLoadedFor(profileId, includeSpecials)) {
+            val saved = withContext(Dispatchers.IO) {
+                runCatching {
+                    val file = showProgressFile(name, profileId, includeSpecials)
+                    if (file.exists() && file.length() <= MAX_SHOW_PROGRESS_FILE_BYTES) {
+                        decodeShowProgress(file.readText(), gson)
+                    } else {
+                        emptyList()
+                    }
+                }.getOrDefault(emptyList())
+            }
+            if (!cache.isLoadedFor(profileId, includeSpecials)) cache.load(profileId, includeSpecials, saved)
+        }
+        return cache
+    }
+
+    private suspend fun saveShowProgress(
+        cache: TraktShowProgressCache,
+        name: String,
+        profileId: String,
+        includeSpecials: Boolean
+    ) {
+        if (!cache.isLoadedFor(profileId, includeSpecials)) return
+        val json = encodeShowProgress(cache.snapshot(), gson)
+        showProgressMutex.withLock {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    val target = showProgressFile(name, profileId, includeSpecials)
+                    val temporary = java.io.File(target.parentFile, "${target.name}.tmp")
+                    temporary.writeText(json)
+                    if (!temporary.renameTo(target)) {
+                        temporary.copyTo(target, overwrite = true)
+                        temporary.delete()
+                    }
+                }
+            }
+        }
+    }
+    private val MAX_SHOW_PROGRESS_FILE_BYTES = 2_000_000L
     private val CONTINUE_WATCHING_CACHE_MS = 300_000L // 5 minute cache to reduce API calls and improve performance
     private val TRAKT_UP_NEXT_RECENT_WINDOW_MS = 548L * 24L * 60L * 60L * 1000L // 18 months
     @Volatile private var tokenRefreshBackoffUntilMs: Long = 0L
@@ -1694,6 +1752,9 @@ class TraktRepository @Inject constructor(
                 val watchedShows = (if (recentWatchedShows.size >= 8) recentWatchedShows else allWatchedShows)
                     .take(Constants.MAX_PROGRESS_ENTRIES)
 
+                val progressCache = loadShowProgress(
+                    traktShowProgressCache, "trakt_show_progress", requestProfileId, includeSpecials
+                )
                 val semaphore = Semaphore(8)
                 val watchedProgressCandidates = watchedShows.map { watched ->
                     async {
@@ -1701,62 +1762,106 @@ class TraktRepository @Inject constructor(
                             val show = watched.show
                             val traktId = show.ids.trakt ?: return@withPermit null
                             val tmdbId = show.ids.tmdb ?: return@withPermit null
-                            val progress = try {
-                                traktCallWithAuthRetry("show progress") { currentAuth ->
-                                    traktApi.getShowProgress(
-                                        currentAuth,
-                                        clientId,
-                                        "2",
-                                        traktId.toString(),
-                                        hidden = "false",
-                                        specials = includeSpecials.toString(),
-                                        countSpecials = includeSpecials.toString()
-                                    )
-                                }
-                            } catch (e: Exception) {
-                                if (e is kotlinx.coroutines.CancellationException) throw e
+                            val watchedKey = traktWatchedShowKey(watched)
+                            val (use, saved) = progressCache.decide(
+                                traktId, watchedKey, activityFingerprint, System.currentTimeMillis()
+                            )
+                            val candidate: ContinueWatchingCandidate? = if (use == TraktShowProgressCache.Use.REUSE) {
+                                saved?.candidate
+                            } else if (traktBackoff.isOpen(System.currentTimeMillis())) {
+                                // After a rate limit nothing asks again until the cooldown has passed;
+                                // the last answer for this show, if its record is unchanged, stands in.
+                                progressCache.entry(traktId)?.takeIf { it.watchedKey == watchedKey }?.candidate
+                            } else {
+                                val progress = try {
+                                    traktCallWithAuthRetry("show progress") { currentAuth ->
+                                        traktApi.getShowProgress(
+                                            currentAuth,
+                                            clientId,
+                                            "2",
+                                            traktId.toString(),
+                                            hidden = "false",
+                                            specials = includeSpecials.toString(),
+                                            countSpecials = includeSpecials.toString()
+                                        )
+                                    }
+                                } catch (e: Exception) {
+                                    if (e is kotlinx.coroutines.CancellationException) throw e
 
-                                System.err.println("TraktRepo:getCW: show progress failed for ${show.title}: ${e.message}")
-                                AppLogger.breadcrumb(
-                                    tag = "Trakt",
-                                    message = "cw_show_progress_failed error=${e::class.java.simpleName}",
-                                    severity = "warning"
+                                    if (e is retrofit2.HttpException && e.code() == 429) {
+                                        val cooldownMs = traktBackoff.rateLimited(
+                                            System.currentTimeMillis(),
+                                            e.response()?.headers()?.get("Retry-After")?.toLongOrNull()
+                                        )
+                                        AppLogger.breadcrumb(
+                                            tag = "Trakt",
+                                            message = "cw_rate_limited cooldown=${cooldownMs / 1000}s",
+                                            severity = "warning"
+                                        )
+                                    }
+                                    System.err.println("TraktRepo:getCW: show progress failed for ${show.title}: ${e.message}")
+                                    AppLogger.breadcrumb(
+                                        tag = "Trakt",
+                                        message = "cw_show_progress_failed error=${e::class.java.simpleName}",
+                                        severity = "warning"
+                                    )
+                                    // A failed read is not an answer: nothing is remembered for this show.
+                                    return@withPermit null
+                                }
+
+                                val nextEpisode = progress.nextEpisode
+                                val built: ContinueWatchingCandidate? = when {
+                                    nextEpisode == null -> null
+                                    progress.aired <= 0 || progress.completed >= progress.aired -> null
+                                    !includeSpecials && nextEpisode.season == 0 -> null
+                                    else -> {
+                                        val completionPercent = ((progress.completed.toFloat() / progress.aired.toFloat()) * 100f)
+                                            .toInt()
+                                            .coerceIn(0, 99)
+                                        ContinueWatchingCandidate(
+                                            item = ContinueWatchingItem(
+                                                id = tmdbId,
+                                                title = show.title,
+                                                mediaType = MediaType.TV,
+                                                progress = completionPercent,
+                                                resumePositionSeconds = 0L,
+                                                durationSeconds = 0L,
+                                                season = nextEpisode.season,
+                                                episode = nextEpisode.number,
+                                                episodeTitle = nextEpisode.title,
+                                                year = show.year?.toString() ?: "",
+                                                isUpNext = true,
+                                                totalEpisodes = progress.aired.coerceAtLeast(0),
+                                                watchedEpisodes = progress.completed.coerceIn(0, progress.aired.coerceAtLeast(0))
+                                            ),
+                                            lastActivityAt = progress.lastWatchedAt ?: watched.lastWatchedAt ?: watched.lastUpdatedAt ?: ""
+                                        )
+                                    }
+                                }
+                                traktBackoff.reset()
+                                progressCache.put(
+                                    requestProfileId, includeSpecials,
+                                    TraktShowProgressCache.Entry(
+                                        traktId = traktId,
+                                        watchedKey = watchedKey,
+                                        signature = activityFingerprint,
+                                        fetchedAtMs = System.currentTimeMillis(),
+                                        candidate = built
+                                    )
                                 )
-                                return@withPermit null
+                                built
                             }
 
-                            val nextEpisode = progress.nextEpisode ?: return@withPermit null
-                            if (progress.aired <= 0 || progress.completed >= progress.aired) return@withPermit null
-                            if (!includeSpecials && nextEpisode.season == 0) return@withPermit null
-
-                            val exactKey = "${MediaType.TV}:$tmdbId:${nextEpisode.season}:${nextEpisode.number}"
-                            val showKey = "${MediaType.TV}:$tmdbId"
-                            if (exactKey in processedKeys || showKey in processedKeys) return@withPermit null
-
-                            val completionPercent = ((progress.completed.toFloat() / progress.aired.toFloat()) * 100f)
-                                .toInt()
-                                .coerceIn(0, 99)
-                            ContinueWatchingCandidate(
-                                item = ContinueWatchingItem(
-                                    id = tmdbId,
-                                    title = show.title,
-                                    mediaType = MediaType.TV,
-                                    progress = completionPercent,
-                                    resumePositionSeconds = 0L,
-                                    durationSeconds = 0L,
-                                    season = nextEpisode.season,
-                                    episode = nextEpisode.number,
-                                    episodeTitle = nextEpisode.title,
-                                    year = show.year?.toString() ?: "",
-                                    isUpNext = true,
-                                    totalEpisodes = progress.aired.coerceAtLeast(0),
-                                    watchedEpisodes = progress.completed.coerceIn(0, progress.aired.coerceAtLeast(0))
-                                ),
-                                lastActivityAt = progress.lastWatchedAt ?: watched.lastWatchedAt ?: watched.lastUpdatedAt ?: ""
-                            )
+                            candidate?.takeIf { found ->
+                                val exactKey = "${MediaType.TV}:$tmdbId:${found.item.season}:${found.item.episode}"
+                                val showKey = "${MediaType.TV}:$tmdbId"
+                                exactKey !in processedKeys && showKey !in processedKeys
+                            }
                         }
                     }
                 }.awaitAll().filterNotNull()
+                progressCache.retainOnly(watchedShows.mapNotNull { it.show.ids.trakt }.toSet())
+                saveShowProgress(progressCache, "trakt_show_progress", requestProfileId, includeSpecials)
 
                 watchedProgressCandidates.forEach { candidate ->
                     val exactKey = "${candidate.item.mediaType}:${candidate.item.id}:${candidate.item.season}:${candidate.item.episode}"
@@ -1966,12 +2071,41 @@ class TraktRepository @Inject constructor(
                 .filter { it.showTmdbId !in pausedShowIds }
                 .sortedByDescending { it.lastWatchedAtMs }
                 .take(Constants.MAX_PROGRESS_ENTRIES)
+            val cache = loadShowProgress(mdbListUpNextCache, "mdblist_up_next", requestProfileId, false)
             val semaphore = Semaphore(8)
-            coroutineScope {
+            val resolved = coroutineScope {
                 watchedShows.map { progress ->
-                    async { semaphore.withPermit { resolveMdbListUpNext(progress) } }
+                    async {
+                        semaphore.withPermit {
+                            val showKey = mdbListShowKey(progress)
+                            val (use, saved) = cache.decide(
+                                progress.showTmdbId, showKey, MDBLIST_UP_NEXT_SIGNATURE, System.currentTimeMillis()
+                            )
+                            if (use == TraktShowProgressCache.Use.REUSE) return@withPermit saved?.candidate
+                            try {
+                                val built = resolveMdbListUpNext(progress)
+                                cache.put(
+                                    requestProfileId, false,
+                                    TraktShowProgressCache.Entry(
+                                        traktId = progress.showTmdbId,
+                                        watchedKey = showKey,
+                                        signature = MDBLIST_UP_NEXT_SIGNATURE,
+                                        fetchedAtMs = System.currentTimeMillis(),
+                                        candidate = built
+                                    )
+                                )
+                                built
+                            } catch (e: MdbUpNextLookupFailed) {
+                                // A failed TMDB lookup is not an answer: nothing is remembered for this show.
+                                null
+                            }
+                        }
+                    }
                 }.awaitAll().filterNotNull()
             }
+            cache.retainOnly(watchedShows.map { it.showTmdbId }.toSet())
+            saveShowProgress(cache, "mdblist_up_next", requestProfileId, false)
+            resolved
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             System.err.println("TraktRepo:getMdbListCW: up-next failed: ${e.message}")
@@ -2040,7 +2174,7 @@ class TraktRepository @Inject constructor(
             tmdbApi.getTvDetails(tmdbId, Constants.TMDB_API_KEY)
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
-            return null
+            throw MdbUpNextLookupFailed()
         }
         val realSeasons = details.seasons
             .filter { it.seasonNumber > 0 && it.episodeCount > 0 }
@@ -2062,7 +2196,7 @@ class TraktRepository @Inject constructor(
             tmdbApi.getTvSeason(tmdbId, nextSeason, Constants.TMDB_API_KEY)
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
-            return null
+            throw MdbUpNextLookupFailed()
         }
         val episode = seasonDetails.episodes.firstOrNull { it.episodeNumber == nextEp } ?: return null
         // ISO dates compare lexicographically; skip unaired / unknown-air-date episodes.
@@ -5036,10 +5170,15 @@ private fun parseRuntimeLabelSeconds(label: String): Long {
     return minutes.takeIf { it > 0L }?.times(60L) ?: 0L
 }
 
-private data class ContinueWatchingCandidate(
+internal data class ContinueWatchingCandidate(
     val item: ContinueWatchingItem,
     val lastActivityAt: String
 )
+
+/** A TMDB lookup for an MDBList show's next episode failed: the show has no answer yet (null would mean "nothing to watch"). */
+private class MdbUpNextLookupFailed : Exception()
+
+private const val MDBLIST_UP_NEXT_SIGNATURE = "mdblist"
 
 /**
  * Format date from "yyyy-MM-dd" to "MMMM d, yyyy" (e.g., "December 16, 2025")
