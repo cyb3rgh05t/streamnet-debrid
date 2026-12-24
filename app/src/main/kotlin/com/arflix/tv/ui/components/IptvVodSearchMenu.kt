@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -51,8 +52,12 @@ import androidx.compose.ui.zIndex
 import androidx.tv.material3.Text
 import com.arflix.tv.R
 import com.arflix.tv.data.repository.IptvVodSearchHit
+import com.arflix.tv.ui.screens.settings.InputField
+import com.arflix.tv.ui.screens.settings.InputModal
+import com.arflix.tv.ui.skin.ArvioSkin
+import com.arflix.tv.ui.skin.resolveAccentColor
 import com.arflix.tv.ui.theme.ArflixTypography
-import com.arflix.tv.ui.theme.BackgroundElevated
+import com.arflix.tv.ui.theme.Pink
 import com.arflix.tv.ui.theme.TextPrimary
 import com.arflix.tv.ui.theme.TextSecondary
 import com.arflix.tv.util.LocalDeviceType
@@ -74,6 +79,8 @@ fun IptvVodSearchMenu(
     onDismiss: () -> Unit
 ) {
     val isMobile = LocalDeviceType.current.isTouchDevice()
+    val accentColor = resolveAccentColor(fallback = Pink)
+    val cardShape = RoundedCornerShape(ArvioSkin.radius.lg)
     // Row 0 is "Search again", rows 1.. are the hits.
     var focusedIndex by remember(hits) { mutableIntStateOf(if (hits.isEmpty()) 0 else 1) }
     val rowCount = hits.size + 1
@@ -142,7 +149,15 @@ fun IptvVodSearchMenu(
                     if (isMobile) {
                         Modifier
                             .fillMaxWidth()
-                            .background(BackgroundElevated, RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+                            .background(
+                                ArvioSkin.colors.surfaceRaised,
+                                RoundedCornerShape(topStart = ArvioSkin.radius.lg, topEnd = ArvioSkin.radius.lg)
+                            )
+                            .border(
+                                1.dp,
+                                accentColor.copy(alpha = 0.22f),
+                                RoundedCornerShape(topStart = ArvioSkin.radius.lg, topEnd = ArvioSkin.radius.lg)
+                            )
                             .clickable(
                                 indication = null,
                                 interactionSource = remember { MutableInteractionSource() }
@@ -153,7 +168,8 @@ fun IptvVodSearchMenu(
                         Modifier
                             .padding(top = 80.dp)
                             .width(560.dp)
-                            .background(BackgroundElevated, RoundedCornerShape(8.dp))
+                            .background(ArvioSkin.colors.surfaceRaised, cardShape)
+                            .border(1.dp, accentColor.copy(alpha = 0.22f), cardShape)
                             .padding(20.dp)
                     }
                 )
@@ -218,6 +234,29 @@ fun IptvVodSearchMenu(
     }
 }
 
+/** The title input of the manual playlist search: the same form dialog the settings use. */
+@Composable
+fun IptvVodSearchInputModal(
+    initialQuery: String,
+    onSubmit: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var text by remember(initialQuery) { mutableStateOf(initialQuery) }
+    InputModal(
+        title = stringResource(R.string.iptv_vod_search_title),
+        fields = listOf(
+            InputField(
+                label = stringResource(R.string.iptv_vod_search_hint),
+                value = text,
+                onValueChange = { text = it }
+            )
+        ),
+        confirmLabel = stringResource(R.string.search),
+        onConfirm = { onSubmit(text) },
+        onDismiss = onDismiss
+    )
+}
+
 @Composable
 private fun IptvVodSearchRow(
     icon: ImageVector,
@@ -227,14 +266,18 @@ private fun IptvVodSearchRow(
     isFocused: Boolean,
     onClick: () -> Unit
 ) {
-    val contentColor = if (isFocused) Color.Black else TextPrimary
+    val accentColor = resolveAccentColor(fallback = Pink)
+    val contentColor = TextPrimary
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(if (isFocused) Color.White else Color.Transparent, RoundedCornerShape(8.dp))
+            .background(
+                if (isFocused) accentColor.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.06f),
+                RoundedCornerShape(8.dp)
+            )
             .border(
-                width = if (isFocused) 0.dp else 1.dp,
-                color = if (isFocused) Color.Transparent else Color.White.copy(alpha = 0.1f),
+                width = if (isFocused) 2.dp else 1.dp,
+                color = if (isFocused) accentColor else Color.White.copy(alpha = 0.08f),
                 shape = RoundedCornerShape(8.dp)
             )
             .heightIn(min = 48.dp)
@@ -247,14 +290,14 @@ private fun IptvVodSearchRow(
             if (isBusy) {
                 CircularProgressIndicator(
                     modifier = Modifier.size(18.dp),
-                    color = contentColor,
+                    color = accentColor,
                     strokeWidth = 2.dp
                 )
             } else {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = if (isFocused) Color.Black else TextSecondary,
+                    tint = accentColor,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -271,7 +314,7 @@ private fun IptvVodSearchRow(
                 Text(
                     text = subtitle,
                     style = ArflixTypography.caption,
-                    color = if (isFocused) Color.Black.copy(alpha = 0.6f) else TextSecondary,
+                    color = TextSecondary,
                     maxLines = 1
                 )
             }

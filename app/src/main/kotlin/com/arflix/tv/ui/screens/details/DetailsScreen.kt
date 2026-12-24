@@ -162,7 +162,7 @@ import com.arflix.tv.ui.components.SidebarItem
 import com.arflix.tv.ui.components.SkeletonDetailsPage
 import com.arflix.tv.ui.components.StreamSelector
 import com.arflix.tv.ui.components.IptvVodSearchMenu
-import com.arflix.tv.ui.components.TextInputModal
+import com.arflix.tv.ui.components.IptvVodSearchInputModal
 import com.arflix.tv.ui.components.TrailerPlayer
 import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.filled.ChevronLeft
@@ -1201,13 +1201,10 @@ fun DetailsScreen(
 
         uiState.iptvVodSearch?.let { search ->
             if (search.editing) {
-                TextInputModal(
-                    isVisible = true,
-                    title = stringResource(R.string.iptv_vod_search_title),
-                    hint = stringResource(R.string.iptv_vod_search_hint),
-                    initialValue = search.query,
-                    onConfirm = viewModel::submitIptvVodSearch,
-                    onCancel = viewModel::dismissIptvVodSearch
+                IptvVodSearchInputModal(
+                    initialQuery = search.query,
+                    onSubmit = viewModel::submitIptvVodSearch,
+                    onDismiss = viewModel::dismissIptvVodSearch
                 )
             } else {
                 IptvVodSearchMenu(
