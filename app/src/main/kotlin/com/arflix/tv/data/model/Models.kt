@@ -241,7 +241,26 @@ data class StreamSource(
     // Original Stremio title. Some addons use it for source/indexer details
     // that are intentionally separate from behaviorHints.filename.
     val addonTitle: String? = null,
-    val addonSourceOrder: Int? = null
+    val addonSourceOrder: Int? = null,
+    // Jellyfin/Emby/Plex only: what the player reports to the server so the play shows as a session.
+    val homeServerSession: HomeServerPlaybackSession? = null
+) : Serializable
+
+/**
+ * A Jellyfin/Emby/Plex stream as the server knows it. The player reports start, progress and stop
+ * with these ids (Jellyfin/Emby POST /Sessions/Playing..., Plex /:/timeline), so the play shows in
+ * the server's dashboard and in tools that read its sessions. Headers carry the user's token: never log or persist them.
+ */
+@Immutable
+data class HomeServerPlaybackSession(
+    val serverUrl: String,
+    // Plex reports through GET /:/timeline instead of the Jellyfin/Emby /Sessions/Playing calls.
+    val isPlex: Boolean = false,
+    val itemId: String,
+    val mediaSourceId: String,
+    val playSessionId: String,
+    val playMethod: String,
+    val headers: Map<String, String> = emptyMap()
 ) : Serializable
 internal fun StreamSource.isXtreamVodSource(): Boolean = addonId == "iptv_xtream_vod"
 

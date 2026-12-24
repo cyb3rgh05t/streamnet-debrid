@@ -257,7 +257,8 @@ class PlayerViewModel @Inject constructor(
     private val animeMapper: AnimeMapper,
     private val tmdbApi: TmdbApi,
     private val skipIntroRepository: SkipIntroRepository,
-    private val playbackTelemetryRepository: PlaybackTelemetryRepository
+    private val playbackTelemetryRepository: PlaybackTelemetryRepository,
+    private val homeServerSessionReporter: com.arflix.tv.data.repository.HomeServerSessionReporter? = null
 ) : ViewModel() {
 
     private val nextEpisodeAirDateResolver = NextEpisodeAirDateResolver(
@@ -2815,6 +2816,12 @@ class PlayerViewModel @Inject constructor(
         return DEBRID_CDN_DOMAINS.any { domain -> host == domain || host.endsWith(".$domain") }
     }
 
+    override fun onCleared() {
+        // Closes a Jellyfin/Emby/Plex session the player's own closing save did not reach.
+        homeServerSessionReporter?.onStopped(lastKnownPositionMs.takeIf { it > 0L })
+        super.onCleared()
+    }
+
     fun reportPlaybackError(message: String) {
         playbackErrorReportJob?.cancel()
         val errorSelectionNonce = _uiState.value.streamSelectionNonce
@@ -4294,7 +4301,14 @@ class PlayerViewModel @Inject constructor(
         progressPercent: Int,
         isPlaying: Boolean,
         playbackState: Int,
+        closing: Boolean = false,
     ): PendingPlaybackSave? {
+        // Jellyfin/Emby/Plex only count a play the client reports; before any gate that skips saving.
+        if (closing || playbackState == Player.STATE_ENDED) {
+            homeServerSessionReporter?.onStopped(position)
+        } else {
+            homeServerSessionReporter?.onPlayback(_uiState.value.selectedStream?.homeServerSession, position, isPlaying, duration)
+        }
         if (duration <= 0) return null
 
         if (isPlaying && playbackState != Player.STATE_ENDED &&
@@ -4509,7 +4523,7 @@ class PlayerViewModel @Inject constructor(
         progressPercent: Int,
         playbackState: Int,
     ) {
-        scheduleProgressSave(position, duration, progressPercent, false, playbackState)?.localSaved?.await()
+        scheduleProgressSave(position, duration, progressPercent, false, playbackState, closing = true)?.localSaved?.await()
     }
 
     suspend fun saveProgressAndWait(
