@@ -49,6 +49,8 @@ import {
   saveWatchedState,
   getRawPayloadRevision,
   fetchRemoteRevision,
+  pullCloudVodLinks,
+  saveCloudVodLink,
 } from "./cloud";
 import {
   subscribeCloudSyncEvents,
@@ -86,7 +88,17 @@ import {
   loadIptvSnapshot,
   loadPlaylists,
   savePlaylists,
+  xtreamInfoFromUrl,
 } from "./iptv";
+import {
+  loadLocalVodLinks,
+  mergeVodLinks,
+  rememberLocalVodLink,
+  storeLocalVodLinks,
+  vodLinkTitleKey,
+  type IptvManualVodLink,
+  type IptvVodSearchHit,
+} from "./vodLinks";
 import {
   isCurrentIptvSnapshot,
   onlyTvSessionChanged,
@@ -875,6 +887,19 @@ export interface AppStore {
     skipSync?: boolean,
   ) => Promise<void>;
   removeFromContinueWatching: (item: MediaItem) => Promise<void>;
+  // Manual search of the IPTV playlist's VOD catalogue: the source list's "search your playlist" action, for a title
+  // the automatic match missed. A picked entry is linked to the title for this profile on every device.
+  canSearchIptvVod: boolean;
+  searchIptvVod: (
+    query: string,
+    isSeries: boolean,
+  ) => Promise<IptvVodSearchHit[]>;
+  linkIptvVod: (
+    item: MediaItem,
+    hit: IptvVodSearchHit,
+    season?: number | null,
+    episode?: number | null,
+  ) => Promise<{ saved: boolean; found: number }>;
   activeContextMenu: ContextMenuTarget | null;
   openContextMenu: (target: ContextMenuTarget) => void;
   closeContextMenu: () => void;
@@ -2896,6 +2921,28 @@ export function AppProvider({
     });
   }, []);
 
+  // The links the user made for this title: this browser's copy plus what the cloud holds (other browsers and the
+  // apps). The cloud ones are kept in the browser so they also apply offline.
+  const manualVodLinks = useCallback(
+    async (item: MediaItem, isSeries: boolean): Promise<IptvManualVodLink[]> => {
+      const profileId = activeProfileIdRef.current;
+      const key = item.id > 0 ? vodLinkTitleKey(isSeries, item.id, item.imdbId) : null;
+      if (!key || !profileId) return [];
+      let links = loadLocalVodLinks(profileId)[key] ?? [];
+      if (authClient.session) {
+        try {
+          const cloud = await pullCloudVodLinks(authClient, profileId);
+          storeLocalVodLinks(profileId, cloud);
+          links = mergeVodLinks(links, cloud[key] ?? []);
+        } catch {
+          // Offline or signed out: the links of this browser are enough.
+        }
+      }
+      return links;
+    },
+    [],
+  );
+
   // Look up the opened title in the Xtream VOD/series catalog and append any
   // match as a supplemental source (parity with the Android app).
   const appendVodSources = useCallback(
@@ -2908,10 +2955,18 @@ export function AppProvider({
           const { findMovieVodSources, findEpisodeVodSource } =
             await import("./xtreamVod");
           const ua = settingsRef.current.customUserAgent;
-          const sources =
-            season && episode
-              ? await findEpisodeVodSource(playlists, item, season, episode, ua)
-              : await findMovieVodSources(playlists, item, ua);
+          const isEpisode = Boolean(season && episode);
+          const manual = {
+            links: await manualVodLinks(item, isEpisode),
+            label: localize(
+              settingsRef.current.uiLanguage,
+              "Von dir verknüpft",
+              "Linked by you",
+            ),
+          };
+          const sources = isEpisode
+            ? await findEpisodeVodSource(playlists, item, season!, episode!, ua, manual)
+            : await findMovieVodSources(playlists, item, ua, manual);
           if (!sources.length || sourceGeneration.current !== generation)
             return [];
           setStreams((prev) => {
@@ -2925,6 +2980,86 @@ export function AppProvider({
           return [];
         }
       })();
+    },
+    [manualVodLinks],
+  );
+
+  // An Xtream playlist is set up, so its VOD catalogue can be searched by hand.
+  const canSearchIptvVod = useMemo(
+    () =>
+      (settings.iptvPlaylists ?? []).some(
+        (playlist) =>
+          playlist.enabled !== false &&
+          Boolean(
+            xtreamInfoFromUrl(playlist.epgUrl ?? "") ??
+              xtreamInfoFromUrl(playlist.m3uUrl ?? ""),
+          ),
+      ),
+    [settings.iptvPlaylists],
+  );
+
+  const searchIptvVod = useCallback(
+    async (query: string, isSeries: boolean) => {
+      const { searchVodCatalog } = await import("./xtreamVod");
+      return searchVodCatalog(
+        settingsRef.current.iptvPlaylists ?? [],
+        query,
+        isSeries,
+        settingsRef.current.customUserAgent,
+      );
+    },
+    [],
+  );
+
+  // The user picked an entry: offer its sources in the list at once, then remember the link for this profile
+  // in the browser and in the cloud, where the apps and other browsers pick it up.
+  const linkIptvVod = useCallback(
+    async (
+      item: MediaItem,
+      hit: IptvVodSearchHit,
+      season?: number | null,
+      episode?: number | null,
+    ) => {
+      const generation = sourceGeneration.current;
+      const { sourcesForVodHit } = await import("./xtreamVod");
+      const sources = await sourcesForVodHit(
+        settingsRef.current.iptvPlaylists ?? [],
+        item,
+        hit,
+        season ?? null,
+        episode ?? null,
+        settingsRef.current.customUserAgent,
+        localize(settingsRef.current.uiLanguage, "Von dir verknüpft", "Linked by you"),
+      ).catch(() => [] as StreamSource[]);
+      const playable = sources.filter((source) => source.url);
+      if (playable.length && sourceGeneration.current === generation) {
+        setStreams((prev) => {
+          const urls = new Set(playable.map((source) => source.url));
+          return [...playable, ...prev.filter((source) => !urls.has(source.url))];
+        });
+      }
+      const profileId = activeProfileIdRef.current;
+      const titleKey =
+        item.id > 0 ? vodLinkTitleKey(hit.isSeries, item.id, item.imdbId) : null;
+      // A title without an id has nothing to bind the link to; it still plays this time.
+      if (!profileId || !titleKey) return { saved: false, found: playable.length };
+      const link: IptvManualVodLink = {
+        sourceId: hit.sourceId,
+        isSeries: hit.isSeries,
+        itemId: hit.itemId,
+        name: hit.name,
+        containerExtension: hit.containerExtension ?? null,
+        savedAtMs: Date.now(),
+      };
+      rememberLocalVodLink(profileId, titleKey, link);
+      if (authClient.session) {
+        try {
+          await saveCloudVodLink(authClient, profileId, titleKey, link);
+        } catch {
+          // Kept in this browser; a failed upload is queued like any other cloud change.
+        }
+      }
+      return { saved: true, found: playable.length };
     },
     [],
   );
@@ -4570,6 +4705,9 @@ export function AppProvider({
       toggleWatchlist,
       toggleWatched,
       removeFromContinueWatching,
+      canSearchIptvVod,
+      searchIptvVod,
+      linkIptvVod,
       activeContextMenu,
       openContextMenu,
       closeContextMenu,
@@ -4661,6 +4799,9 @@ export function AppProvider({
       toggleWatchlist,
       toggleWatched,
       removeFromContinueWatching,
+      canSearchIptvVod,
+      searchIptvVod,
+      linkIptvVod,
       activeContextMenu,
       openContextMenu,
       closeContextMenu,

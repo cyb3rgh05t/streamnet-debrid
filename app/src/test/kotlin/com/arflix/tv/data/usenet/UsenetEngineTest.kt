@@ -48,6 +48,19 @@ class UsenetEngineTest {
     private fun preparer(p: NntpArticleSource, readAhead: Int = 4): UsenetMediaPreparer =
         UsenetMediaPreparer(SegmentFetcher(p, executor), p, readAhead)
 
+    /** The server's body request count once background read-ahead has stopped adding to it. */
+    private fun settledBodyRequests(): Int {
+        var last = -1
+        var stable = 0
+        val deadline = System.nanoTime() + 5_000_000_000L
+        while (stable < 4 && System.nanoTime() < deadline) {
+            Thread.sleep(50)
+            val now = nntp.bodyRequests.get()
+            if (now == last) stable++ else { stable = 0; last = now }
+        }
+        return nntp.bodyRequests.get()
+    }
+
     // ---- codecs ---------------------------------------------------------------------------------
 
     @Test fun yencRoundTripWithEscapesAndCrc() {
@@ -142,8 +155,12 @@ class UsenetEngineTest {
         val p = pool()
         val media = preparer(p).prepare(NzbParser.parse(UsenetTestKit.nzbXml(files.shuffled(Random(1)))))
         assertEquals("Show.S01E02.mkv", media.fileName)
-        // Prepare reads volume 1, 2 and the last one (plus read-ahead) — not all nine.
-        assertTrue("fetched ${nntp.bodyRequests.get()}", nntp.bodyRequests.get() <= 3 + 4 + 2)
+        // Prepare reads volume 1, 2 and the last one, then starts read-ahead on the first two volumes
+        // in the background. Wait for that read-ahead to finish: counting while it runs races it.
+        // Settled: 3 headers + at most (readAhead + 1) articles of each of two volumes = 13; reading
+        // the header of every volume would add six more.
+        val fetched = settledBodyRequests()
+        assertTrue("fetched $fetched", fetched <= 3 + 2 * (4 + 1))
         checkReads(media, data)
     }
 

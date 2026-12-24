@@ -120,4 +120,27 @@ internal object IptvManualVodMatch {
     fun withLink(existing: List<IptvManualVodLink>, link: IptvManualVodLink): List<IptvManualVodLink> =
         (listOf(link) + existing.filterNot { it.sourceId == link.sourceId && it.isSeries == link.isSeries })
             .take(MAX_LINKS_PER_TITLE)
+
+    /**
+     * The union of two devices' links for one title: per playlist and kind the newer link wins, links on
+     * different playlists all stay. Same rule as the cloud backend and the web player, newest first.
+     */
+    fun mergeLinks(first: List<IptvManualVodLink>, second: List<IptvManualVodLink>): List<IptvManualVodLink> {
+        val bySlot = LinkedHashMap<String, IptvManualVodLink>()
+        (first + second).filter { it.sourceId.isNotBlank() && it.itemId > 0 }.forEach { link ->
+            val slot = "${link.sourceId}|${if (link.isSeries) "tv" else "movie"}"
+            val existing = bySlot[slot]
+            if (existing == null || link.savedAtMs >= existing.savedAtMs) bySlot[slot] = link
+        }
+        return bySlot.values.sortedByDescending { it.savedAtMs }.take(MAX_LINKS_PER_TITLE)
+    }
+
+    /** Cloud snapshot form of two profiles' links merged: title key ("movie|tmdb:42") to links. */
+    fun mergeTitleMaps(
+        first: Map<String, List<IptvManualVodLink>>,
+        second: Map<String, List<IptvManualVodLink>>
+    ): Map<String, List<IptvManualVodLink>> =
+        (first.keys + second.keys).associateWith { key ->
+            mergeLinks(first[key].orEmpty(), second[key].orEmpty())
+        }.filterValues { it.isNotEmpty() }
 }

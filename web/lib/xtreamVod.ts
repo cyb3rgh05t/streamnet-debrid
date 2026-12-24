@@ -1,5 +1,11 @@
 import { buildXtreamPlayerApiUrl, fetchXtreamJson, playlistProxyHeaders, xtreamInfoFromUrl, type XtreamInfo } from "./iptv";
 import type { IptvPlaylistEntry, MediaItem, StreamSource } from "./types";
+import {
+  MANUAL_VOD_SOURCE_ID,
+  rankVodSearch,
+  type IptvManualVodLink,
+  type IptvVodSearchHit
+} from "./vodLinks";
 
 // IPTV VOD as a source (parity with the Android app): when an Xtream playlist
 // carries a VOD/series library, match the opened title against it and inject the
@@ -217,7 +223,7 @@ function seriesVodUrl(info: XtreamInfo, streamId: string | number, ext?: string)
   return `${info.baseUrl}/series/${encodeURIComponent(info.username)}/${encodeURIComponent(info.password)}/${streamId}.${extension}`;
 }
 
-function toSource(name: string, url: string, quality: string, addonName: string): StreamSource {
+function toSource(name: string, url: string, quality: string, addonName: string, description?: string): StreamSource {
   return {
     source: name,
     addonName,
@@ -231,7 +237,7 @@ function toSource(name: string, url: string, quality: string, addonName: string)
     // open the stream, and that is invisible to us up front (the catalog API
     // and the media endpoints have separate access rules; e.g. tx-4kott serves
     // its catalog to datacenter egress while 403'ing media to the same client).
-    description: "Streams via your IPTV line — if your provider blocks your network or region, no player can open it"
+    description: description ?? "Streams via your IPTV line — if your provider blocks your network or region, no player can open it"
   };
 }
 
@@ -243,13 +249,47 @@ function inferQuality(text: string): string {
   return "HD";
 }
 
+export type ManualVodOptions = {
+  /** Playlist entries the user linked to this title by hand. */
+  links: readonly IptvManualVodLink[];
+  /** The second line of such a source ("Linked by you"), in the user's language. */
+  label: string;
+};
+
+function manualMovieSources(info: XtreamInfo, options?: ManualVodOptions): StreamSource[] {
+  return (options?.links ?? [])
+    .filter((link) => !link.isSeries)
+    .map((link) => {
+      const name = link.name.trim() || "IPTV VOD";
+      return toSource(name, movieVodUrl(info, link.itemId, link.containerExtension ?? undefined), inferQuality(name), "IPTV VOD", options?.label);
+    });
+}
+
+/** Puts manually linked sources first; an automatic match of the same stream is dropped. */
+function manualFirst(manual: StreamSource[], automatic: StreamSource[]): StreamSource[] {
+  if (!manual.length) return automatic;
+  const urls = new Set(manual.map((source) => source.url));
+  return [...manual, ...automatic.filter((source) => !urls.has(source.url))];
+}
+
 export async function findMovieVodSources(
   playlists: IptvPlaylistEntry[],
   item: MediaItem,
-  userAgent?: string
+  userAgent?: string,
+  manual?: ManualVodOptions
 ): Promise<StreamSource[]> {
   const info = xtreamInfoFromPlaylists(playlists);
   if (!info) return [];
+  const manualSources = manualMovieSources(info, manual);
+  const automatic = await findMovieVodSourcesAutomatic(info, item, userAgent).catch(() => [] as StreamSource[]);
+  return manualFirst(manualSources, automatic);
+}
+
+async function findMovieVodSourcesAutomatic(
+  info: XtreamInfo,
+  item: MediaItem,
+  userAgent?: string
+): Promise<StreamSource[]> {
   const { movies } = await loadVodCatalog(info, userAgent);
   if (!movies.length) return [];
 
@@ -280,15 +320,56 @@ export async function findMovieVodSources(
     });
 }
 
+/** The playable file of one episode of a series, looked up in the series' own episode list. */
+async function episodeSourcesOfSeries(
+  info: XtreamInfo,
+  seriesId: string | number,
+  item: MediaItem,
+  season: number,
+  episode: number,
+  userAgent?: string,
+  description?: string
+): Promise<StreamSource[]> {
+  const headers = playlistProxyHeaders(userAgent);
+  const infoUrl = buildXtreamPlayerApiUrl(info.baseUrl, info.username, info.password, "get_series_info");
+  const seriesInfo = await fetchXtreamJson<XtreamSeriesInfo>(`${infoUrl}&series_id=${seriesId}`, headers).catch(() => null);
+  const episodes = seriesInfo?.episodes?.[String(season)] ?? [];
+  const found = episodes.find((ep) => Number(ep.episode_num ?? ep.episode_number) === episode);
+  if (!found?.id) return [];
+
+  const ext = found.container_extension ?? found.info?.container_extension;
+  const name = found.title?.trim() || `${item.title} S${season}E${episode}`;
+  return [toSource(name, seriesVodUrl(info, found.id, ext), inferQuality(name), "IPTV Series VOD", description)];
+}
+
 export async function findEpisodeVodSource(
   playlists: IptvPlaylistEntry[],
   item: MediaItem,
   season: number,
   episode: number,
-  userAgent?: string
+  userAgent?: string,
+  manual?: ManualVodOptions
 ): Promise<StreamSource[]> {
   const info = xtreamInfoFromPlaylists(playlists);
   if (!info) return [];
+  const manualSources = (
+    await Promise.all(
+      (manual?.links ?? [])
+        .filter((link) => link.isSeries)
+        .map((link) => episodeSourcesOfSeries(info, link.itemId, item, season, episode, userAgent, manual?.label))
+    )
+  ).flat();
+  const automatic = await findEpisodeVodSourceAutomatic(info, item, season, episode, userAgent).catch(() => [] as StreamSource[]);
+  return manualFirst(manualSources, automatic);
+}
+
+async function findEpisodeVodSourceAutomatic(
+  info: XtreamInfo,
+  item: MediaItem,
+  season: number,
+  episode: number,
+  userAgent?: string
+): Promise<StreamSource[]> {
   const { series } = await loadVodCatalog(info, userAgent);
   if (!series.length) return [];
 
@@ -309,14 +390,79 @@ export async function findEpisodeVodSource(
     );
   if (!match?.series_id) return [];
 
-  const headers = playlistProxyHeaders(userAgent);
-  const infoUrl = buildXtreamPlayerApiUrl(info.baseUrl, info.username, info.password, "get_series_info");
-  const seriesInfo = await fetchXtreamJson<XtreamSeriesInfo>(`${infoUrl}&series_id=${match.series_id}`, headers).catch(() => null);
-  const episodes = seriesInfo?.episodes?.[String(season)] ?? [];
-  const found = episodes.find((ep) => Number(ep.episode_num ?? ep.episode_number) === episode);
-  if (!found?.id) return [];
+  return episodeSourcesOfSeries(info, match.series_id, item, season, episode, userAgent);
+}
 
-  const ext = found.container_extension ?? found.info?.container_extension;
-  const name = found.title?.trim() || `${item.title} S${season}E${episode}`;
-  return [toSource(name, seriesVodUrl(info, found.id, ext), inferQuality(name), "IPTV Series VOD")];
+/** True when the first enabled playlist is an Xtream one, so its catalogue can be searched by hand. */
+export function hasXtreamVod(playlists: IptvPlaylistEntry[]): boolean {
+  return xtreamInfoFromPlaylists(playlists) !== null;
+}
+
+/**
+ * Searches the playlist's movie (or series) catalogue for a title the user typed. Uses the catalogue the
+ * automatic lookup already downloads and keeps for 30 minutes.
+ */
+export async function searchVodCatalog(
+  playlists: IptvPlaylistEntry[],
+  query: string,
+  isSeries: boolean,
+  userAgent?: string
+): Promise<IptvVodSearchHit[]> {
+  const info = xtreamInfoFromPlaylists(playlists);
+  if (!info || !query.trim()) return [];
+  const { movies, series } = await loadVodCatalog(info, userAgent);
+  if (isSeries) {
+    return rankVodSearch(
+      query,
+      series.filter((entry) => Number(entry.series_id) > 0 && entry.name?.trim()),
+      (entry) => entry.name ?? "",
+      titleKey
+    ).map((entry) => ({
+      sourceId: MANUAL_VOD_SOURCE_ID,
+      providerName: "IPTV",
+      isSeries: true,
+      itemId: Number(entry.series_id),
+      name: (entry.name ?? "").trim(),
+      year: parseYear(entry.year) ? String(parseYear(entry.year)) : null
+    }));
+  }
+  return rankVodSearch(
+    query,
+    movies.filter((entry) => Number(entry.stream_id) > 0 && entry.name?.trim()),
+    (entry) => entry.name ?? "",
+    titleKey
+  ).map((entry) => ({
+    sourceId: MANUAL_VOD_SOURCE_ID,
+    providerName: "IPTV",
+    isSeries: false,
+    itemId: Number(entry.stream_id),
+    name: (entry.name ?? "").trim(),
+    year: parseYear(entry.year) ? String(parseYear(entry.year)) : null,
+    containerExtension: entry.container_extension?.trim() || null
+  }));
+}
+
+/**
+ * The playable sources of a search hit for this title, so the list can offer them the moment the user links it.
+ * A movie gives one source; a series gives the variants of the opened season and episode of that series.
+ */
+export async function sourcesForVodHit(
+  playlists: IptvPlaylistEntry[],
+  item: MediaItem,
+  hit: IptvVodSearchHit,
+  season: number | null,
+  episode: number | null,
+  userAgent: string | undefined,
+  label: string
+): Promise<StreamSource[]> {
+  const info = xtreamInfoFromPlaylists(playlists);
+  if (!info) return [];
+  if (!hit.isSeries) {
+    return manualMovieSources(info, {
+      links: [{ sourceId: hit.sourceId, isSeries: false, itemId: hit.itemId, name: hit.name, containerExtension: hit.containerExtension, savedAtMs: 0 }],
+      label
+    });
+  }
+  if (!season || !episode) return [];
+  return episodeSourcesOfSeries(info, hit.itemId, item, season, episode, userAgent, label);
 }

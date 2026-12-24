@@ -141,6 +141,7 @@ export const profileScopedRoots = [
   "hiddenCustomByProfile",
   "catalogsUpdatedAtByProfile",
   "iptvByProfile",
+  "iptvManualVodLinksByProfile",
   "watchlistByProfile",
   "watchlistUpdatedAtByProfile",
   "watchlistRemovedByProfile",
@@ -327,6 +328,46 @@ function mergeContinueWatchingDismissals(incoming, current) {
   return mergedProfiles;
 }
 
+// Playlist entries a user linked to a title by hand (the apps' and the web player's "search your IPTV playlist"):
+// { profileId: { "movie|tmdb:42": [{ sourceId, isSeries, itemId, name, containerExtension, savedAtMs }] } }.
+const maxManualVodLinksPerTitle = 8;
+
+/**
+ * Union of the devices' links. Per title, a newer link for the same playlist (sourceId + kind) replaces an older one,
+ * so choosing another entry on one device wins everywhere; links on different playlists are all kept. Links are never
+ * dropped just because a device that has not synced yet does not send them.
+ */
+function mergeManualVodLinks(incoming, current) {
+  const incomingProfiles = isPlainObject(incoming) ? incoming : {};
+  const currentProfiles = isPlainObject(current) ? current : {};
+  const merged = {};
+  for (const profileId of new Set([...Object.keys(currentProfiles), ...Object.keys(incomingProfiles)])) {
+    const titles = {};
+    for (const source of [currentProfiles, incomingProfiles]) {
+      const byTitle = isPlainObject(source[profileId]) ? source[profileId] : {};
+      for (const [titleKey, links] of Object.entries(byTitle)) {
+        if (!Array.isArray(links)) continue;
+        const bySlot = titles[titleKey] || (titles[titleKey] = new Map());
+        for (const link of links) {
+          if (!isPlainObject(link) || !link.sourceId || !(Number(link.itemId) > 0)) continue;
+          const slot = `${link.sourceId}|${link.isSeries ? "tv" : "movie"}`;
+          const existing = bySlot.get(slot);
+          if (!existing || Number(link.savedAtMs || 0) >= Number(existing.savedAtMs || 0)) bySlot.set(slot, link);
+        }
+      }
+    }
+    const profileLinks = {};
+    for (const [titleKey, bySlot] of Object.entries(titles)) {
+      const links = [...bySlot.values()]
+        .sort((left, right) => Number(right.savedAtMs || 0) - Number(left.savedAtMs || 0))
+        .slice(0, maxManualVodLinksPerTitle);
+      if (links.length) profileLinks[titleKey] = links;
+    }
+    if (Object.keys(profileLinks).length) merged[profileId] = profileLinks;
+  }
+  return merged;
+}
+
 export function mergePushPayloadByFieldTimestamps(
   incomingPayload,
   currentPayload,
@@ -379,7 +420,17 @@ export function mergePushPayloadByFieldTimestamps(
         key === "localContinueWatchingByProfile" ? mergedDismissals : null,
       );
     }
-  }  const incomingTs = isPlainObject(incoming.fieldUpdatedAt)
+  }
+  if (
+    Object.hasOwn(currentPayload, "iptvManualVodLinksByProfile") ||
+    Object.hasOwn(incoming, "iptvManualVodLinksByProfile")
+  ) {
+    incoming.iptvManualVodLinksByProfile = mergeManualVodLinks(
+      incoming.iptvManualVodLinksByProfile,
+      currentPayload.iptvManualVodLinksByProfile,
+    );
+  }
+  const incomingTs = isPlainObject(incoming.fieldUpdatedAt)
     ? incoming.fieldUpdatedAt
     : {};
   const currentTs = isPlainObject(currentPayload.fieldUpdatedAt)

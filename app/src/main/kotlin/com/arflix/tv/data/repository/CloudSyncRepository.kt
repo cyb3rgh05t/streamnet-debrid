@@ -192,6 +192,7 @@ internal fun mergeLocalHistoryByTimestamp(
         val remote = JSONObject(remotePayload)
         mergeDismissedContinueWatching(local, remote)
         mergeLocalContinueWatching(local, remote, gson)
+        mergeManualVodLinks(local, remote, gson)
         mergeWatchedState(
             local,
             remote,
@@ -451,6 +452,7 @@ private val profileScopedObjectKeys = listOf(
     "hiddenCustomByProfile",
     "catalogsUpdatedAtByProfile",
     "iptvByProfile",
+    "iptvManualVodLinksByProfile",
     "watchlistByProfile",
     "watchlistUpdatedAtByProfile",
     "watchlistRemovedByProfile",
@@ -577,6 +579,33 @@ private fun mergeDismissedContinueWatching(local: JSONObject, remote: JSONObject
     if (mergedProfiles.length() > 0) {
         local.put("dismissedContinueWatchingByProfile", mergedProfiles)
     }
+}
+
+/** Keeps the links of both sides (per title the newer link of each playlist wins), like the cloud backend does. */
+private fun mergeManualVodLinks(local: JSONObject, remote: JSONObject, gson: Gson) {
+    val key = "iptvManualVodLinksByProfile"
+    val localProfiles = local.optJSONObject(key) ?: JSONObject()
+    val remoteProfiles = remote.optJSONObject(key) ?: JSONObject()
+    if (localProfiles.length() == 0 && remoteProfiles.length() == 0) return
+    val type = TypeToken.getParameterized(
+        Map::class.java,
+        String::class.java,
+        TypeToken.getParameterized(
+            Map::class.java,
+            String::class.java,
+            TypeToken.getParameterized(List::class.java, IptvManualVodLink::class.java).type
+        ).type
+    ).type
+    val localMap: Map<String, Map<String, List<IptvManualVodLink>>> =
+        runCatching { gson.fromJson<Map<String, Map<String, List<IptvManualVodLink>>>>(localProfiles.toString(), type) }
+            .getOrNull().orEmpty()
+    val remoteMap: Map<String, Map<String, List<IptvManualVodLink>>> =
+        runCatching { gson.fromJson<Map<String, Map<String, List<IptvManualVodLink>>>>(remoteProfiles.toString(), type) }
+            .getOrNull().orEmpty()
+    val merged = (localMap.keys + remoteMap.keys).associateWith { profileId ->
+        IptvManualVodMatch.mergeTitleMaps(localMap[profileId].orEmpty(), remoteMap[profileId].orEmpty())
+    }.filterValues { it.isNotEmpty() }
+    local.put(key, JSONObject(gson.toJson(merged)))
 }
 
 private fun decodeDismissedContinueWatching(raw: String?): Map<String, Long> {
@@ -1589,6 +1618,10 @@ class CloudSyncRepository @Inject constructor(
             }
         }
         root.put("iptvByProfile", JSONObject(gson.toJson(iptvByProfile)))
+        root.put(
+            "iptvManualVodLinksByProfile",
+            JSONObject(gson.toJson(iptvRepository.exportManualVodLinks(profiles.map { it.id })))
+        )
 
         // Watchlist per profile
         val watchlistByProfile = buildMap<String, List<LocalWatchlistItem>> {
@@ -2790,6 +2823,23 @@ class CloudSyncRepository @Inject constructor(
     }
 
     private suspend fun applyCloudIptv(root: JSONObject, activeProfileId: String) {
+        // ── Manual IPTV VOD links (the title search of the source list) ──
+        runCatching {
+            root.optJSONObject("iptvManualVodLinksByProfile")?.toString()?.takeIf { it.length > 2 }?.let { json ->
+                val type = TypeToken.getParameterized(
+                    Map::class.java,
+                    String::class.java,
+                    TypeToken.getParameterized(
+                        Map::class.java,
+                        String::class.java,
+                        TypeToken.getParameterized(List::class.java, IptvManualVodLink::class.java).type
+                    ).type
+                ).type
+                val map: Map<String, Map<String, List<IptvManualVodLink>>> = gson.fromJson(json, type) ?: emptyMap()
+                iptvRepository.importManualVodLinks(map)
+            }
+        }.onFailure { AppLogger.recordException(it, mapOf("error_area" to "CloudSync", "cloud_flow" to "apply_iptv_vod_links")) }
+
         // ── IPTV config + favorites ──
         runCatching {
             var importedActiveProfileIptv = false

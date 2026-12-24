@@ -13,6 +13,12 @@ import { normalizeIptvPlaylist as normalizeRuntimeIptvPlaylist } from "./iptv";
 import { tmdbImageUrl } from "./mediaImages";
 import { loadStored, saveStored } from "./storage";
 import { getWebInstallId } from "./webInstallId";
+import {
+  mergeVodLinks,
+  vodLinksFromPayload,
+  type IptvManualVodLink,
+  type VodLinksByTitle,
+} from "./vodLinks.ts";
 import { normalizeStreamingRegionSetting } from "./streamingRegion";
 import type { TraktToken } from "./trakt";
 import type { SimklToken } from "./simkl";
@@ -1983,6 +1989,33 @@ export async function saveCloudWatchlist(
       }),
     );
     root.watchlistByProfile = byProfile;
+  });
+}
+
+/** The profile's manual IPTV VOD links (title key to links), as the apps and other browsers saved them. */
+export async function pullCloudVodLinks(
+  auth: AuthClient,
+  profileId: string,
+): Promise<VodLinksByTitle> {
+  return vodLinksFromPayload(await pullRawPayload(auth), profileId);
+}
+
+/**
+ * Adds one manual IPTV VOD link to the cloud snapshot. The link is merged with what is stored (the newer link per
+ * playlist wins), so links other devices saved are kept; the backend merges the same way.
+ */
+export async function saveCloudVodLink(
+  auth: AuthClient,
+  profileId: string,
+  titleKey: string,
+  link: IptvManualVodLink,
+) {
+  await mutateCloudPayload(auth, (root) => {
+    const byProfile = objectRecord<unknown>(root.iptvManualVodLinksByProfile);
+    const titles = vodLinksFromPayload(root, profileId);
+    titles[titleKey] = mergeVodLinks(titles[titleKey] ?? [], [link]);
+    byProfile[profileId] = titles;
+    root.iptvManualVodLinksByProfile = byProfile;
   });
 }
 

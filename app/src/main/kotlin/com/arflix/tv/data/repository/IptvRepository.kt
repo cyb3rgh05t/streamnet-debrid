@@ -5834,7 +5834,40 @@ class IptvRepository @Inject constructor(
         )
         val updated = IptvManualVodMatch.withLink(manualVodLinks(isSeries, tmdbId, imdbId), link)
         manualVodLinkPrefs.edit().putString(key, IptvManualVodMatch.encode(gson, updated)).apply()
+        invalidationBus.markDirty(CloudSyncScope.IPTV, profileManager.getProfileIdSync(), "link iptv vod")
         true
+    }
+
+    /** Every profile's manual links for the cloud snapshot: profile id to title key ("movie|tmdb:42") to links. */
+    fun exportManualVodLinks(profileIds: List<String>): Map<String, Map<String, List<IptvManualVodLink>>> {
+        val all = manualVodLinkPrefs.all
+        return profileIds.associateWith { profileId ->
+            val prefix = "$profileId|"
+            all.entries
+                .filter { it.key.startsWith(prefix) }
+                .associate { entry ->
+                    entry.key.removePrefix(prefix) to IptvManualVodMatch.decode(gson, entry.value as? String)
+                }
+                .filterValues { it.isNotEmpty() }
+        }.filterValues { it.isNotEmpty() }
+    }
+
+    /** Merges links from the cloud into the local ones (the newer link per playlist wins). */
+    fun importManualVodLinks(byProfile: Map<String, Map<String, List<IptvManualVodLink>>>) {
+        val editor = manualVodLinkPrefs.edit()
+        var changed = false
+        byProfile.forEach { (profileId, titles) ->
+            titles.forEach { (titleKey, incoming) ->
+                val key = "$profileId|$titleKey"
+                val local = IptvManualVodMatch.decode(gson, manualVodLinkPrefs.getString(key, null))
+                val merged = IptvManualVodMatch.mergeLinks(local, incoming)
+                if (merged.isNotEmpty() && merged != local) {
+                    editor.putString(key, IptvManualVodMatch.encode(gson, merged))
+                    changed = true
+                }
+            }
+        }
+        if (changed) editor.apply()
     }
 
     /** True when the Xtream playlist can be searched by hand for this kind of title. */

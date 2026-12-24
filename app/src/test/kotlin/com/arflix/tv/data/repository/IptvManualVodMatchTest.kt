@@ -46,6 +46,25 @@ class IptvManualVodMatchTest {
         assertEquals(IptvManualVodMatch.MAX_RESULTS, IptvManualVodMatch.rank("film", many, { it }, normalize).size)
     }
 
+    @Test fun linksOfTwoDevicesAreUnitedAndTheNewerOnePerPlaylistWins() {
+        fun link(source: String, id: Int, at: Long, series: Boolean = false) =
+            IptvManualVodLink(sourceId = source, isSeries = series, itemId = id, name = "E$id", savedAtMs = at)
+        val merged = IptvManualVodMatch.mergeLinks(
+            listOf(link("xtream", 1, 100), link("other", 2, 90)),
+            listOf(link("xtream", 3, 200), link("xtream", 4, 50, series = true), link("", 5, 1), link("x", 0, 1))
+        )
+        // The newer xtream movie link replaces the older; the other playlist and the series link stay; invalid ones go.
+        assertEquals(listOf(3, 2, 4), merged.map { it.itemId })
+        // An older link never replaces a newer one, whichever side it comes from.
+        val reversed = IptvManualVodMatch.mergeLinks(listOf(link("xtream", 3, 200)), listOf(link("xtream", 1, 100)))
+        assertEquals(listOf(3), reversed.map { it.itemId })
+        val titles = IptvManualVodMatch.mergeTitleMaps(
+            mapOf("movie|tmdb:1" to listOf(link("xtream", 1, 1))),
+            mapOf("movie|tmdb:2" to listOf(link("xtream", 2, 1)), "movie|tmdb:3" to emptyList())
+        )
+        assertEquals(setOf("movie|tmdb:1", "movie|tmdb:2"), titles.keys)
+    }
+
     @Test fun newLinkReplacesEarlierChoiceForSamePlaylistAndRoundTrips() {
         val gson = Gson()
         val first = IptvManualVodLink(sourceId = "a", itemId = 1, name = "Old")

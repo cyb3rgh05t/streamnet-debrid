@@ -74,6 +74,7 @@ import {
   subscribePlaybackCompatibility,
 } from "@/lib/streamCompatibility";
 import { authClient, getPriorityConfig, useApp } from "@/lib/store";
+import type { IptvVodSearchHit } from "@/lib/vodLinks";
 import { simklClient, getSimklItemUrl } from "@/lib/simkl";
 import { syncClient, syncSeasonWatched } from "@/lib/sync";
 import {
@@ -929,7 +930,13 @@ function SourcePickerModal({
   onToast: (message: string) => void;
   loading: boolean;
 }) {
-  const { settings, playStream } = useApp();
+  const {
+    settings,
+    playStream,
+    canSearchIptvVod,
+    searchIptvVod,
+    linkIptvVod,
+  } = useApp();
   // Recompute visible plans after selected-source failures without probing the result list.
   useSyncExternalStore(
     subscribePlaybackCompatibility,
@@ -938,6 +945,59 @@ function SourcePickerModal({
   );
   const [addonFilter, setAddonFilter] = useState("all");
   const [query, setQuery] = useState("");
+  // Manual search of the IPTV playlist (for a title the automatic match missed).
+  const [vodSearchOpen, setVodSearchOpen] = useState(false);
+  const [vodQuery, setVodQuery] = useState("");
+  const [vodHits, setVodHits] = useState<IptvVodSearchHit[]>([]);
+  const [vodSearching, setVodSearching] = useState(false);
+  const [vodSearched, setVodSearched] = useState(false);
+  const [vodLinking, setVodLinking] = useState<number | null>(null);
+  const vodIsSeries = item.mediaType === "tv";
+  const runVodSearch = async (text: string) => {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    setVodSearching(true);
+    setVodSearched(false);
+    try {
+      setVodHits(await searchIptvVod(trimmed, vodIsSeries));
+    } catch {
+      setVodHits([]);
+    } finally {
+      setVodSearching(false);
+      setVodSearched(true);
+    }
+  };
+  const linkVodHit = async (hit: IptvVodSearchHit) => {
+    if (vodLinking !== null) return;
+    setVodLinking(hit.itemId);
+    const season = selectedEpisode?.season ?? item.seasonNumber ?? null;
+    const episode = selectedEpisode?.episode ?? item.episodeNumber ?? null;
+    try {
+      const result = await linkIptvVod(item, hit, season, episode);
+      onToast(
+        hit.isSeries && result.found === 0
+          ? localize(
+              settings.uiLanguage,
+              `Verknüpft, aber diese Serie hat kein S${season ?? 1}E${episode ?? 1} in deiner Playlist.`,
+              `Linked, but this series has no S${season ?? 1}E${episode ?? 1} in your playlist.`,
+            )
+          : !result.saved
+            ? localize(
+                settings.uiLanguage,
+                "Jetzt abspielbar, aber dieser Titel hat keine ID, um die Verknüpfung zu merken.",
+                "Playing it now, but this title has no ID to remember the link by.",
+              )
+            : localize(
+                settings.uiLanguage,
+                "Verknüpft. Dieser Eintrag wird ab jetzt zuerst angeboten, auf allen Geräten.",
+                "Linked. This entry is offered first from now on, on all your devices.",
+              ),
+      );
+      setVodSearchOpen(false);
+    } finally {
+      setVodLinking(null);
+    }
+  };
   // Windows-only: offer the one-time vlc:// setup so "Open in VLC" launches VLC
   // directly instead of downloading a .m3u. Hidden once the user has set it up.
   // macOS is excluded — VLC self-registers vlc:// there, so no installer is
@@ -985,11 +1045,16 @@ function SourcePickerModal({
     if (!visible) return undefined;
     setAddonFilter("all");
     setQuery("");
+    setVodSearchOpen(false);
+    setVodQuery(item.title);
+    setVodHits([]);
+    setVodSearched(false);
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onClose, visible]);
 
   useEffect(() => {
@@ -1387,8 +1452,103 @@ function SourcePickerModal({
               {localize(settings.uiLanguage, "Alle Quellen", "All sources")}
               {streams.length ? ` ${streams.length}` : ""}
             </button>
+            {canSearchIptvVod && (
+              <button
+                type="button"
+                className={vodSearchOpen ? "is-active" : ""}
+                onClick={() => setVodSearchOpen((open) => !open)}
+                aria-expanded={vodSearchOpen}
+              >
+                <Search size={16} />{" "}
+                {localize(
+                  settings.uiLanguage,
+                  "In IPTV-Playlist suchen",
+                  "Search IPTV playlist",
+                )}
+              </button>
+            )}
           </div>
         </div>
+
+        {vodSearchOpen && (
+          <div className="vod-search-panel">
+            <p className="vod-search-hint">
+              {localize(
+                settings.uiLanguage,
+                "Titel, wie ihn deine Playlist nennt. StreamNet merkt sich die Wahl für diesen Titel, auf allen Geräten.",
+                "The title as your playlist lists it. StreamNet remembers your pick for this title, on all your devices.",
+              )}
+            </p>
+            <form
+              className="vod-search-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void runVodSearch(vodQuery);
+              }}
+            >
+              <label className="source-search">
+                <Search size={18} />
+                <input
+                  value={vodQuery}
+                  autoFocus
+                  onChange={(event) => setVodQuery(event.target.value)}
+                  placeholder={localize(
+                    settings.uiLanguage,
+                    "Titel in der Playlist suchen",
+                    "Search the playlist title",
+                  )}
+                />
+              </label>
+              <button
+                type="submit"
+                className="source-action primary-action"
+                disabled={vodSearching || !vodQuery.trim()}
+              >
+                {vodSearching
+                  ? localize(settings.uiLanguage, "Suche ...", "Searching ...")
+                  : localize(settings.uiLanguage, "Suchen", "Search")}
+              </button>
+            </form>
+            {vodSearched && !vodHits.length && !vodSearching && (
+              <p className="source-empty">
+                {localize(
+                  settings.uiLanguage,
+                  "Nichts gefunden. Versuche weniger oder andere Wörter.",
+                  "Nothing found. Try fewer or other words.",
+                )}
+              </p>
+            )}
+            {vodHits.length > 0 && (
+              <div className="vod-search-results">
+                {vodHits.map((hit) => (
+                  <article
+                    key={`${hit.sourceId}-${hit.itemId}`}
+                    className="source-picker-row"
+                  >
+                    <span className="source-main">
+                      <strong>{hit.name}</strong>
+                      {hit.year && <em>{hit.year}</em>}
+                    </span>
+                    <span className="source-side">
+                      <span className="source-row-actions">
+                        <button
+                          type="button"
+                          className="source-action primary-action"
+                          disabled={vodLinking !== null}
+                          onClick={() => void linkVodHit(hit)}
+                        >
+                          {vodLinking === hit.itemId
+                            ? localize(settings.uiLanguage, "Verknüpfe ...", "Linking ...")
+                            : localize(settings.uiLanguage, "Verknüpfen", "Link")}
+                        </button>
+                      </span>
+                    </span>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="source-addon-tabs">
           <button

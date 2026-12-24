@@ -274,6 +274,18 @@ class CloudSyncRepositoryAddonMergeTest {
     }
 
     @Test
+    fun `manual iptv vod links of both devices survive a push merge`() {
+        val local = """{"iptvManualVodLinksByProfile":{"main":{"movie|tmdb:1":[{"sourceId":"xtream","isSeries":false,"itemId":11,"name":"New","savedAtMs":200}]}}}"""
+        val remote = """{"iptvManualVodLinksByProfile":{"main":{"movie|tmdb:1":[{"sourceId":"xtream","isSeries":false,"itemId":10,"name":"Old","savedAtMs":100}],"movie|tmdb:2":[{"sourceId":"xtream","isSeries":false,"itemId":20,"name":"Other","savedAtMs":100}]}}}"""
+        val merged = JSONObject(mergeLocalHistoryByTimestamp(local, remote))
+            .getJSONObject("iptvManualVodLinksByProfile")
+            .getJSONObject("main")
+
+        assertEquals(11, merged.getJSONArray("movie|tmdb:1").getJSONObject(0).getInt("itemId"))
+        assertEquals(20, merged.getJSONArray("movie|tmdb:2").getJSONObject(0).getInt("itemId"))
+    }
+
+    @Test
     fun `legacy web progress without timestamp survives when no dismissal exists`() {
         val remote = """{"localContinueWatchingByProfile":{"main":[{"id":123,"title":"Web movie","mediaType":"MOVIE","progress":25,"updatedAtMs":0}]}}"""
         val merged = JSONObject(mergeLocalHistoryByTimestamp("{}", remote))

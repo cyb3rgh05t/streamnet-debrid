@@ -285,6 +285,44 @@ test("finished titles do not use up the 50 slots and push valid older entries ou
   assert.deepEqual(merged.localContinueWatchingByProfile.ivory.map((item) => item.id).sort(), valid.map((item) => item.id).sort());
 });
 
+test("manual IPTV VOD links of all devices are kept; a newer link for the same playlist replaces the older one", () => {
+  const link = (itemId, savedAtMs, extra = {}) => ({ sourceId: "xtream", isSeries: false, itemId, name: `Entry ${itemId}`, savedAtMs, ...extra });
+  const current = {
+    iptvManualVodLinksByProfile: {
+      main: { "movie|tmdb:1": [link(10, 100)], "movie|tmdb:2": [link(20, 100)] },
+      kids: { "movie|tmdb:9": [link(90, 100)] },
+    },
+  };
+  const incoming = {
+    iptvManualVodLinksByProfile: {
+      main: {
+        // Replaces the older link of the same playlist, next to a link of another playlist.
+        "movie|tmdb:1": [link(11, 200), link(12, 150, { sourceId: "other" })],
+        // Not valid: no item id.
+        "movie|tmdb:3": [{ sourceId: "xtream", isSeries: false, itemId: 0, savedAtMs: 1 }],
+      },
+    },
+  };
+  const merged = mergePushPayloadByFieldTimestamps(incoming, current).iptvManualVodLinksByProfile;
+  assert.deepEqual(merged.main["movie|tmdb:1"].map((entry) => entry.itemId), [11, 12]);
+  // What a device did not send stays, also for a profile it does not know.
+  assert.equal(merged.main["movie|tmdb:2"][0].itemId, 20);
+  assert.equal(merged.kids["movie|tmdb:9"][0].itemId, 90);
+  assert.equal(merged.main["movie|tmdb:3"], undefined);
+  // An older link does not replace a newer one, and a movie and a series link of one playlist coexist.
+  const older = mergePushPayloadByFieldTimestamps(
+    { iptvManualVodLinksByProfile: { main: { "movie|tmdb:1": [link(5, 50)], "tv|tmdb:1": [link(7, 60, { isSeries: true })] } } },
+    merged ? { iptvManualVodLinksByProfile: merged } : null,
+  ).iptvManualVodLinksByProfile.main;
+  assert.equal(older["movie|tmdb:1"][0].itemId, 11);
+  assert.equal(older["tv|tmdb:1"][0].itemId, 7);
+});
+
+test("manual IPTV VOD links stay out of the push when neither side has any", () => {
+  const merged = mergePushPayloadByFieldTimestamps({ updatedAt: 2, a: 1 }, { updatedAt: 1, a: 1 });
+  assert.equal("iptvManualVodLinksByProfile" in merged, false);
+});
+
 test("changedTopLevelKeys also names the changed fields inside per-profile sections, never their values", () => {
   const before = { updatedAt: 1, iptvByProfile: { a: { tvSession: { x: 1 }, sortOrder: "p" }, b: { tvSession: { x: 1 } } } };
   const after = { updatedAt: 2, iptvByProfile: { a: { tvSession: { x: 2 }, sortOrder: "p" }, b: { tvSession: { x: 2 } } } };
