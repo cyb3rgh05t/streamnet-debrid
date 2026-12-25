@@ -1761,9 +1761,18 @@ fun HomeScreen(
             val focusedCategoryId = displayCategories
                 .getOrNull(focusState.currentRowIndex)
                 ?.id
-            // A badge by the hero logo names why the billboard slide is shown.
-            val billboardBadge = if (focusedCategoryId == HOME_FOR_YOU_ROW_ID) {
-                when (forYouKinds.getOrNull(focusState.currentItemIndex)) {
+            // A badge by the hero logo names why the billboard slide is shown. It follows the title the hero
+            // shows, not the focus: the hero lags the focus, and a badge that switches earlier flickers.
+            val heroSlideIndex = displayHeroItem?.let { hero ->
+                forYou?.category?.items?.indexOfFirst { it.id == hero.id && it.mediaType == hero.mediaType }
+            } ?: -1
+            val heroIsFocusedRowItem = focusedCategoryId != HOME_FOR_YOU_ROW_ID && displayHeroItem?.let { hero ->
+                displayCategories.getOrNull(focusState.currentRowIndex)?.items
+                    ?.getOrNull(focusState.currentItemIndex)
+                    ?.let { it.id == hero.id && it.mediaType == hero.mediaType }
+            } == true
+            val billboardBadge = if (heroSlideIndex >= 0 && !heroIsFocusedRowItem) {
+                when (forYouKinds.getOrNull(heroSlideIndex)) {
                     HomeForYouKind.WATCHLIST -> HeroBadge(stringResource(R.string.home_for_you_badge_watchlist), Icons.Default.Bookmark)
                     HomeForYouKind.POPULAR -> HeroBadge(stringResource(R.string.home_for_you_badge_popular), Icons.Default.Whatshot)
                     null -> null

@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [2.6.075] - 2026-12-25
+
+- Android, Home (TV): **Der Billboard-Badge wechselt jetzt zusammen mit dem Hero.** Bisher schaltete er beim Blättern sofort um, noch bevor der Hero-Titel wechselte, und verschwand dann beim Wechsel, um wieder einzublenden. Er richtet sich jetzt nach dem Titel, den der Hero gerade zeigt, und blendet mit dessen Text aus und ein. Auf dem TV noch nicht angesehen.
+
 ## [2.6.074] - 2026-12-25
 
 - Android, Wiedergabe: **Behoben: Release-Build 2.6.073 stürzte beim Abspielen ab** (`VerifyError` in der R8-verkleinerten `PlayerScreen`, die riesige Funktion überschritt die Registergrenze des Verifiers). `PlayerScreen` ist jetzt `@NonRestartableComposable`, wodurch der Restart-Code entfällt und die Klasse sauber verifiziert (lokal mit R8-Build und `dex2oat verify` geprüft: 0 Fehler).
