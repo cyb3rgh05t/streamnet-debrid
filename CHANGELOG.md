@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [2.6.074] - 2026-12-25
+
+- Android, Wiedergabe: **Behoben: Release-Build 2.6.073 stürzte beim Abspielen ab** (`VerifyError` in der R8-verkleinerten `PlayerScreen`, die riesige Funktion überschritt die Registergrenze des Verifiers). `PlayerScreen` ist jetzt `@NonRestartableComposable`, wodurch der Restart-Code entfällt und die Klasse sauber verifiziert (lokal mit R8-Build und `dex2oat verify` geprüft: 0 Fehler).
+
 ## [2.6.073] - 2026-12-24 (Backend 2.6.138, Web 2.6.055)
 
 - Android, Home (TV): **Der Hero-Text wechselt weich statt hart.** Wenn ein anderer Titel den Hero übernimmt (beim Blättern durch das Billboard, bei der automatischen Weiterschaltung, beim Wechsel zwischen Billboard und normalen Zeilen oder von Zeile zu Zeile), blenden Logo, Metadaten, Beschreibung und Badge kurz aus (160 ms), warten wie der Hintergrund, bis der Fokus zur Ruhe gekommen ist, und blenden mit dem neuen Titel zusammen mit dem Hintergrund wieder ein (520 ms). Beim schnellen Durchblättern flackert der Text dadurch nicht mehr bei jeder Zeile. Das Logo blendet beim Laden weich ein (220 ms), statt aufzuploppen. Auf dem TV noch nicht angesehen.

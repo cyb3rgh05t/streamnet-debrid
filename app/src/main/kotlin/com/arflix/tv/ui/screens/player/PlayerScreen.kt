@@ -272,6 +272,7 @@ internal fun Map<String, String>.safePlaybackHeaders(): Map<String, String> {
  */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
+@androidx.compose.runtime.NonRestartableComposable
 fun PlayerScreen(
     mediaType: MediaType,
     mediaId: Int,
