@@ -4,6 +4,10 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Web 2.6.056] - 2026-12-28
+
+- Web-Player, IPTV: **Playlist, Sender, EPG und VOD-Katalog laden wieder immer.** Die Anfragen an den IPTV-Anbieter wurden nach einem Fehler (401, 403, 429, 5xx), nach mehr als 30 Anfragen pro Minute oder nach 5 Sekunden Wartezeit mit „IPTV provider requests are temporarily paused“ abgelehnt, auch bei „TV jetzt aktualisieren“. Jetzt werden sie nur noch eingereiht (höchstens 2 gleichzeitig, 500 ms Abstand) und nie mehr abgelehnt. Das Limit des serverseitigen Proxys (Fallbacks „proxy“) bleibt unverändert. Nicht im Browser gegen einen echten Anbieter geprüft.
+
 ## [2.6.075] - 2026-12-25
 
 - Android, Home (TV): **Der Billboard-Badge wechselt jetzt zusammen mit dem Hero.** Bisher schaltete er beim Blättern sofort um, noch bevor der Hero-Titel wechselte, und verschwand dann beim Wechsel, um wieder einzublenden. Er richtet sich jetzt nach dem Titel, den der Hero gerade zeigt, und blendet mit dessen Text aus und ein. Auf dem TV noch nicht angesehen.

@@ -17,42 +17,36 @@ const LARGE_IPTV_LIST_CHANNEL_COUNT = 10_000;
 const DEFAULT_IPTV_USER_AGENT = "VLC/3.0.20 LibVLC/3.0.20";
 
 type ProviderBudget = {
-  starts: number[];
   active: number;
   nextStart: number;
-  blockedUntil: number;
 };
 const providerBudgets = new Map<string, ProviderBudget>();
 const apiInFlight = new Map<string, Promise<unknown>>();
 const guideApiCache = new Map<string, { data: unknown; expires: number }>();
 
+function providerBudgetKey(providerUrl: string) {
+  const url = new URL(providerUrl);
+  return (
+    url.hostname +
+    (url.port && !["80", "443"].includes(url.port) ? `:${url.port}` : "")
+  );
+}
+
 // Shared by every visible row and fallback. Media segments do not use this path.
+// Requests are paced (2 at a time, 500 ms apart) but always wait their turn: they are never
+// rejected, so playlist, EPG, channels and the VOD catalog always load.
 async function providerTextRequest(
   providerUrl: string,
   requestUrl: string,
 ): Promise<string> {
-  const url = new URL(providerUrl);
-  const key =
-    url.hostname +
-    (url.port && !["80", "443"].includes(url.port) ? `:${url.port}` : "");
+  const key = providerBudgetKey(providerUrl);
   let budget = providerBudgets.get(key);
   if (!budget) {
-    budget = { starts: [], active: 0, nextStart: 0, blockedUntil: 0 };
+    budget = { active: 0, nextStart: 0 };
     providerBudgets.set(key, budget);
   }
-  const queuedAt = Date.now();
   while (true) {
     const now = Date.now();
-    budget.starts = budget.starts.filter((at) => now - at < 60_000);
-    if (
-      now < budget.blockedUntil ||
-      budget.starts.length >= 30 ||
-      now - queuedAt >= 5_000
-    ) {
-      throw new Error(
-        "IPTV provider requests are temporarily paused. Please wait before refreshing.",
-      );
-    }
     if (budget.active < 2 && now >= budget.nextStart) break;
     await new Promise((resolve) =>
       setTimeout(
@@ -63,37 +57,10 @@ async function providerTextRequest(
       ),
     );
   }
-  budget.starts.push(Date.now());
   budget.nextStart = Date.now() + 500;
   budget.active++;
   try {
     return await textRequest(requestUrl, { cache: "no-store" });
-  } catch (error) {
-    const status = Number((error as { status?: number })?.status);
-    const cooldown = [401, 403, 451].includes(status)
-      ? 900_000
-      : [429, 503, 513].includes(status)
-        ? 300_000
-        : status >= 500 && status <= 599
-          ? 60_000
-          : 0;
-    if (cooldown) {
-      const header = (error as { retryAfter?: string | null })?.retryAfter;
-      const requested = header
-        ? /^\d+$/.test(header)
-          ? Number(header) * 1000
-          : Date.parse(header) - Date.now()
-        : 0;
-      budget.blockedUntil = Math.max(
-        budget.blockedUntil,
-        Date.now() +
-          Math.max(
-            cooldown,
-            Number.isFinite(requested) ? Math.min(86_400_000, requested) : 0,
-          ),
-      );
-    }
-    throw error;
   } finally {
     budget.active--;
   }
