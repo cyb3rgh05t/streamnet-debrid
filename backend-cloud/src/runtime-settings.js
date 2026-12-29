@@ -15,6 +15,8 @@ const numberFields = {
   accessTokenTtlSeconds: { column: "access_token_ttl_seconds", label: "Laufzeit Zugangs-Token", min: 60, max: 86_400, unit: "Sekunden" },
   refreshTokenTtlDays: { column: "refresh_token_ttl_days", label: "Laufzeit Login-Sitzung", min: 1, max: 365, unit: "Tage" },
   passwordResetTtlMinutes: { column: "password_reset_ttl_minutes", label: "Gültigkeit Passwort-Link", min: 5, max: 1440, unit: "Minuten" },
+  // 0 switches the grace period off: a replaced refresh token is refused at once.
+  refreshReuseGraceSeconds: { column: "refresh_reuse_grace_seconds", label: "Schonfrist alter Login-Token", min: 0, max: 600, unit: "Sekunden" },
 };
 
 export const logLevels = ["error", "warn", "info", "debug", "trace"];
@@ -54,7 +56,7 @@ const missingTable = (error) => error?.code === "42P01";
 const missingColumn = (error) => error?.code === "42703";
 
 const storedColumns = "tmdb_api_key_enc, resend_api_key_enc, email_from";
-const extraColumns = "cors_allowed_origins, access_token_ttl_seconds, refresh_token_ttl_days, password_reset_ttl_minutes, log_level";
+const extraColumns = "cors_allowed_origins, access_token_ttl_seconds, refresh_token_ttl_days, password_reset_ttl_minutes, refresh_reuse_grace_seconds, log_level";
 
 export async function readStored(pool, jwtKey) {
   let row;
@@ -79,6 +81,7 @@ export async function readStored(pool, jwtKey) {
     accessTokenTtlSeconds: row?.access_token_ttl_seconds ?? null,
     refreshTokenTtlDays: row?.refresh_token_ttl_days ?? null,
     passwordResetTtlMinutes: row?.password_reset_ttl_minutes ?? null,
+    refreshReuseGraceSeconds: row?.refresh_reuse_grace_seconds ?? null,
     logLevel: row?.log_level || null,
     // Stored but not decryptable (JWT_SECRET changed): has to be entered again.
     unreadable: Boolean((row?.tmdb_api_key_enc && !tmdbApiKey) || (row?.resend_api_key_enc && !resendApiKey)),
@@ -88,7 +91,7 @@ export async function readStored(pool, jwtKey) {
 /**
  * fallback: what the .env says ({ tmdbApiKey, resendApiKey, emailFrom, emailFromSource: "env" | "default", and for
  * the other values { value, source } under corsAllowedOrigins, accessTokenTtlSeconds, refreshTokenTtlDays,
- * passwordResetTtlMinutes and logLevel }).
+ * passwordResetTtlMinutes, refreshReuseGraceSeconds and logLevel }).
  * onChange(settings) runs whenever the settings are read afresh (at most every ttlMs, and after a save).
  */
 export function createRuntimeSettings({ pool, jwtKey, fallback = {}, log = null, ttlMs = 30_000, now = Date.now, onChange = null }) {
@@ -115,6 +118,7 @@ export function createRuntimeSettings({ pool, jwtKey, fallback = {}, log = null,
       accessTokenTtlSeconds: withDefault(stored.accessTokenTtlSeconds, fallback.accessTokenTtlSeconds),
       refreshTokenTtlDays: withDefault(stored.refreshTokenTtlDays, fallback.refreshTokenTtlDays),
       passwordResetTtlMinutes: withDefault(stored.passwordResetTtlMinutes, fallback.passwordResetTtlMinutes),
+      refreshReuseGraceSeconds: withDefault(stored.refreshReuseGraceSeconds, fallback.refreshReuseGraceSeconds),
       logLevel: withDefault(stored.logLevel, fallback.logLevel),
       unreadable: stored.unreadable,
     };
@@ -180,6 +184,7 @@ export async function publicView(pool, jwtKey, runtime) {
     accessTokenTtlSeconds: plain(effective.accessTokenTtlSeconds),
     refreshTokenTtlDays: plain(effective.refreshTokenTtlDays),
     passwordResetTtlMinutes: plain(effective.passwordResetTtlMinutes),
+    refreshReuseGraceSeconds: plain(effective.refreshReuseGraceSeconds),
     logLevel: plain(effective.logLevel),
     limits: Object.fromEntries(Object.entries(numberFields).map(([name, spec]) => [name, { min: spec.min, max: spec.max, unit: spec.unit }])),
     logLevels,
@@ -189,7 +194,7 @@ export async function publicView(pool, jwtKey, runtime) {
 
 /**
  * input: { tmdbApiKey, resendApiKey, emailFrom, corsAllowedOrigins, accessTokenTtlSeconds, refreshTokenTtlDays,
- * passwordResetTtlMinutes, logLevel, clear: [any of these names] }.
+ * passwordResetTtlMinutes, refreshReuseGraceSeconds, logLevel, clear: [any of these names] }.
  * A secret is only replaced when a value is given; "clear" removes the stored value so the .env applies again.
  */
 export async function saveServerSettings(pool, jwtKey, input) {

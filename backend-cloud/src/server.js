@@ -96,6 +96,7 @@ const runtimeSettings = createRuntimeSettings({
     accessTokenTtlSeconds: { value: config.accessTokenTtlSeconds, source: envSource("ACCESS_TOKEN_TTL_SECONDS") },
     refreshTokenTtlDays: { value: config.refreshTokenTtlDays, source: envSource("REFRESH_TOKEN_TTL_DAYS") },
     passwordResetTtlMinutes: { value: config.passwordResetTtlMinutes, source: envSource("PASSWORD_RESET_TTL_MINUTES") },
+    refreshReuseGraceSeconds: { value: config.refreshReuseGraceSeconds, source: "default" },
     logLevel: { value: process.env.LOG_LEVEL?.trim() || "info", source: envSource("LOG_LEVEL") },
   },
   // The log level of the panel applies within the next request after saving; the log targets let every level through.
@@ -927,14 +928,14 @@ app.post("/auth-refresh", async (request, reply) => {
   const client = await pool.connect();
   try {
     await client.query("begin");
-    const { accessTokenTtlSeconds, refreshTokenTtlDays } = await runtimeSettings.get();
+    const { accessTokenTtlSeconds, refreshTokenTtlDays, refreshReuseGraceSeconds } = await runtimeSettings.get();
     const nextRefreshToken = newRefreshToken();
     const expiresAt = new Date(
       Date.now() + refreshTokenTtlDays.value * 86_400_000,
     );
     const rotation = await rotateSession(client, {
       tokenHash: hashToken(refreshToken),
-      graceSeconds: config.refreshReuseGraceSeconds,
+      graceSeconds: refreshReuseGraceSeconds.value,
       insertSession: async (id, current) => {
         // The client type and device type of the login stay; only the request details are new.
         const metadata = sessionMetadata(request, {

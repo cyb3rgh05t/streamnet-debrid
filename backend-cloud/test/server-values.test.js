@@ -32,6 +32,7 @@ const fallback = () => ({
   accessTokenTtlSeconds: { value: 900, source: "default" },
   refreshTokenTtlDays: { value: 30, source: "default" },
   passwordResetTtlMinutes: { value: 30, source: "default" },
+  refreshReuseGraceSeconds: { value: 120, source: "default" },
   logLevel: { value: "info", source: "env" },
 });
 
@@ -49,7 +50,7 @@ test("numbers must be whole and inside their range, the log level must be a know
   const pool = fakePool();
   for (const input of [
     { accessTokenTtlSeconds: "5" }, { accessTokenTtlSeconds: "100000" }, { accessTokenTtlSeconds: "abc" }, { accessTokenTtlSeconds: "1.5" },
-    { refreshTokenTtlDays: "0" }, { refreshTokenTtlDays: "366" }, { passwordResetTtlMinutes: "4" }, { logLevel: "verbose" }, { corsAllowedOrigins: "*" },
+    { refreshTokenTtlDays: "0" }, { refreshTokenTtlDays: "366" }, { refreshReuseGraceSeconds: "601" }, { refreshReuseGraceSeconds: "-1" }, { passwordResetTtlMinutes: "4" }, { logLevel: "verbose" }, { corsAllowedOrigins: "*" },
   ]) {
     assert.ok((await saveServerSettings(pool, jwtKey, input)).error, JSON.stringify(input));
   }
@@ -121,6 +122,15 @@ test("the public view tells where each value comes from and the allowed ranges",
   const view = await publicView(pool, jwtKey, runtime);
   assert.deepEqual(view.refreshTokenTtlDays, { source: "panel", value: 60 });
   assert.deepEqual(view.logLevel, { source: "env", value: "info" });
+  assert.deepEqual(view.refreshReuseGraceSeconds, { source: "default", value: 120 });
+  assert.deepEqual(view.limits.refreshReuseGraceSeconds, { min: 0, max: 600, unit: "Sekunden" });
   assert.deepEqual(view.limits.accessTokenTtlSeconds, { min: 60, max: 86_400, unit: "Sekunden" });
   assert.deepEqual(view.logLevels, logLevels);
+});
+test("the grace period can be set to 0 (off) and is read back as a panel value", async () => {
+  const pool = fakePool();
+  const runtime = createRuntimeSettings({ pool, jwtKey, fallback: fallback() });
+  assert.deepEqual((await saveServerSettings(pool, jwtKey, { refreshReuseGraceSeconds: "0" })).changes, { refreshReuseGraceSeconds: 0 });
+  runtime.invalidate();
+  assert.deepEqual((await runtime.get()).refreshReuseGraceSeconds, { value: 0, source: "panel" });
 });

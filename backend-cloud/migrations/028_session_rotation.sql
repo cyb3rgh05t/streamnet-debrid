@@ -4,3 +4,6 @@
 -- password reset have no replaced_by and stay dead.
 alter table account_sessions
   add column if not exists replaced_by uuid references account_sessions(id) on delete set null;
+
+-- The length of that period, set in the admin panel (Einstellungen > Server-Werte). Empty = built-in default.
+alter table server_settings add column if not exists refresh_reuse_grace_seconds integer;

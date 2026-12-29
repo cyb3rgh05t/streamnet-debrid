@@ -3487,7 +3487,7 @@ function auditSummary(audit) {
       const names = {
         tmdbApiKey: "TMDB-Schlüssel", resendApiKey: "Resend-Schlüssel", emailFrom: "Absender",
         corsAllowedOrigins: "Erlaubte Web-Adressen", accessTokenTtlSeconds: "Laufzeit Zugangs-Token",
-        refreshTokenTtlDays: "Laufzeit Login-Sitzung", passwordResetTtlMinutes: "Gültigkeit Passwort-Link", logLevel: "Log-Stufe",
+        refreshTokenTtlDays: "Laufzeit Login-Sitzung", passwordResetTtlMinutes: "Gültigkeit Passwort-Link", refreshReuseGraceSeconds: "Schonfrist alter Login-Token", logLevel: "Log-Stufe",
       };
       // Keys are only named; plain values (numbers, the log level, the origin list) are shown.
       const secrets = new Set(["tmdbApiKey", "resendApiKey"]);
@@ -6213,6 +6213,7 @@ const serverValueFields = [
   { name: "accessTokenTtlSeconds", id: "values-access-ttl", view: "accessTokenTtlSeconds", label: "Zugangs-Token" },
   { name: "refreshTokenTtlDays", id: "values-refresh-ttl", view: "refreshTokenTtlDays", label: "Login-Sitzung" },
   { name: "passwordResetTtlMinutes", id: "values-reset-ttl", view: "passwordResetTtlMinutes", label: "Passwort-Link" },
+  { name: "refreshReuseGraceSeconds", id: "values-reuse-grace", view: "refreshReuseGraceSeconds", label: "Schonfrist" },
   { name: "logLevel", id: "values-log-level", view: "logLevel", label: "Log-Stufe" },
 ];
 let serverValuesInitial = {};
@@ -6254,6 +6255,7 @@ function renderServerValues(view) {
       ["values-access-ttl", `Wie lange ein Zugangs-Token gilt (${limits.accessTokenTtlSeconds.min} bis ${limits.accessTokenTtlSeconds.max} Sekunden). Danach holt sich die App von selbst ein neues. Kürzer = mehr Erneuerungen, länger = ein gestohlener Token gilt länger. Gilt für neu ausgestellte Tokens.`],
       ["values-refresh-ttl", `Wie lange man angemeldet bleibt, ohne dass die App sich meldet (${limits.refreshTokenTtlDays.min} bis ${limits.refreshTokenTtlDays.max} Tage). Jede Erneuerung beginnt die Frist neu. Gilt für neu ausgestellte Sitzungen.`],
       ["values-reset-ttl", `Wie lange der Link in der Passwort-Mail gültig ist (${limits.passwordResetTtlMinutes.min} bis ${limits.passwordResetTtlMinutes.max} Minuten). Gilt für neu angeforderte Links.`],
+      ["values-reuse-grace", `Die App tauscht ihren Login-Token regelmäßig gegen einen neuen, der alte wird sofort ungültig. Kommt die Antwort nie an (Netzfehler, App beendet, TV aus), hält das Gerät nur noch den alten Token und würde abgemeldet. Während dieser Schonfrist (${limits.refreshReuseGraceSeconds.min} bis ${limits.refreshReuseGraceSeconds.max} Sekunden) wird der alte Token noch einmal angenommen und mit einem neuen beantwortet. 0 = keine Schonfrist. Nach einem Widerruf im Panel oder einem Passwort-Reset gilt sie nie. Gilt sofort.`],
       ["values-log-level", "Wie viel der Server ins Log schreibt. „info“ zeigt jede Anfrage, „warn“ nur Probleme, „debug“ und „trace“ mehr Einzelheiten. Gilt sofort, ohne Neustart."],
     ];
     for (const [id, text] of tips) {
