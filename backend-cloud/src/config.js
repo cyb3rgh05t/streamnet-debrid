@@ -11,6 +11,8 @@ export const config = {
   port: Number(process.env.PORT || 3000),
   accessTokenTtlSeconds: Number(process.env.ACCESS_TOKEN_TTL_SECONDS || 900),
   refreshTokenTtlDays: Number(process.env.REFRESH_TOKEN_TTL_DAYS || 30),
+  // How long a refresh token that was just replaced still works, for a device that never received the new one.
+  refreshReuseGraceSeconds: Number(process.env.REFRESH_REUSE_GRACE_SECONDS || 120),
   resendApiKey: process.env.RESEND_API_KEY?.trim() || "",
   emailFrom:
     process.env.EMAIL_FROM?.trim() || "StreamNet Cloud <noreply@example.com>",

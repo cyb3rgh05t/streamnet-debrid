@@ -4,6 +4,14 @@ Alle erwähnenswerten Änderungen an diesem Projekt werden in dieser Datei dokum
 
 ## [Unreleased]
 
+## [Backend 2.6.139] - 2026-12-29
+
+- Backend, Anmeldung: **Ein Login, dessen Erneuerung unterwegs verloren ging, meldet sich nicht mehr ab.** Jede Erneuerung (`/auth-refresh`) widerruft den alten Token und gibt einen neuen aus. Kam die Antwort nie an (Netzfehler, App beendet, TV ausgeschaltet), hielt das Gerät nur noch den widerrufenen Token, und der nächste Versuch endete mit 401 und Abmeldung. Der alte Token gilt jetzt noch 120 Sekunden (`REFRESH_REUSE_GRACE_SECONDS`) und wird mit einer weiteren Erneuerung beantwortet. Von einem Admin oder durch ein Passwort-Zurücksetzen widerrufene Logins bleiben tot, auch über einen älteren Token. Neue Spalte `account_sessions.replaced_by` (Migration `028_session_rotation.sql`). Ein abgelehnter Token steht jetzt mit Grund (`unknown`, `expired`, `revoked`, `rotated`) im Log („Refresh token rejected“), damit sich eine unerwartete Abmeldung künftig nachvollziehen lässt. Ausgangspunkt: Beim Account comnau@gmail.com endeten zwei TV-Logins kurz nach einer Erneuerung, ohne dass der Server sie widerrufen hatte.
+
+## [Web 2.6.057] - 2026-12-29
+
+- Web, Anmeldung: **Mehrere Tabs melden sich nicht mehr gegenseitig ab.** Erneuerten zwei Tabs den gemeinsamen Login gleichzeitig, wurde der zweite abgelehnt und löschte den Login für alle Tabs. Ein Tab übernimmt jetzt zuerst den Login, den ein anderer Tab schon gespeichert hat, und fragt den Server nur, wenn niemand sonst erneuert hat.
+
 ## [Web 2.6.056] - 2026-12-28
 
 - Web-Player, IPTV: **Playlist, Sender, EPG und VOD-Katalog laden wieder immer.** Die Anfragen an den IPTV-Anbieter wurden nach einem Fehler (401, 403, 429, 5xx), nach mehr als 30 Anfragen pro Minute oder nach 5 Sekunden Wartezeit mit „IPTV provider requests are temporarily paused“ abgelehnt, auch bei „TV jetzt aktualisieren“. Jetzt werden sie nur noch eingereiht (höchstens 2 gleichzeitig, 500 ms Abstand) und nie mehr abgelehnt. Das Limit des serverseitigen Proxys (Fallbacks „proxy“) bleibt unverändert. Nicht im Browser gegen einen echten Anbieter geprüft.

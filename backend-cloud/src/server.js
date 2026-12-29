@@ -24,6 +24,7 @@ import { deleteAccountData } from "./account-deletion.js";
 import { isValidWatchHistoryIdentity } from "./watch-history.js";
 import { registerAdminRoutes } from "./admin-routes.js";
 import { createIptvPanelService } from "./iptv-panel.js";
+import { rotateSession } from "./session-rotation.js";
 import { createRuntimeSettings, logLevels } from "./runtime-settings.js";
 import { createAppPolicy, registerAppVersionGate } from "./app-policy.js";
 import { applyAppSettingValues } from "./admin-snapshots.js";
@@ -926,54 +927,51 @@ app.post("/auth-refresh", async (request, reply) => {
   const client = await pool.connect();
   try {
     await client.query("begin");
-    const result = await client.query(
-      `select accounts.id, accounts.email, accounts.email_normalized,
-              account_sessions.id as session_id,
-              account_sessions.client_type, account_sessions.device_type
-         from account_sessions join accounts on accounts.id = account_sessions.account_id
-        where account_sessions.refresh_token_hash = $1 and account_sessions.revoked_at is null and account_sessions.expires_at > now()
-        for update`,
-      [hashToken(refreshToken)],
-    );
-    const account = result.rows[0];
-    if (!account) {
-      await client.query("rollback");
-      return reply.code(401).send({ error: "Invalid refresh token" });
-    }
-    await client.query(
-      "update account_sessions set revoked_at = now() where id = $1",
-      [account.session_id],
-    );
-    const nextRefreshToken = newRefreshToken();
     const { accessTokenTtlSeconds, refreshTokenTtlDays } = await runtimeSettings.get();
+    const nextRefreshToken = newRefreshToken();
     const expiresAt = new Date(
       Date.now() + refreshTokenTtlDays.value * 86_400_000,
     );
-    const metadata = sessionMetadata(request, {
-      clientType: account.client_type,
-      deviceType: account.device_type,
+    const rotation = await rotateSession(client, {
+      tokenHash: hashToken(refreshToken),
+      graceSeconds: config.refreshReuseGraceSeconds,
+      insertSession: async (id, current) => {
+        // The client type and device type of the login stay; only the request details are new.
+        const metadata = sessionMetadata(request, {
+          clientType: current.clientType,
+          deviceType: current.deviceType,
+        });
+        await client.query(
+          `insert into account_sessions
+             (id, account_id, refresh_token_hash, expires_at, client_type, device_type, request_ip, user_agent)
+           values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+          [
+            id,
+            current.accountId,
+            hashToken(nextRefreshToken),
+            expiresAt,
+            metadata.clientType,
+            metadata.deviceType,
+            metadata.requestIp,
+            metadata.userAgent,
+          ],
+        );
+      },
     });
-    await client.query(
-      `insert into account_sessions
-         (account_id, refresh_token_hash, expires_at, client_type, device_type, request_ip, user_agent)
-       values ($1, $2, $3, $4, $5, $6, $7)`,
-      [
-        account.id,
-        hashToken(nextRefreshToken),
-        expiresAt,
-        metadata.clientType,
-        metadata.deviceType,
-        metadata.requestIp,
-        metadata.userAgent,
-      ],
-    );
+    if (rotation.rejected) {
+      await client.query("rollback");
+      // Why a login was refused is the first thing to know when someone is signed out unexpectedly.
+      request.log.warn({ reason: rotation.rejected }, "Refresh token rejected");
+      return reply.code(401).send({ error: "Invalid refresh token" });
+    }
+    if (rotation.reused) request.log.info("Refresh token reused within the grace period; the next login was issued");
     await client.query("commit");
     return {
-      access_token: await issueAccessToken(account, accessTokenTtlSeconds.value),
+      access_token: await issueAccessToken(rotation.account, accessTokenTtlSeconds.value),
       refresh_token: nextRefreshToken,
       token_type: "bearer",
       expires_in: accessTokenTtlSeconds.value,
-      user: { id: account.id, email: account.email },
+      user: { id: rotation.account.id, email: rotation.account.email },
     };
   } catch (error) {
     await client.query("rollback");

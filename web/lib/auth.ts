@@ -118,12 +118,23 @@ export class AuthClient {
     return this.session.accessToken;
   }
 
+  // Another tab may have renewed the shared login already; its refresh token replaced the one this tab still holds.
+  // Presenting the old one would be refused and sign every tab out.
+  private adoptNewerStoredSession(current: AuthSession) {
+    const stored = loadStored<AuthSession | null>(SESSION_KEY, null);
+    if (!stored?.accessToken || stored.refreshToken === current.refreshToken) return false;
+    this.session = stored;
+    this.notifySessionChange();
+    return true;
+  }
+
   async refresh() {
     if (this.refreshInFlight) return this.refreshInFlight;
     const sourceSession = this.session;
     if (!sourceSession) throw new Error("Sign in required");
 
     const refresh = (async () => {
+      if (this.adoptNewerStoredSession(sourceSession)) return;
       let response: AuthResponse;
       try {
         response = await this.cloudAuth<AuthResponse>("auth-refresh", {
@@ -134,6 +145,8 @@ export class AuthClient {
       } catch (error) {
         const status = (error as { status?: number }).status;
         if (status === 401 || status === 400) {
+          // Lost the race against another tab: use its login instead of signing out.
+          if (this.adoptNewerStoredSession(sourceSession)) return;
           this.signOut();
         }
         throw error;
