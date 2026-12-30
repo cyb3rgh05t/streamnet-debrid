@@ -692,6 +692,15 @@ class AuthRepository @Inject constructor(
                 ?: context.authDataStore.data.first()[PrefsKeys.USER_EMAIL]
 
             if (!resolvedUserId.isNullOrBlank()) {
+                // Signing into a different account without a sign-out must not inherit the previous
+                // account's local addons/settings: they would win the cloud merge and be pushed
+                // into the new account.
+                val previousUserId = context.authDataStore.data.first()[PrefsKeys.USER_ID]
+                if (!previousUserId.isNullOrBlank() && previousUserId != resolvedUserId) {
+                    AppLogger.breadcrumb("Auth", "account_switch_clear_local_state")
+                    runCatching { traktRepositoryProvider.get().logout() }
+                    runCatching { context.settingsDataStore.edit { prefs -> prefs.clear() } }
+                }
                 storeRawSessionTokens(
                     accessToken = accessToken,
                     refreshToken = refreshToken,

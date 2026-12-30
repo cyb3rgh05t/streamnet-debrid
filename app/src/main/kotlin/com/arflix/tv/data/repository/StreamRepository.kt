@@ -2366,13 +2366,16 @@ class StreamRepository @Inject constructor(
                 imdbId = imdbId,
                 addonRevision = streamAddonConfigurationRevision(streamAddons) + usenetCacheRevision()
             )
+            // Cached replies must report the real source count, otherwise the "x/y addons" label
+            // flips between cache hits (fewer) and live searches.
+            val cachedSourceCount = activeSourceCount(streamAddons.size)
             if (!forceRefresh) {
                 var warmCache: CachedStreamResult? = null
                 synchronized(streamResultCache) {
                     val cached = streamResultCache[cacheKey]
                     if (cached != null) {
                         if (isStreamCacheFresh(cached) && cached.result.streams.isNotEmpty()) {
-                            trySend(ProgressiveStreamResult(cached.result.streams, cached.result.subtitles, 1, 1, true))
+                            trySend(ProgressiveStreamResult(cached.result.streams, cached.result.subtitles, cachedSourceCount, cachedSourceCount, true))
                             close()
                             return@launch
                         }
@@ -2392,8 +2395,8 @@ class StreamRepository @Inject constructor(
                         ProgressiveStreamResult(
                             streams = cached.result.streams,
                             subtitles = cached.result.subtitles,
-                            completedAddons = 0,
-                            totalAddons = 1,
+                            completedAddons = if (isStreamCacheFresh(cached) && cached.result.streams.isNotEmpty()) cachedSourceCount else 0,
+                            totalAddons = cachedSourceCount,
                             isFinal = isStreamCacheFresh(cached) && cached.result.streams.isNotEmpty()
                         )
                     )
@@ -2908,13 +2911,14 @@ class StreamRepository @Inject constructor(
                 providerEpisodeId = animeQueryOverride,
                 addonRevision = streamAddonConfigurationRevision(streamAddons) + usenetCacheRevision()
             )
+            val cachedSourceCount = activeSourceCount(streamAddons.size)
             if (!forceRefresh) {
                 var staleCache: CachedStreamResult? = null
                 synchronized(streamResultCache) {
                     val cached = streamResultCache[cacheKey]
                     if (cached != null) {
                         if (isStreamCacheFresh(cached) && cached.result.streams.isNotEmpty()) {
-                            trySend(ProgressiveStreamResult(cached.result.streams, cached.result.subtitles, 1, 1, true))
+                            trySend(ProgressiveStreamResult(cached.result.streams, cached.result.subtitles, cachedSourceCount, cachedSourceCount, true))
                             close()
                             return@launch
                         }
@@ -2927,7 +2931,7 @@ class StreamRepository @Inject constructor(
                             streams = cached.result.streams,
                             subtitles = cached.result.subtitles,
                             completedAddons = 0,
-                            totalAddons = 1,
+                            totalAddons = cachedSourceCount,
                             isFinal = false
                         )
                     )
@@ -3479,6 +3483,10 @@ class StreamRepository @Inject constructor(
         val uri = runCatching { java.net.URI(url?.trim().orEmpty()) }.getOrNull() ?: return false
         return uri.host == "127.0.0.1" && uri.rawPath.orEmpty().startsWith("/usenet/")
     }
+
+    private suspend fun activeSourceCount(addonCount: Int): Int =
+        (addonCount + (if (telegramSourceResolver.isEnabled()) 1 else 0) + (if (usenetSourceActive()) 1 else 0))
+            .coerceAtLeast(1)
 
     private suspend fun usenetSourceActive(): Boolean = try {
         usenetRepository?.get()?.isActive() == true
